@@ -27,9 +27,18 @@ def _nginx_header(conf: str, name: str) -> str:
     return match.group(1)
 
 
+def _site_policies() -> list[str]:
+    """The site-wide CSP of every Caddy site (the account pop-up's own /tg/ policy carries ``frame-ancestors``)."""
+    return [h for h in _caddy_headers("Content-Security-Policy") if "frame-ancestors" not in h]
+
+
+def _popup_policies() -> list[str]:
+    return [h for h in _caddy_headers("Content-Security-Policy") if "frame-ancestors" in h]
+
+
 @pytest.mark.parametrize("name", ["Content-Security-Policy", "Cross-Origin-Opener-Policy"])
 def test_web_security_headers_match_the_proxy(name: str):
-    proxy_headers = _caddy_headers(name)
+    proxy_headers = _site_policies() if name == "Content-Security-Policy" else _caddy_headers(name)
     assert len(proxy_headers) == 3 and len(set(proxy_headers)) == 1
     for app in WEB_APPS:
         conf = (PROJECT / "apps" / app / "nginx.conf").read_text(encoding="utf-8")
@@ -37,11 +46,33 @@ def test_web_security_headers_match_the_proxy(name: str):
 
 
 def test_csp_does_not_allow_unsafe_inline_scripts():
-    policy = _caddy_headers("Content-Security-Policy")[0]
+    policy = _site_policies()[0]
     scripts = next(part for part in policy.split(";") if part.strip().startswith("script-src"))
     assert "'unsafe-inline'" not in scripts
     assert "'unsafe-eval'" not in scripts
     assert "default-src 'self'" in policy
+
+
+def test_account_popup_policy_is_the_only_one_that_allows_telegram_and_is_identical_everywhere():
+    """/tg/ (Telegram Mini App) loads telegram.org's script and is framed by Telegram Web; no other path may be."""
+    popup = _popup_policies()
+    assert len(popup) == 2 and len(set(popup)) == 1  # main domain + reseller domains (the admin site has no pop-up)
+    policy = popup[0]
+    scripts = next(part for part in policy.split(";") if part.strip().startswith("script-src"))
+    assert scripts.split() == ["script-src", "'self'", "https://telegram.org"]
+    assert "'unsafe-inline'" not in scripts and "'unsafe-eval'" not in scripts
+    assert "frame-ancestors https://*.telegram.org" in policy and "default-src 'self'" in policy
+    for site in _site_policies():
+        assert "telegram" not in site  # framing and the Telegram script stay confined to /tg/
+    assert 'path /tg /tg/*' in CADDY and CADDY.count("header @mini") == 2 and CADDY.count("header @app") == 2
+    store_conf = (PROJECT / "apps/store-web/nginx.conf").read_text(encoding="utf-8")
+    block = re.search(r"location \^~ /tg/ \{(.*?)\n  \}", store_conf, re.S)
+    assert block, "store-web nginx has no /tg/ location"
+    assert _nginx_header(block.group(1), "Content-Security-Policy") == policy
+    assert "X-Frame-Options" not in block.group(1)  # Telegram Web frames the pop-up
+    assert "X-Frame-Options" in store_conf.replace(block.group(0), "")  # every other path still denies framing
+    admin_conf = (PROJECT / "apps/admin-web/nginx.conf").read_text(encoding="utf-8")
+    assert "/tg/" not in admin_conf and "telegram" not in admin_conf
 
 
 @pytest.mark.integration
