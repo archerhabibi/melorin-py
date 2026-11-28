@@ -1,5 +1,7 @@
 """/me: profile, visible stores, account linking (Telegram/Google/e-mail), password and TOTP management."""
 
+import uuid
+
 from fastapi import APIRouter, Request, Response
 from sqlalchemy import select
 from melorin.core import audit, brand, channel
@@ -109,14 +111,16 @@ async def _site_base(session, store_id) -> str:
     return f"https://{domain}" if domain else get_settings().store_web_url.rstrip("/")
 
 
-def _bot_customer_claims(auth) -> channel.SessionClaims:
-    """The bot/Mini App session of an ordinary customer. Admin-panel sessions and site sessions never get a hand-off or a pop-up URL."""
+def _bot_customer_claims(auth) -> tuple[channel.SessionClaims, uuid.UUID]:
+    """The bot/Mini App session of an ordinary customer and the store it is bound to. Admin-panel sessions and site sessions never
+    get a hand-off or a pop-up URL."""
     claims = auth.claims
     if claims.is_admin or claims.channel != channel.BOT:
         raise AppError("ADMIN_USE_PANEL", "ورود مدیران فقط از پنل مدیریت انجام می‌شود.", 403)
-    if claims.store_id is None:
+    store_id = claims.store_id
+    if store_id is None:
         raise channel.mismatch()
-    return claims
+    return claims, store_id
 
 
 @me.post("/web-handoff", response_model=WebHandoffOut)
@@ -125,13 +129,13 @@ async def create_web_handoff(body: WebHandoffIn, auth: CurrentAuth, session: Ses
     returns the store-website URL that opens this user's account already signed in. The URL is built here, from the store's domain
     (or the main store web URL)."""
     user = auth.user
-    claims = _bot_customer_claims(auth)
+    claims, store_id = _bot_customer_claims(auth)
     if not await hit(f"web-handoff:{user.id}", 10, 60):
         raise AppError("RATE_LIMITED", "درخواست‌ها زیاد است؛ کمی بعد دوباره امتحان کنید.", 429)
     if body.store_id is not None and body.store_id != claims.store_id:
         raise channel.mismatch()  # a bot session can only hand off to its own store's website
-    base = await _site_base(session, claims.store_id)
-    token = await service.create_web_handoff(session, user, claims.store_id)
+    base = await _site_base(session, store_id)
+    token = await service.create_web_handoff(session, user, store_id)
     await session.refresh(user, ["identities"])
     return WebHandoffOut(
         url=f"{base}/#/auth/handoff?t={token}{_HANDOFF_SUFFIX[body.next]}",
@@ -143,8 +147,8 @@ async def create_web_handoff(body: WebHandoffIn, auth: CurrentAuth, session: Ses
 async def mini_app_url(auth: CurrentAuth, session: Session):
     """The account pop-up of THIS store (a Telegram Mini App served by the store website at ``/tg/``). The bot puts it on a
     ``web_app`` button; the store id rides in the URL so the page knows which bot's ``initData`` signature to ask Core to verify."""
-    claims = _bot_customer_claims(auth)
-    return MiniAppOut(url=f"{await _site_base(session, claims.store_id)}/tg/?s={claims.store_id}")
+    _, store_id = _bot_customer_claims(auth)
+    return MiniAppOut(url=f"{await _site_base(session, store_id)}/tg/?s={store_id}")
 
 
 @me.post("/identities/google")
