@@ -8,6 +8,11 @@ release-oriented summary. The project is pre-release: breaking changes are allow
 
 ## [Unreleased] - 2026-11-27
 
+### Telegram bot: one account hub instead of two overlapping buttons
+- The bot had «🌐 حساب من در سایت» and «🔗 اتصال حساب‌های من»: both minted the same web handoff and opened the same page. There is now one entry, **«👤 حساب من»** (reply menu, inline menu, `/me`): name, referral code, which sign-in methods (Telegram, Google, e-mail) are linked to this one account, a one-tap sign-in to the site, and «🔗 اتصال Google و ایمیل» leading to the linking screen. The old button texts still open the hub.
+- `POST /me/web-handoff` accepts `next` (`dashboard` default | `linking`, a closed set); the URL gets `&n=linking` next to the unchanged single-use token and the storefront opens the dashboard on the linked-accounts tab (skipping the stacked Google dialog). The hub mints one token; the linking one is minted on demand.
+- Breaking (pre-release): the styled reply button registry entry «🌐 حساب من در سایت» is now «👤 حساب من»; OpenAPI snapshot and generated types carry `next`.
+
 ### Store identity is no longer the product name (ADR-R3)
 - "Melorin" is the platform's name, not any store's. The main store is named at install (`MELORIN_BOOTSTRAP_MAIN_STORE_NAME`, installer question, `MAIN_STORE_NAME`; empty = «فروشگاه اصلی») and renamed later with the new audited `PATCH /admin/stores/main`; a bootstrap re-run never renames it. The bootstrap admin is `Admin`, not `Melorin Admin`.
 - Customer-facing text carries the store's own name: login-code, link-e-mail and re-authentication e-mails (store of the website the request came through; product name only when no store can be determined) and the Zarinpal payment description. `core/brand.py` is the single place for the name rules.

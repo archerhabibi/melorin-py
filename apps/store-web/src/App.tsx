@@ -11,6 +11,7 @@ import { NEUTRAL_STORE_NAME, StoreBrandProvider, useDocumentBrand } from './stor
 import { googleSignOut } from './GoogleSignIn.tsx';
 import TelegramLogin from './TelegramLogin.tsx';
 import { PurchaseResult } from './Subscription.tsx';
+import { LINKING_TAB_KEY, parseHandoffHash } from './linkingTab.ts';
 import { Modal, Toast } from './ui.tsx';
 import { NAME_RE, TG_ERRORS, TG_RETRY, errOf } from './landing.tsx';
 import { SiteHeader } from './SiteHeader.tsx';
@@ -207,21 +208,28 @@ export default function App() {
 
   // Bot account button: #/auth/handoff?t=<single-use token> signs the Telegram user in automatically (Core issues the session).
   useEffect(() => {
-    const m = /^#\/auth\/handoff\?t=([\w-]+)$/.exec(window.location.hash);
-    if (!m) return;
+    const handoff = parseHandoffHash(window.location.hash);
+    if (!handoff) return;
     window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/dashboard'); // never leave the token in the URL/history
     fetch(`${base}/api/v1/auth/web-handoff/redeem`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: m[1] }),
+      body: JSON.stringify({ token: handoff.token }),
     })
       .then((r) => (r.ok ? r.json() : r.json().then((e: Json) => Promise.reject(e))))
       .then((pair: Json) => {
+        if (handoff.toLinking) {
+          try {
+            sessionStorage.setItem(LINKING_TAB_KEY, 'linking'); // the dashboard reads this once when it mounts
+          } catch {
+            /* storage unavailable: the person lands on the default tab and can open linking from there */
+          }
+        }
         setTokens(pair);
         setAccessToken(pair.access_token);
         setHash('#/dashboard');
-        setAskGoogle(true);
+        setAskGoogle(!handoff.toLinking); // the linking tab already offers Google; do not stack a dialog on top of it
       })
       .catch(() => {
         setNotice('لینک ورود منقضی شده است؛ دوباره از ربات تلگرام بزنید.');

@@ -10945,6 +10945,12 @@ export interface components {
         };
         /** WebHandoffIn */
         WebHandoffIn: {
+            /**
+             * Next
+             * @default dashboard
+             * @enum {string}
+             */
+            next: "dashboard" | "linking";
             /** Store Id */
             store_id?: string | null;
         };

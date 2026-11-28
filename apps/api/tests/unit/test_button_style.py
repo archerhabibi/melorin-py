@@ -101,7 +101,7 @@ def test_reply_keyboard_text_is_never_changed():
 
 def test_url_buttons_are_styled_through_the_pseudo_key():
     proj = bs.public_projection(cfg(rule(key=bs.URL_KEY, style="primary")))
-    assert bs.apply_inline(proj, bs.URL_KEY, "🌐 حساب من در سایت")["style"] == "primary"
+    assert bs.apply_inline(proj, bs.URL_KEY, "🌐 باز کردن حساب در سایت")["style"] == "primary"
 
 
 def test_strip_styling_removes_only_the_new_fields():
@@ -234,15 +234,15 @@ def test_sample_keyboards_match_the_admin_live_preview():
         ["🛒 خرید اکانت", "💰 کیف پول"],
         ["✅ خرید و پرداخت"],
         ["🎫 تیکت‌ها", "⛔ این من نبودم"],
-        ["🌐 حساب من در سایت"],
+        ["🌐 باز کردن حساب در سایت"],
         ["🏠 خانه"],
     ]
     link = rows[3][0]
     assert link["url"] == bs.SAMPLE_URL and "callback_data" not in link and link["style"] == "primary"
-    assert all("callback_data" in b for row in rows for i, b in enumerate(row) if b["text"] != "🌐 حساب من در سایت")
+    assert all("callback_data" in b for row in rows for i, b in enumerate(row) if b["text"] != "🌐 باز کردن حساب در سایت")
     assert [[b["text"] for b in row] for row in reply["keyboard"]] == [
         ["🛒 خرید اکانت", "🔍 استعلام و تمدید اکانت"],
-        ["💰 کیف پول و شارژ حساب", "🌐 حساب من در سایت"],
+        ["💰 کیف پول و شارژ حساب", "👤 حساب من"],
         ["🎧 پشتیبانی"],
     ]
 

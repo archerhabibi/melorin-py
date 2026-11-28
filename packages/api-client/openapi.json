@@ -10784,6 +10784,15 @@
       },
       "WebHandoffIn": {
         "properties": {
+          "next": {
+            "default": "dashboard",
+            "enum": [
+              "dashboard",
+              "linking"
+            ],
+            "title": "Next",
+            "type": "string"
+          },
           "store_id": {
             "anyOf": [
               {

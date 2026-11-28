@@ -16,7 +16,7 @@ HELP = (
     "فرمان‌ها:\n"
     "/plans خرید اکانت\n/wallet کیف پول و شارژ حساب\n/topup مبلغ — شارژ کیف پول\n"
     "/accounts استعلام و تمدید اکانت\n/orders سفارش‌ها\n/test دریافت اکانت تست\n"
-    "/tickets پشتیبانی و تیکت‌ها\n/me حساب من در سایت\n/referral دعوت از دوستان\n/club باشگاه مشتریان\n"
+    "/tickets پشتیبانی و تیکت‌ها\n/me حساب من و اتصال Google/ایمیل\n/referral دعوت از دوستان\n/club باشگاه مشتریان\n"
     "/reseller درخواست نمایندگی\n/devices مرورگرهای مطمئن (ورود خودکار)\n/cancel انصراف از مرحلهٔ جاری"
 )
 
@@ -29,6 +29,7 @@ BOT_COMMANDS = [
     ("orders", "📦 سفارش‌ها"),
     ("test", "🧪 اکانت تست"),
     ("tickets", "🎧 پشتیبانی"),
+    ("me", "👤 حساب من و اتصال‌ها"),
     ("referral", "🎁 دعوت از دوستان"),
     ("club", "🏅 باشگاه مشتریان"),
     ("reseller", "🤖 درخواست نمایندگی"),
@@ -68,18 +69,17 @@ RESELLER_TOKEN_ERRORS = {
     "TELEGRAM_UNREACHABLE",
 }
 
-# The account button opens the user's account on the store website (Telegram/Google login happens there).
-ACCOUNT_BUTTON = "🌐 حساب من در سایت"
+# ONE account entry (docs/25): the screen shows the logins linked to the person (Telegram, Google, e-mail), opens the store website
+# already signed in, and is the way into linking. It replaces the former pair "my account on the site" + "link my accounts".
+ACCOUNT_BUTTON = "👤 حساب من"
 
-LINK_BUTTON = "🔗 اتصال حساب‌های من"  # docs/25: Telegram, Google and e-mail logins of one person
-
-LEGACY_ACCOUNT_BUTTON = "👤 حساب کاربری"  # cached reply keyboards still send this text
+# Cached reply keyboards (and the two buttons this one replaced) still send these texts: all of them open the same screen.
+LEGACY_ACCOUNT_BUTTONS = ("👤 حساب کاربری", "🌐 حساب من در سایت", "🔗 اتصال حساب‌های من")
 
 # Must stay in sync with the public bot's Persian reply keyboard.
 MAIN_MENU = [
     ["🛒 خرید اکانت", "🔍 استعلام و تمدید اکانت"],
     ["💰 کیف پول و شارژ حساب", ACCOUNT_BUTTON],
-    [LINK_BUTTON],
     ["🎁 دعوت از دوستان", "🧪 دریافت اکانت تست"],
     ["📜 قوانین خرید و آموزش", "🎧 پشتیبانی"],
     ["🤖 درخواست ربات نماینده و همکاری"],
@@ -90,7 +90,7 @@ MENU = [
     [("🛒 خرید اکانت", "menu:plans"), ("💰 کیف پول", "menu:wallet")],
     [("📦 سفارش‌ها", "menu:orders"), ("🔑 اکانت‌ها", "menu:accounts")],
     [("🎫 تیکت‌ها", "menu:tickets"), ("🔔 اعلان‌ها", "menu:notifications")],
-    [("🏅 باشگاه مشتریان", "menu:club"), ("🔗 اتصال حساب‌ها", "menu:link")],
+    [("🏅 باشگاه مشتریان", "menu:club"), ("👤 حساب من", "menu:me")],
 ]
 
 CURRENCY_LABEL = {"IRT": "تومان", "IRR": "ریال"}

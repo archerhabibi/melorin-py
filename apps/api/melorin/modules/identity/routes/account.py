@@ -116,7 +116,8 @@ async def create_web_handoff(body: WebHandoffIn, auth: CurrentAuth, session: Ses
     base = f"https://{domain}" if domain else get_settings().store_web_url.rstrip("/")
     token = await service.create_web_handoff(session, user, claims.store_id)
     await session.refresh(user, ["identities"])
-    return WebHandoffOut(url=f"{base}/#/auth/handoff?t={token}", google_linked=any(i.provider == "google" for i in user.identities))
+    suffix = "&n=linking" if body.next == "linking" else ""
+    return WebHandoffOut(url=f"{base}/#/auth/handoff?t={token}{suffix}", google_linked=any(i.provider == "google" for i in user.identities))
 
 
 @me.post("/identities/google")

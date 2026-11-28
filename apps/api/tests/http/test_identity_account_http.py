@@ -153,6 +153,25 @@ async def test_web_handoff_url_uses_the_store_domain_and_the_token_is_single_use
         assert again.status_code >= 400  # redeemed once: replaying the URL gets nothing
 
 
+async def test_web_handoff_can_open_the_linked_accounts_tab_and_refuses_any_other_destination():
+    async with api_client() as (c, maker, main):
+        a = await _site_login(c, maker)
+        bot, _ = create_access_token(a["user"].id, False, store_id=main.id, channel="bot")
+        default = await c.post(f"{ME}/web-handoff", json={}, headers=_bearer(bot))
+        assert default.status_code == 200 and "&n=" not in default.json()["url"]
+        linking = await c.post(f"{ME}/web-handoff", json={"next": "linking"}, headers=_bearer(bot))
+        assert linking.status_code == 200, linking.text
+        url = linking.json()["url"]
+        assert url.endswith("&n=linking") and "/#/auth/handoff?t=" in url
+        token = url.split("t=")[1].split("&")[0]
+        ok = await c.post(f"{AUTH}/web-handoff/redeem", json={"token": token})  # the token itself is unchanged by the destination
+        assert ok.status_code == 200, ok.text
+        # the destination is a closed set: a path (or anything else) is a validation error, never part of the URL
+        for bad in ("/admin", "https://evil.example", "linking&x=1"):
+            r = await c.post(f"{ME}/web-handoff", json={"next": bad}, headers=_bearer(bot))
+            assert r.status_code == 422, bad
+
+
 async def test_web_handoff_falls_back_to_the_configured_store_web_url_and_is_rate_limited():
     async with api_client() as (c, maker, main):
         a = await _site_login(c, maker)

@@ -78,6 +78,9 @@ class GoogleLogin(BaseModel):
 
 class WebHandoffIn(BaseModel):
     store_id: uuid.UUID | None = None
+    # Where the website opens after the automatic sign-in: the dashboard (default) or its linked-accounts tab. A closed set, never a
+    # free path: the value ends up in a URL the bot hands to the user.
+    next: Literal["dashboard", "linking"] = "dashboard"
 
 
 class WebHandoffOut(BaseModel):
