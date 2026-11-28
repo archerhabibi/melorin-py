@@ -8,6 +8,13 @@ release-oriented summary. The project is pre-release: breaking changes are allow
 
 ## [Unreleased] - 2026-11-27
 
+### Store identity is no longer the product name (ADR-R3)
+- "Melorin" is the platform's name, not any store's. The main store is named at install (`MELORIN_BOOTSTRAP_MAIN_STORE_NAME`, installer question, `MAIN_STORE_NAME`; empty = «فروشگاه اصلی») and renamed later with the new audited `PATCH /admin/stores/main`; a bootstrap re-run never renames it. The bootstrap admin is `Admin`, not `Melorin Admin`.
+- Customer-facing text carries the store's own name: login-code, link-e-mail and re-authentication e-mails (store of the website the request came through; product name only when no store can be determined) and the Zarinpal payment description. `core/brand.py` is the single place for the name rules.
+- A customer's authenticator app (`POST /me/2fa/setup`) shows the store's name instead of «Melorin» (issuer and label are now percent-encoded); a worker notice without a title is headed by its store's name. `melorin install --store-name` / `MAIN_STORE_NAME` set the name unattended.
+- Breaking (pre-release): the Zarinpal description changes from `Melorin <id>` to `<store name> <id>`; the OpenAPI snapshot and generated types carry `PATCH /admin/stores/main`.
+- Storefront (`store-web`) renders the store's own name in the header, footer, page title and description, the sign-in dialog and the "why us" section (neutral placeholder while loading or when Core is down); the static HTML shell is neutral. The admin «فروشگاه‌ها» drawer gets a rename form for the main store. The Telegram bot greets in the store's name and no longer falls back to a guessed `MelorinBot` link in the referral screen (it shows the referral code instead).
+
 ### Admins are ordinary customers in the main store (bot and website) and still admins
 - Bug: the admin's own account was refused everywhere a customer signs in («این ربات مخصوص مشتریان است», `ADMIN_USE_PANEL`): the admin could not buy, renew or open the account page, neither in the bot nor on the store website.
 - Now one admin account is both. Signing in to the **main store** (main bot, Mini App, web handoff, Telegram website login / OIDC, e-mail code) opens a normal **customer session**: own wallet, orders, accounts, tickets, renewals. The session is bound to its channel, so it carries no admin rights (`AuthSession.is_admin_session`); `/admin/*` stays closed to it and the admin panel (password + TOTP) stays the only way to an admin session. Every admin can do this; Google sign-in keeps its admin-panel meaning; a **reseller's** bot / website still refuses admin accounts (`domain.admin_access.may_shop_as_customer`: a reseller is a third party who sees its customers).
