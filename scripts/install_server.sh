@@ -151,7 +151,7 @@ normalize_tg_id() { # normalize_tg_id VALUE -> prints ASCII digits or nothing
 normalize_store_name() { # normalize_store_name VALUE -> prints the cleaned name or nothing
   local v="${1:-}" c
   v="${v//$'\r'/ }"; v="${v//$'\n'/ }"; v="${v//$'\t'/ }"
-  for c in '"' "'" '`' '$' '#' '\\'; do v="${v//"$c"/}"; done
+  for c in '"' "'" '`' '$' '#' '\'; do v="${v//"$c"/}"; done
   printf '%s' "$v" | tr -s ' ' | sed 's/^ //; s/ $//' | cut -b1-200 | { iconv -c -f UTF-8 -t UTF-8 2>/dev/null || cat; }
   return 0
 }
