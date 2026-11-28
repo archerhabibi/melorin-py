@@ -177,8 +177,7 @@ class TelegramRunner(TransportMixin, ChannelJoinMixin, IdentityMixin, LoyaltyMix
             "🔍 استعلام و تمدید اکانت": self.cmd_accounts,
             "💰 کیف پول و شارژ حساب": self.cmd_wallet,
             ACCOUNT_BUTTON: self.cmd_me,
-            LINK_BUTTON: self.cmd_link_accounts,
-            LEGACY_ACCOUNT_BUTTON: self.cmd_me,
+            **{legacy: self.cmd_me for legacy in LEGACY_ACCOUNT_BUTTONS},
             "🎁 دعوت از دوستان": self.cmd_referral,
             "🏅 باشگاه مشتریان": self.cmd_club,
             "🧪 دریافت اکانت تست": self.cmd_test,
@@ -332,6 +331,7 @@ class TelegramRunner(TransportMixin, ChannelJoinMixin, IdentityMixin, LoyaltyMix
             "home": self.cmd_home,
             "devices": self.cmd_devices,
             "club": self.cmd_club,
+            "me": self.cmd_me,
             "link": self.cmd_link_accounts,
         }.get(name)
         await (fn(ctx, "") if fn else self.cmd_help(ctx, ""))
