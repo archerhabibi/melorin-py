@@ -20,6 +20,7 @@ from melorin.modules.identity.schemas import (
     LinkCodeOut,
     MeOut,
     MeUpdate,
+    MiniAppOut,
     SetPassword,
     TotpEnable,
     TotpSetupOut,
@@ -98,26 +99,52 @@ async def create_telegram_link_code(user: CredentialUser, session: Session):
     return LinkCodeOut(code=code, expires_in=600, telegram_deeplink=link)
 
 
-@me.post("/web-handoff", response_model=WebHandoffOut)
-async def create_web_handoff(body: WebHandoffIn, auth: CurrentAuth, session: Session):
-    """Called by the Telegram bots (with the user's own bot session): returns the store-website URL that opens this user's
-    account already signed in. The URL is built here, from the store's domain (or the main store web URL)."""
-    user, claims = auth.user, auth.claims
+_HANDOFF_SUFFIX = {"dashboard": "", "linking": "&n=linking", "google": "&n=google"}
+
+
+async def _site_base(session, store_id) -> str:
+    """Public https base of THIS store's website: its own domain (reseller) or the main store's configured web URL."""
+    store = await session.get(Store, store_id)
+    domain = ((store.domain if store else None) or "").strip().lower().rstrip(".")
+    return f"https://{domain}" if domain else get_settings().store_web_url.rstrip("/")
+
+
+def _bot_customer_claims(auth) -> channel.SessionClaims:
+    """The bot/Mini App session of an ordinary customer. Admin-panel sessions and site sessions never get a hand-off or a pop-up URL."""
+    claims = auth.claims
     if claims.is_admin or claims.channel != channel.BOT:
         raise AppError("ADMIN_USE_PANEL", "ورود مدیران فقط از پنل مدیریت انجام می‌شود.", 403)
+    if claims.store_id is None:
+        raise channel.mismatch()
+    return claims
+
+
+@me.post("/web-handoff", response_model=WebHandoffOut)
+async def create_web_handoff(body: WebHandoffIn, auth: CurrentAuth, session: Session):
+    """Called by the Telegram bots (with the user's own bot session) and by the account pop-up (Mini App, same bot-channel session):
+    returns the store-website URL that opens this user's account already signed in. The URL is built here, from the store's domain
+    (or the main store web URL)."""
+    user = auth.user
+    claims = _bot_customer_claims(auth)
     if not await hit(f"web-handoff:{user.id}", 10, 60):
         raise AppError("RATE_LIMITED", "درخواست‌ها زیاد است؛ کمی بعد دوباره امتحان کنید.", 429)
     if body.store_id is not None and body.store_id != claims.store_id:
         raise channel.mismatch()  # a bot session can only hand off to its own store's website
-    if claims.store_id is None:
-        raise channel.mismatch()
-    store = await session.get(Store, claims.store_id)
-    domain = ((store.domain if store else None) or "").strip().lower().rstrip(".")
-    base = f"https://{domain}" if domain else get_settings().store_web_url.rstrip("/")
+    base = await _site_base(session, claims.store_id)
     token = await service.create_web_handoff(session, user, claims.store_id)
     await session.refresh(user, ["identities"])
-    suffix = "&n=linking" if body.next == "linking" else ""
-    return WebHandoffOut(url=f"{base}/#/auth/handoff?t={token}{suffix}", google_linked=any(i.provider == "google" for i in user.identities))
+    return WebHandoffOut(
+        url=f"{base}/#/auth/handoff?t={token}{_HANDOFF_SUFFIX[body.next]}",
+        google_linked=any(i.provider == "google" for i in user.identities),
+    )
+
+
+@me.get("/mini-app", response_model=MiniAppOut)
+async def mini_app_url(auth: CurrentAuth, session: Session):
+    """The account pop-up of THIS store (a Telegram Mini App served by the store website at ``/tg/``). The bot puts it on a
+    ``web_app`` button; the store id rides in the URL so the page knows which bot's ``initData`` signature to ask Core to verify."""
+    claims = _bot_customer_claims(auth)
+    return MiniAppOut(url=f"{await _site_base(session, claims.store_id)}/tg/?s={claims.store_id}")
 
 
 @me.post("/identities/google")
