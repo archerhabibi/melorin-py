@@ -499,6 +499,55 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-11-28 16:29 UTC - Claude - tests, scripts  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(installer): strip a single backslash from the store name (ADR-R3 review) - normalize_store_name() in scripts/install_server.sh listed '\\' in its removal loop. In single quotes that is TWO literal backslashes, so only a double-backslash sequence was removed: "A\B" and a trailing "Shop\" went in…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/tests/unit/test_brand.py`, `scripts/install_server.sh`
+- **Ref:** `b866da3`
+
+### 2026-11-27 07:28 UTC - archerhabibi - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test(worker): notices without a title are headed by the store's name (ADR-R3)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/service/test_worker_runner_db.py`
+- **Ref:** `30aec90`
+
+### 2026-11-27 07:03 UTC - archerhabibi - api, tests, docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(api): store-aware authenticator issuer and notice title; regenerate docs (ADR-R3 on current main)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (8):** `apps/api/melorin/core/brand.py`, `apps/api/melorin/modules/identity/admin_team.py`, `apps/api/melorin/modules/identity/routes/account.py`, `apps/api/melorin/worker/runner.py`, `apps/api/tests/http/test_identity_account_http.py`, `apps/api/tests/unit/test_brand.py`, `docs/API.md`, `docs/STATUS.md`
+- **Ref:** `3c666aa`
+
+### 2026-11-27 07:00 UTC - archerhabibi - other, scripts  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(installer): ask for the store name in the redesigned installer (--store-name / MAIN_STORE_NAME)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `get.sh`, `melorin.sh`, `scripts/install_server.sh`
+- **Ref:** `9b65cef`
+
+### 2026-11-27 06:57 UTC - Claude - api  _(auto)_
+- **Before:** only the main store's name went through normalize_store_name; a reseller's name was stored as submitted (admin edit: strip only; application form: length only)
+- **Problem:** a reseller's name now appears in login-code e-mail subjects and on the Zarinpal payment page, so control characters or odd whitespace in it reached customers; the ADR says core/brand.py is the single place for the rules
+- **Action:** PATCH /admin/resellers/{id} and the reseller application schema use normalize_store_name (whitespace collapsed, control characters refused with 422 INVALID_STORE_NAME / a validation error, ZWNJ kept); tests added
+- **After:** ruff, lint-imports, mypy, make guards and the full API suite pass (3131 passed); store-web, admin-web, api-client and both bot suites pass
+- **Files (3):** `apps/api/melorin/modules/admin/resellers.py`, `apps/api/melorin/modules/reseller/schemas.py`, `apps/api/tests/http/test_store_identity_http.py`
+- **Ref:** `99b18a5`
+
+### 2026-11-27 06:57 UTC - Claude - other, admin-web, store-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(web,bot): show the store's own name instead of "Melorin" (ADR-R3) - Follow-up to the API change: the customer-facing apps used the platform's name as if it were every store's. store-web - storeBrand.tsx: one context carrying the store's name. useStoreCatalog now keeps `store.name` (it used to …
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (18):** `CHANGELOG.md`, `apps/admin-web/src/features/stores/StoresView.tsx`, `apps/admin-web/tests/stores-rename.test.jsx`, `apps/store-web/index.html`, `apps/store-web/src/App.tsx`, `apps/store-web/src/InfoSections.tsx`, `apps/store-web/src/PlansSection.tsx`, `apps/store-web/src/SiteFooter.tsx` (+10 more)
+- **Ref:** `5c557d8`
+
+
 ### 2026-11-27 22:10 UTC - archerhabibi - other, api, tests  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
