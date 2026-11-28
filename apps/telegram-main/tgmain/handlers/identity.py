@@ -28,13 +28,15 @@ class IdentityMixin:
         "device_account_mismatch": "⛔ این مرورگر برای حساب دیگری تأیید شده بود؛ درخواست بسته شد.",
     }
 
-    async def account_url(self, ctx: Ctx) -> str | None:
-        """Core builds the one-time sign-in URL of THIS store's website (reseller domain or main store URL)."""
+    async def account_url(self, ctx: Ctx, *, to_linking: bool = False) -> str | None:
+        """Core builds the one-time sign-in URL of THIS store's website (reseller domain or main store URL).
+        ``to_linking`` asks the site to open on its linked-accounts tab after the automatic sign-in."""
         store = await self.store_info()
+        body: dict = {"store_id": store["id"]}
+        if to_linking:
+            body["next"] = "linking"
         try:
-            out = await self.api(
-                ctx, "POST", "/api/v1/me/web-handoff", json={"store_id": store["id"]}
-            )
+            out = await self.api(ctx, "POST", "/api/v1/me/web-handoff", json=body)
         except CoreError:
             return None
         url = str(out.get("url") or "")
@@ -46,41 +48,73 @@ class IdentityMixin:
             return None  # Telegram rejects such URL buttons; fall back to the in-bot summary only
         return url
 
+    PROVIDER_NAMES = {"telegram": "تلگرام", "google": "Google", "email": "ایمیل"}
+
+    async def _linked(self, ctx: Ctx) -> dict | None:
+        """What Core says is linked to this person; None when it cannot be read (the screens still work without it)."""
+        try:
+            data = await self.api(ctx, "GET", "/api/v1/identity/linked-accounts")
+        except CoreError:
+            return None
+        return data if isinstance(data, dict) else None
+
+    def _methods_lines(self, data: dict | None) -> tuple[list[str], bool]:
+        """One line per login method (✅ linked / ▫️ not yet) and whether Google or e-mail is still missing."""
+        by = {}
+        for i in (data or {}).get("identities") or []:
+            by.setdefault(i.get("provider"), i)
+        lines = []
+        for prov in ("telegram", "google", "email"):
+            name = self.PROVIDER_NAMES[prov]
+            i = by.get(prov)
+            if prov == "telegram":
+                lines.append(f"✅ {name} (همین چت)")
+            elif i:
+                lines.append(f"✅ {name}: <code>{esc(i.get('label'))}</code>")
+            else:
+                lines.append(f"▫️ {name}: هنوز متصل نیست")
+        return lines, not (by.get("google") and by.get("email"))
+
     async def cmd_me(self, ctx, arg):
-        """Account button: opens the user's account on the store website. The site offers Telegram and Google sign-in,
-        and the profile page lets a Telegram-created account attach its Google account (one account, both logins)."""
+        """THE account screen (one entry in the menu): who you are, which logins are linked to this one account, and one tap to
+        the website already signed in. Linking itself (Google needs the person's own consent in a browser) is one tap further."""
         me = await self.api(ctx, "GET", "/api/v1/me")
         who = me.get("display_name") or me.get("email") or me["id"]
+        lines, missing = self._methods_lines(await self._linked(ctx))
         text = (
-            f"🌐 <b>حساب من در سایت</b>\n\nنام: {esc(who)}\nکد دعوت: <code>{esc(me.get('referral_code', '-'))}</code>\n\n"
-            "با دکمهٔ زیر حساب‌تان در سایت فروش باز می‌شود و خودکار وارد می‌شوید؛ لینک فقط ۲ دقیقه و یک‌بار معتبر است. اتصال گوگل هم همان‌جا با یک تأیید انجام می‌شود."
-        )
-        rows = [[("💰 کیف پول", "menu:wallet"), ("🔑 اکانت‌ها", "menu:accounts")]]
-        url = await self.account_url(ctx)
-        if url:
-            rows.insert(0, [("🌐 باز کردن حساب در سایت", url)])
-        await self.screen(ctx, text, rows)
-
-    async def cmd_link_accounts(self, ctx, arg):
-        """"Link my accounts" screen (docs/25 section 8.1): what is linked now, and a one-tap way into the site's linking page.
-        The bot only shows what Core says; ownership proof for every new login method happens on the site and in Telegram."""
-        data = await self.api(ctx, "GET", "/api/v1/identity/linked-accounts")
-        idents = data.get("identities") or []
-        names = {"telegram": "تلگرام", "google": "Google", "email": "ایمیل"}
-        lines = [f"• {names.get(i.get('provider'), esc(i.get('provider')))}: <code>{esc(i.get('label'))}</code>" for i in idents]
-        lines = lines or ["• هنوز روشی ثبت نشده است."]
-        text = (
-            "🔗 <b>اتصال حساب‌های من</b>\n\n"
-            "تلگرام، Google و ایمیل خود را به یک پروفایل متصل کنید تا کیف پول و تاریخچه سفارش‌ها مشترک باشد.\n\n"
+            f"👤 <b>حساب من</b>\n\nنام: {esc(who)}\nکد دعوت: <code>{esc(me.get('referral_code', '-'))}</code>\n\n"
+            "<b>روش‌های ورود به این حساب</b>\n"
             + "\n".join(lines)
-            + f"\n\nحساب‌های متصل: {len(data.get('accounts') or [])}\n"
-            "برای افزودن روش جدید دکمهٔ زیر را بزنید؛ اتصال فقط پس از تأیید مالکیت انجام می‌شود."
+            + "\n\nیک حساب، یک کیف پول: با اتصال Google یا ایمیل، موجودی و سفارش‌هایتان در ربات و سایت یکی است."
         )
         rows = []
         url = await self.account_url(ctx)
         if url:
-            rows.append([("🔗 مدیریت اتصال‌ها در سایت", url)])
-        rows.append([("🏠 خانه", "menu:home")])
+            rows.append([("🌐 باز کردن حساب در سایت", url)])
+        rows.append([("🔗 اتصال Google و ایمیل" if missing else "🔗 مدیریت اتصال‌ها", "menu:link")])
+        rows.append([("💰 کیف پول", "menu:wallet"), ("🔑 اکانت‌ها", "menu:accounts")])
+        rows.append([("🔐 مرورگرهای مطمئن", "menu:devices")])
+        await self.screen(ctx, text, rows)
+
+    async def cmd_link_accounts(self, ctx, arg):
+        """Second level of the account screen (docs/25 section 8.1): what is linked now and a one-tap way into the site's linking
+        tab. The bot only shows what Core says; ownership proof for every new login method happens on the site."""
+        data = await self._linked(ctx)
+        if data is None:
+            return await self.screen(ctx, "⚠️ اطلاعات اتصال‌ها در دسترس نیست؛ کمی بعد دوباره امتحان کنید.", [[("👤 حساب من", "menu:me")]])
+        lines, _ = self._methods_lines(data)
+        text = (
+            "🔗 <b>اتصال حساب‌های من</b>\n\n"
+            + "\n".join(lines)
+            + f"\n\nحساب‌های یکپارچه: {len(data.get('accounts') or [])}\n\n"
+            "اگر قبلاً در سایت با همین Google یا ایمیل خرید کرده‌اید، همان را متصل کنید تا کیف پول و سفارش‌های قبلی‌تان هم "
+            "یکی شود. اتصال فقط پس از تأیید مالکیت خودتان در سایت انجام می‌شود."
+        )
+        rows = []
+        url = await self.account_url(ctx, to_linking=True)
+        if url:
+            rows.append([("🔗 اتصال و مدیریت در سایت", url)])
+        rows.append([("👤 حساب من", "menu:me"), ("🏠 خانه", "menu:home")])
         await self.screen(ctx, text, rows)
 
     async def cmd_link(self, ctx, arg):
