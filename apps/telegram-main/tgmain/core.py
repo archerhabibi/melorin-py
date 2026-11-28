@@ -290,14 +290,17 @@ class TelegramRunner(TransportMixin, ChannelJoinMixin, IdentityMixin, LoyaltyMix
             f"سلام {esc(name)} 👋\n\n💰 موجودی کیف پول: <b>{esc(fmt(w['balance'], w['currency']))}</b>\n"
             f"🔑 اکانت‌های فعال: <b>{active}</b> از {len(accounts)}"
         )
-        await self.screen(
-            ctx,
-            text,
-            [
-                [("🛒 خرید اکانت", "menu:plans"), ("🔑 اکانت‌های من", "menu:accounts")],
-                [("💰 کیف پول", "menu:wallet"), ("📦 سفارش‌ها", "menu:orders")],
-            ],
-        )
+        rows = [
+            [("🛒 خرید اکانت", "menu:plans"), ("🔑 اکانت‌های من", "menu:accounts")],
+            [("💰 کیف پول", "menu:wallet"), ("📦 سفارش‌ها", "menu:orders")],
+        ]
+        # The account pop-up on the first screen: while Google or e-mail is not linked yet, one tap opens it right inside Telegram.
+        linked = await self._linked(ctx)
+        if linked is not None and self._methods_lines(linked)[1]:
+            popup = await self.popup_url(ctx)
+            if popup:
+                rows.append([("🔗 اتصال Google و ایمیل (چند ثانیه)", webapp(popup))])
+        await self.screen(ctx, text, rows)
 
     async def cmd_help(self, ctx, arg):
         await self.send(ctx.chat_id, HELP, MENU)
