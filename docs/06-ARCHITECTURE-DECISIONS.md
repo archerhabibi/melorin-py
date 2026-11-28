@@ -499,6 +499,47 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-11-28 17:30 UTC - Claude - other, docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs: describe the unified account hub and the handoff destination (docs 07/08, changelog)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `CHANGELOG.md`, `docs/07-DOMAIN-DATA-MODEL.md`, `docs/08-IDENTITY-ACCOUNT-PERSON.md`
+- **Ref:** `d8dad32`
+
+### 2026-11-28 17:30 UTC - Claude - admin-web, api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** chore(button-styles): follow the merged account button (registry, admin preview, tests) - The styled reply button is now "👤 حساب من"; the link-button sample reads "🌐 باز کردن حساب در سایت" (all URL buttons keep the single @url style key).
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/admin-web/src/features/settings/buttonStyles.ts`, `apps/api/melorin/domain/button_style.py`, `apps/api/tests/unit/test_button_style.py`
+- **Ref:** `fd4a0cf`
+
+### 2026-11-28 17:29 UTC - Claude - bot  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(bot): one account hub instead of two overlapping buttons - "حساب من در سایت" and "اتصال حساب‌های من" both minted the same handoff and landed on the same page. Now: - one menu entry "👤 حساب من" (reply menu + inline menu + /me) shows who you are, which logins (Telegram, Google, e-mail) are linke…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `apps/telegram-main/tests/test_link_accounts_screen.py`, `apps/telegram-main/tgmain/core.py`, `apps/telegram-main/tgmain/handlers/identity.py`, `apps/telegram-main/tgmain/ui.py`
+- **Ref:** `4a6c6b3`
+
+### 2026-11-28 17:28 UTC - Claude - store-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(store-web): honour the bot handoff's linking destination - #/auth/handoff?t=...&n=linking signs the person in and opens the dashboard on the linked-accounts tab (and skips the stacked Google dialog, since that tab already offers Google). The hash is parsed by a pure function with a closed dest…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/store-web/src/App.tsx`, `apps/store-web/src/linkingTab.ts`, `apps/store-web/tests/handoff-hash.test.js`
+- **Ref:** `4383473`
+
+### 2026-11-28 17:27 UTC - Claude - api, tests, shared  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(api): web handoff can open the linked-accounts tab (closed-set next=dashboard|linking) - The bot's account hub needs one deep link into the site's linking tab so the person does not have to find it after the automatic sign-in. The destination is a closed Literal (never a free path), carried as…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (5):** `apps/api/melorin/modules/identity/routes/account.py`, `apps/api/melorin/modules/identity/schemas.py`, `apps/api/tests/http/test_identity_account_http.py`, `packages/api-client/openapi.json`, `packages/api-client/src/schema.d.ts`
+- **Ref:** `19f4d0e`
+
+
 ### 2026-11-28 16:29 UTC - Claude - tests, scripts  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
