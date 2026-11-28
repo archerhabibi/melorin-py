@@ -64,7 +64,7 @@ def test_account_popup_policy_is_the_only_one_that_allows_telegram_and_is_identi
     assert "frame-ancestors https://*.telegram.org" in policy and "default-src 'self'" in policy
     for site in _site_policies():
         assert "telegram" not in site  # framing and the Telegram script stay confined to /tg/
-    assert 'path /tg /tg/*' in CADDY and CADDY.count("header @mini") == 2 and CADDY.count("header @app") == 2
+    assert "path /tg /tg/*" in CADDY and CADDY.count("header @mini") == 2 and CADDY.count("header @app") == 2
     store_conf = (PROJECT / "apps/store-web/nginx.conf").read_text(encoding="utf-8")
     block = re.search(r"location \^~ /tg/ \{(.*?)\n  \}", store_conf, re.S)
     assert block, "store-web nginx has no /tg/ location"

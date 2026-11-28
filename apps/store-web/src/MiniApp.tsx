@@ -40,7 +40,14 @@ export default function MiniApp() {
 
   const authed = useCallback(
     (path: string, init: RequestInit = {}) =>
-      fetch(`${base}${path}`, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${token.current}`, 'Content-Type': 'application/json' } }),
+      fetch(`${base}${path}`, {
+        ...init,
+        headers: {
+          ...(init.headers || {}),
+          Authorization: `Bearer ${token.current}`,
+          'Content-Type': 'application/json',
+        },
+      }),
     [],
   );
 
@@ -87,7 +94,10 @@ export default function MiniApp() {
     setBusy(next);
     setNote('');
     try {
-      const r = await authed('/api/v1/me/web-handoff', { method: 'POST', body: JSON.stringify({ store_id: storeId.current, next }) });
+      const r = await authed('/api/v1/me/web-handoff', {
+        method: 'POST',
+        body: JSON.stringify({ store_id: storeId.current, next }),
+      });
       const url = r.ok ? safeOpenUrl(((await r.json()) as { url?: unknown }).url) : null;
       if (!url) throw new Error('handoff');
       tg.current?.openLink(url); // system browser: signed in already, straight onto the right card
@@ -118,7 +128,16 @@ export default function MiniApp() {
     <main
       dir="rtl"
       lang="fa"
-      style={{ minHeight: '100vh', boxSizing: 'border-box', padding: 16, display: 'grid', gap: 12, alignContent: 'start', background: 'var(--tg-theme-bg-color, #fff)', color: 'var(--tg-theme-text-color, #0f172a)' }}
+      style={{
+        minHeight: '100vh',
+        boxSizing: 'border-box',
+        padding: 16,
+        display: 'grid',
+        gap: 12,
+        alignContent: 'start',
+        background: 'var(--tg-theme-bg-color, #fff)',
+        color: 'var(--tg-theme-text-color, #0f172a)',
+      }}
     >
       <h1 style={{ fontSize: 18, margin: 0 }}>🔗 یک حساب، یک کیف پول</h1>
       {state === 'loading' && <p role="status">در حال آماده‌سازی…</p>}
@@ -130,7 +149,8 @@ export default function MiniApp() {
       {state === 'ready' && (
         <>
           <p style={{ margin: 0, fontSize: 14, opacity: 0.8 }}>
-            با اتصال Google یا ایمیل، موجودی و سفارش‌هایتان در ربات و سایت یکی می‌شود. اتصال فقط با تأیید خودتان انجام می‌شود.
+            با اتصال Google یا ایمیل، موجودی و سفارش‌هایتان در ربات و سایت یکی می‌شود. اتصال فقط با تأیید خودتان انجام
+            می‌شود.
           </p>
           <ul style={{ ...card, listStyle: 'none', margin: 0, display: 'grid', gap: 8 }}>
             {rows.map((r) => (
@@ -150,7 +170,12 @@ export default function MiniApp() {
             </button>
           )}
           {rows.find((r) => r.provider === 'email' && !r.linked) && (
-            <button type="button" style={btn(!rows.find((r) => r.provider === 'google' && !r.linked))} disabled={!!busy} onClick={() => go('linking')}>
+            <button
+              type="button"
+              style={btn(!rows.find((r) => r.provider === 'google' && !r.linked))}
+              disabled={!!busy}
+              onClick={() => go('linking')}
+            >
               {busy === 'linking' ? 'در حال باز کردن…' : 'اتصال ایمیل'}
             </button>
           )}
@@ -165,7 +190,10 @@ export default function MiniApp() {
             </button>
           )}
           {note && (
-            <p role="alert" style={{ margin: 0, color: 'var(--tg-theme-destructive-text-color, #dc2626)', fontSize: 13 }}>
+            <p
+              role="alert"
+              style={{ margin: 0, color: 'var(--tg-theme-destructive-text-color, #dc2626)', fontSize: 13 }}
+            >
               {note}
             </p>
           )}
