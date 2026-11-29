@@ -499,6 +499,87 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-11-29 05:19 UTC - archerhabibi - store-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(store-web): hand-off hash comment describes the single account button, not the removed Mini App pop-up
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/store-web/src/linkingTab.ts`
+- **Ref:** `524225e`
+
+### 2026-11-29 05:13 UTC - Claude - store-web (dashboard profile tab, Google link dialog)  _(auto)_
+- **Before:** the profile card had its own Google button; on «this Google belongs to another profile» it only said "go to the linking tab" and dropped the operation, while the dialog from the bot button confirmed in place
+- **Problem:** a second entry doing the same job, reacting differently to the same answer
+- **Action:** GoogleLinkFlow (ask -> working -> confirm -> done, reject, re-login) is the single implementation; GoogleLinkDialog and the profile card are thin hosts, googleLinkedNotice() is the one success sentence; Dashboard gets onGoogleRelogin from App so the folded-away empty account can sign in again
+- **After:** tsc, eslint, prettier clean; vitest 162 passed (7 new component tests for confirm / reject / re-login / error / Telegram-choice / offline)
+- **Files (6):** `apps/store-web/src/App.tsx`, `apps/store-web/src/Dashboard.tsx`, `apps/store-web/src/GoogleLinkFlow.tsx`, `apps/store-web/src/StoreDialogs.tsx`, `apps/store-web/src/googleLink.ts`, `apps/store-web/tests/google-link-flow.test.jsx`
+- **Ref:** `751c890`
+
+### 2026-11-29 05:10 UTC - Claude - shared  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** chore(api-client): regenerate the OpenAPI snapshot for the hand-off docstring (CI snapshot guard)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `packages/api-client/openapi.json`, `packages/api-client/src/schema.d.ts`
+- **Ref:** `c8c7f05`
+
+### 2026-11-29 05:08 UTC - Claude - docs, api (docstrings)  _(auto)_
+- **Before:** CHANGELOG and docs 07/08 still described the «👤 حساب من» hub, the linking screen and the Mini App pop-up
+- **Problem:** the documentation contradicted the code on this branch
+- **Action:** one changelog section and rewritten bot paragraphs: one button, hand-off next=dashboard|linking|google, the in-place confirm/merge/re-login, keyboard refresh, the admin «هویت» sync; stale Mini App wording removed from the hand-off docstrings
+- **After:** docs guard and api-client snapshot unchanged
+- **Files (4):** `CHANGELOG.md`, `apps/api/melorin/modules/identity/routes/account.py`, `docs/07-DOMAIN-DATA-MODEL.md`, `docs/08-IDENTITY-ACCOUNT-PERSON.md`
+- **Ref:** `faf9e01`
+
+### 2026-11-29 05:08 UTC - Claude - admin-web, identity hub  _(auto)_
+- **Before:** a review closed because the customer confirmed the link (or an admin linked the persons) showed «متصل شده» with no reason, and the raw note person_link:user sat in the disabled note field
+- **Problem:** the admin could not tell a customer's own one-tap confirmation from an admin decision
+- **Action:** linked reviews show «مشتری خودش تأیید کرد…» / «با تصمیم یک مدیر…» on the card and in the drawer; the raw note is never shown; the note field only carries an admin's dismissal note
+- **After:** tsc, lint, prettier clean; new test in identity-hub; full admin-web suite incl. typing ratchet passes
+- **Files (3):** `apps/admin-web/src/features/identity/IdentityReviewDrawer.tsx`, `apps/admin-web/src/features/identity/IdentityReviewParts.tsx`, `apps/admin-web/tests/identity-hub.test.jsx`
+- **Ref:** `f50088b`
+
+### 2026-11-29 05:08 UTC - Claude - telegram-main  _(auto)_
+- **Before:** a phone that still showed the old reply keyboard («👤 حساب من», «🔗 اتصال حساب‌های من») kept showing the old label for ever; tapping it worked but the label never changed
+- **Problem:** the customer keeps seeing two or three different names for the one account button until they happen to send /start
+- **Action:** when one of LEGACY_ACCOUNT_BUTTONS arrives, the current main menu is sent first (one short line + the new keyboard), then the account screen, so the screen is the last thing above the keyboard
+- **After:** 3 new tests (each legacy text; the current button does not resend the menu); telegram-main + telegram-reseller 137 passed
+- **Files (2):** `apps/telegram-main/tests/test_account_on_site_screen.py`, `apps/telegram-main/tgmain/core.py`
+- **Ref:** `3a2da44`
+
+### 2026-11-29 04:55 UTC - Claude - store-web (landing step of the bot's «🌐 حساب من در سایت»), dashboard linking tab  _(auto)_
+- **Before:** the dialog posted the credential to /me/identities/google and could only say "ok" or "linked elsewhere"; a Google that already owned a shop profile ended in a dead end
+- **Problem:** the one tap from Telegram could not finish the job when the Google account already had a profile (the main case when a customer bought on the site first)
+- **Action:** googleLink.ts classifies every answer in one place (linked / merged / confirm / relogin / error); GoogleLinkDialog shows the confirm-or-reject step in place, folds a merged account in and signs in again when the empty account was merged; Profile and the linking tab react to the same classification …
+- **After:** tsc, eslint, prettier clean; vitest 155 passed (7 new for the classifier)
+- **Files (6):** `apps/store-web/src/App.tsx`, `apps/store-web/src/Dashboard.tsx`, `apps/store-web/src/StoreDialogs.tsx`, `apps/store-web/src/dashboard/DashboardLinking.tsx`, `apps/store-web/src/googleLink.ts`, `apps/store-web/tests/google-link.test.js`
+- **Ref:** `294c301`
+
+### 2026-11-29 04:49 UTC - Claude - identity, admin «هویت»  _(auto)_
+- **Before:** a Google conflict queued an open «نیاز به بررسی» review AND an operation the customer can confirm; confirming merged the persons but left the review open
+- **Problem:** the admin queue kept showing conflicts the customer had already settled, and the one-tap Google dialog could not tell the customer what happened
+- **Action:** link_persons closes every open review between the two persons' accounts (status linked, note person_link:<actor>), whoever linked them; POST /me/identities/google answers {ok, outcome} like POST /identity/link/google
+- **After:** new contract test (conflict -> confirm -> review linked); identity, consolidation, linking and auto-link suites pass (76)
+- **Files (3):** `apps/api/melorin/modules/identity/account_linking/linking.py`, `apps/api/melorin/modules/identity/routes/account.py`, `apps/api/tests/contracts/test_google_signin.py`
+- **Ref:** `ce32274`
+
+### 2026-11-29 04:47 UTC - Claude - telegram-main, api (button registry), admin-web (preview)  _(auto)_
+- **Before:** «👤 حساب من» opened a hub with a site button plus a second «اتصال Google و ایمیل» screen (and, after #214, a pop-up)
+- **Problem:** two buttons for one job and an extra screen between the tap and the browser
+- **Action:** the reply/inline entry is «🌐 حساب من در سایت» again. It lists the logins Core reports and gives ONE link button: Google missing -> «🔗 اتصال Google و ورود به حساب» (hand-off next=google); linked -> «🌐 باز کردن حساب در سایت», plus «✉️ افزودن ایمیل» only while e-mail is missing. The old texts (👤 حساب …
+- **After:** telegram-main + telegram-reseller + button-style tests pass (190)
+- **Files (17):** `apps/admin-web/src/features/settings/buttonStyles.ts`, `apps/api/melorin/domain/button_style.py`, `apps/api/tests/unit/test_button_style.py`, `apps/telegram-main/tests/test_account_on_site_screen.py`, `apps/telegram-main/tests/test_button_styles.py`, `apps/telegram-main/tests/test_link_accounts_screen.py`, `apps/telegram-main/tests/test_referral_screen.py`, `apps/telegram-main/tests/test_ticket_pictures.py` (+9 more)
+- **Ref:** `ae8ee79`
+
+### 2026-11-29 04:44 UTC - Claude - bot, store-web, infra, api  _(auto)_
+- **Before:** PR #214 added a /tg/ Mini App, a web_app bot button, GET /me/mini-app and a second CSP on /tg/
+- **Problem:** the pop-up is the wrong design: the customer wants the bot button to open the site in the default browser straight on the Google step, not a second screen inside Telegram
+- **Action:** removed /me/mini-app (+schema, tests), the store-web MiniApp/miniApp files and the /tg/ route, the Caddy/nginx /tg/ exceptions and their contract test; generated docs and the api-client snapshot follow. Kept: next=google hand-off destination and the existing /auth/telegram/webapp endpoint
+- **After:** ruff, mypy, identity/header contract tests and store-web tsc/vitest pass
+- **Files (15):** `apps/api/melorin/modules/identity/routes/account.py`, `apps/api/melorin/modules/identity/schemas.py`, `apps/api/tests/contracts/test_google_signin.py`, `apps/api/tests/contracts/test_web_security_headers.py`, `apps/api/tests/http/test_identity_account_http.py`, `apps/store-web/nginx.conf`, `apps/store-web/src/MiniApp.tsx`, `apps/store-web/src/main.tsx` (+7 more)
+- **Ref:** `853b4b5`
+
+
 ### 2026-11-28 20:32 UTC - Claude - identity  _(auto)_
 - **Before:** mypy failed in CI: routes/account.py:134 create_web_handoff got UUID | None
 - **Problem:** the helper checked store_id is None but mypy cannot see that through the call, so the callers still held an optional
