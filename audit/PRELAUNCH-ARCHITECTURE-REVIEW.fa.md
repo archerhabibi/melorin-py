@@ -173,8 +173,8 @@ Compose شامل سرویس مستقل migration، dependency بر healthcheck،
 
 ### PRE-012 — نبود کانال رسمی گزارش آسیب‌پذیری
 - **شدت: متوسط برای انتشار عمومی**
-- **وضعیت: تأییدشده از درخت فایل**
-- **شواهد:** `SECURITY.md` در ریشهٔ مخزن وجود ندارد؛ فایل issue template یا صفحهٔ security reporting مشخص نیز در درخت فعلی پیدا نشد.
+- **وضعیت: در شاخهٔ `release/prelaunch-hardening` اصلاح شد؛ در main تا زمان ادغام باز می‌ماند**
+- **شواهد:** در snapshot اولیه `SECURITY.md` در ریشهٔ مخزن وجود نداشت. این شاخه در commit `5cbc4d6` یک policy خصوصی گزارش آسیب‌پذیری اضافه می‌کند؛ فایل issue template یا policy جداگانهٔ disclosure هنوز تعریف نشده است.
 - **اثر:** پژوهشگر امنیتی نمی‌داند چگونه آسیب‌پذیری را خصوصی گزارش کند؛ ممکن است پیش از patch، جزئیات exploit را عمومی کند. برای محصول شامل پرداخت، حساب کاربر، اطلاعات receipt و کنترل پنل remote، نبود مسیر افشای مسئولانه مناسب نیست.
 - **اقدام لازم:** `SECURITY.md` با نسخه‌های تحت پشتیبانی، مسیر private reporting، زمان پاسخ اولیه، دامنهٔ مجاز تست و موارد خارج از scope افزوده شود. GitHub private vulnerability reporting در تنظیمات مخزن فعال شود، در صورت پشتیبانی plan/repository.
 - **معیار بستن:** دستورالعمل قابل‌استفاده و یک مسیر خصوصی واقعی که مالک/مسئول آن مشخص باشد.
@@ -311,6 +311,8 @@ Alert باید owner، runbook، severity و recovery notification داشته ب
 ## 8. تغییرات اعمال‌شده در این شاخه
 
 | Commit | فایل | تغییر | دلیل |
+|---|---|---|---|
+| `5cbc4d6` | `SECURITY.md` | دستورالعمل گزارش خصوصی آسیب‌پذیری، scope و disclosure اضافه شد | رفع شکاف افشای مسئولانه؛ بدون افشای عمومی exploit |
 |---|---|---|---|
 | `f8c95e1` | `.github/workflows/ci.yml` | job اصلی `quality` به `quality-suite` تغییر نام یافت؛ job نهایی ثابت `quality` سه lane را aggregate می‌کند | حفظ check context قدیمی و الزام موفقیت PostgreSQL و browser E2E |
 | `30e069d` | `scripts/check_quality_config.py` | guard برای الزام ساختار aggregate اضافه شد | جلوگیری از regression در policy |
