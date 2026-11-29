@@ -72,8 +72,9 @@ RESELLER_TOKEN_ERRORS = {
 }
 
 # ONE account entry (docs/25): «🌐 حساب من در سایت». One tap shows which logins are linked to the person (Telegram, Google, e-mail) and
-# gives ONE link button that opens the store website in the person's own browser, already signed in and, while Google is not linked,
-# straight on the Google step. It replaces the former pair "my account on the site" + "link my accounts" (and the short-lived "👤 حساب من").
+# gives ONE link button that opens the person's own browser straight on Google's "Choose an account" page; the account opens on the
+# site only after Google is proven (a guest sees the shop otherwise). It replaces the former pair "my account on the site" + "link my
+# accounts" (and the short-lived "👤 حساب من"), and the separate «افزودن ایمیل» button.
 ACCOUNT_BUTTON = "🌐 حساب من در سایت"
 
 # Cached reply keyboards (and the buttons this one replaced) still send these texts: all of them open the same screen.

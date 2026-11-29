@@ -9,9 +9,9 @@
 | Alembic head | `0001_initial_baseline` |
 | Migrations | 1 |
 | ORM tables | 82 |
-| API operations | 444 |
-| API paths | 395 |
-| Test files / test functions (static count) | 306 / 2598 |
+| API operations | 449 |
+| API paths | 400 |
+| Test files / test functions (static count) | 308 / 2618 |
 | Coverage | not measured here (CI writes `apps/api/coverage.xml`; run `pytest --cov=melorin --cov-report=xml`) |
 | Documents: repo root / `docs/` / `docs/history/` (tests only) | 5 / 24 / 0 |
 

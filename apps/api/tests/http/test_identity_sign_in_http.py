@@ -257,7 +257,7 @@ async def test_google_config_is_public_and_not_cacheable():
     async with api_client() as (c, _, _):
         r = await c.get(f"{API}/google/config")
         assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
-        assert set(r.json()) == {"enabled", "client_id", "admin_login", "store_login"}
+        assert set(r.json()) == {"enabled", "client_id", "admin_login", "store_login", "redirect_login"}
 
 
 async def test_google_nonce_is_fresh_single_purpose_and_httponly():

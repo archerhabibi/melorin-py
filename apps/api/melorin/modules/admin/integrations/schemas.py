@@ -27,6 +27,8 @@ class GoogleIn(BaseModel):
     client_id: str = Field("", max_length=200)
     admin_login: bool = True
     store_login: bool = True
+    redirect_login: bool = True  # the "Choose an account" redirect flow (needs the Client Secret)
+    client_secret: str | None = Field(None, max_length=200)  # None keeps the stored secret, "" clears it
 
 
 class TelegramIn(BaseModel):

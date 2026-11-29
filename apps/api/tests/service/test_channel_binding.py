@@ -353,6 +353,15 @@ PUBLIC_ROUTES = {
     "/auth/google/config",
     "/auth/google/nonce",
     "/auth/google",
+    # Sign in with Google by redirect (the bot's account button). start / callback are top-level browser navigations: the credential is
+    # Google's own proof (state + PKCE + nonce, bound to this browser by a signed HttpOnly cookie), a single-use hand-off token, or both.
+    # pending / confirm / cancel work only with the short-lived signed confirmation cookie that callback sets (and confirm links the
+    # Google account that signed in, never anything the request names).
+    "/auth/google/start",
+    "/auth/google/callback",
+    "/auth/google/pending",
+    "/auth/google/confirm",
+    "/auth/google/cancel",
     "/auth/telegram/webapp",
     "/auth/web-handoff/redeem",
     "/auth/refresh",

@@ -42,8 +42,18 @@ BACKUP_S3_DEFAULT: dict = {
     "secret_key_enc": None,
 }
 ADMIN_ACCESS_DEFAULT: dict = {"enabled": False, "ips": []}  # OFF by default: no IP restriction on the admin API
-# Google Sign-In (ID-token flow). Only the public OAuth Client ID is needed - no client secret is stored.
-GOOGLE_DEFAULT: dict = {"enabled": False, "client_id": "", "admin_login": True, "store_login": True}
+# Google Sign-In. Two flows share the Client ID:
+#   * one-tap / button (Google Identity Services, ID token posted by the page) - needs only the public Client ID;
+#   * redirect (OAuth authorization code + PKCE, the "Choose an account" page; used by the bot's hand-off) - also needs the
+#     Client Secret, stored encrypted and write-only like the Telegram one.
+GOOGLE_DEFAULT: dict = {
+    "enabled": False,
+    "client_id": "",
+    "admin_login": True,
+    "store_login": True,
+    "redirect_login": True,
+    "client_secret_enc": None,
+}
 GOOGLE_CLIENT_ID_RE = re.compile(r"^[0-9]{6,}-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$")
 # Login with Telegram. Two independent methods share one master switch:
 #   * bot approval  (device-authorization flow, docs/08-IDENTITY-ACCOUNT-PERSON.md) - needs only the store's bot;
@@ -186,14 +196,24 @@ def google_ready(cfg: dict) -> bool:
     return bool(cfg.get("enabled") and cfg.get("client_id"))
 
 
+def google_redirect_ready(cfg: dict) -> bool:
+    """The redirect flow (account chooser page) is usable: Google is on for the storefront, switched on, and has a Client Secret."""
+    return bool(google_ready(cfg) and cfg.get("store_login") and cfg.get("redirect_login") and cfg.get("client_secret_enc"))
+
+
+def google_client_secret(cfg: dict) -> str:
+    return decrypt(cfg.get("client_secret_enc")) or ""
+
+
 def public_google(cfg: dict) -> dict:
-    """What the unauthenticated storefront/admin login pages may see (a Client ID is public by design)."""
+    """What the unauthenticated storefront/admin login pages may see (a Client ID is public by design; the secret never)."""
     ready = google_ready(cfg)
     return {
         "enabled": ready,
         "client_id": cfg["client_id"] if ready else "",
         "admin_login": bool(cfg["admin_login"]),
         "store_login": bool(cfg["store_login"]),
+        "redirect_login": google_redirect_ready(cfg),
     }
 
 
