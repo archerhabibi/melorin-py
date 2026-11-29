@@ -22,7 +22,6 @@ from melorin.modules.identity.schemas import (
     LinkCodeOut,
     MeOut,
     MeUpdate,
-    MiniAppOut,
     SetPassword,
     TotpEnable,
     TotpSetupOut,
@@ -141,14 +140,6 @@ async def create_web_handoff(body: WebHandoffIn, auth: CurrentAuth, session: Ses
         url=f"{base}/#/auth/handoff?t={token}{_HANDOFF_SUFFIX[body.next]}",
         google_linked=any(i.provider == "google" for i in user.identities),
     )
-
-
-@me.get("/mini-app", response_model=MiniAppOut)
-async def mini_app_url(auth: CurrentAuth, session: Session):
-    """The account pop-up of THIS store (a Telegram Mini App served by the store website at ``/tg/``). The bot puts it on a
-    ``web_app`` button; the store id rides in the URL so the page knows which bot's ``initData`` signature to ask Core to verify."""
-    _, store_id = _bot_customer_claims(auth)
-    return MiniAppOut(url=f"{await _site_base(session, store_id)}/tg/?s={store_id}")
 
 
 @me.post("/identities/google")
