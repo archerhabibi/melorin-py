@@ -1,38 +1,11 @@
 """OCR must skip malformed, oversized and animated images before a decoder/provider runs."""
 
-import struct
-import zlib
-
 import pytest
 
+from _images import jpeg_bytes as _jpeg
+from _images import png_bytes as _png
+from _images import webp_bytes as _webp
 from melorin.modules.payments import receipt_ocr
-
-
-def _png(width: int, height: int, *, animated: bool = False) -> bytes:
-    def chunk(kind: bytes, payload: bytes) -> bytes:
-        checksum = zlib.crc32(kind + payload) & 0xFFFFFFFF
-        return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", checksum)
-
-    ihdr = struct.pack(">II", width, height) + bytes((8, 2, 0, 0, 0))
-    data = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
-    if animated:
-        data += chunk(b"acTL", struct.pack(">II", 2, 0))
-    return data + chunk(b"IDAT", b"x") + chunk(b"IEND", b"")
-
-
-def _jpeg(width: int, height: int) -> bytes:
-    # Minimal SOF0 header; the pixel data is intentionally absent because this test
-    # verifies header inspection only, never actual image decoding.
-    sof = b"\x08" + struct.pack(">HH", height, width) + bytes((3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0))
-    return b"\xff\xd8\xff\xc0" + struct.pack(">H", len(sof) + 2) + sof + b"\xff\xd9"
-
-
-def _webp(width: int, height: int, *, animated: bool = False) -> bytes:
-    flags = 0x02 if animated else 0
-    payload = bytes((flags, 0, 0, 0)) + (width - 1).to_bytes(3, "little") + (height - 1).to_bytes(3, "little")
-    chunk = b"VP8X" + struct.pack("<I", len(payload)) + payload
-    body = b"WEBP" + chunk
-    return b"RIFF" + struct.pack("<I", len(body)) + body
 
 
 @pytest.mark.parametrize(

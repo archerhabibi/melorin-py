@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import select
 
 import melorin.models  # noqa: F401  (registers every table so FKs resolve)
+from _images import VALID_PNG
 from melorin.core import config as config_mod
 from melorin.core import db, integrations
 from melorin.core.errors import AppError
@@ -17,7 +18,7 @@ from melorin.modules.admin.integrations.schemas import ReceiptOcrIn
 from melorin.modules.payments import receipt_ocr
 
 ADMIN = types.SimpleNamespace(id=uuid.UUID("00000000-0000-0000-0000-000000000001"))
-PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+PNG = VALID_PNG  # OCR skips images whose header has no readable dimensions
 
 
 @pytest.fixture

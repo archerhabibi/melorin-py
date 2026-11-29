@@ -5,13 +5,13 @@ Times are built from the current clock, so nothing here depends on the date the 
 
 from __future__ import annotations
 
-import base64
 import datetime as dt
 
 import pytest
 from sqlalchemy import func, select
 
 from _http import PASSWORD, add_user, api_client, totp_now
+from _images import VALID_PNG
 from melorin.domain import bank_sms as dom
 from melorin.kernel.models.payments import BankSmsMessage, Payment
 from melorin.kernel.models.stores import Store, StorePaymentConfiguration
@@ -20,7 +20,7 @@ from melorin.modules.payments import bank_sms
 
 AUTH = "/api/v1/auth"
 ADMIN = "/api/v1/admin"
-PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/rN8AAAAASUVORK5CYII=")
+PNG = VALID_PNG
 SERIAL = "302570009152325001"
 
 
