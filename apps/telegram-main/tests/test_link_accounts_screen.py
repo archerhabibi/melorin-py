@@ -88,3 +88,42 @@ def test_linking_screen_without_a_site_url_or_core_data_degrades_quietly():
     down = Bot(linked_error=True)
     asyncio.run(down.cmd_link_accounts(None, ""))
     assert "⚠️" in down.screens[0][0] and down.urls_asked == []
+
+
+class PopupBot(Bot):
+    """Core answers GET /me/mini-app with the store's pop-up address."""
+
+    def __init__(self, popup="https://shop.example.com/tg/?s=1", **kw):
+        super().__init__(**kw)
+        self.popup = popup
+
+    async def api(self, ctx, method, path, **kw):
+        if path == "/api/v1/me/mini-app":
+            self.calls.append((method, path))
+            return {"url": self.popup}
+        return await super().api(ctx, method, path, **kw)
+
+
+def test_hub_offers_the_popup_as_the_single_entry_while_something_is_not_linked():
+    from tgmain.ui import keyboard, webapp
+
+    bot = PopupBot()
+    asyncio.run(bot.cmd_me(None, ""))
+    _, rows = bot.screens[0]
+    assert rows[0] == [("🔗 اتصال سریع Google و ایمیل", webapp(bot.popup))]
+    assert bot.urls_asked == []  # no hand-off token is minted: the pop-up signs itself in from Telegram's initData
+    assert keyboard(rows)["inline_keyboard"][0][0]["web_app"] == {"url": bot.popup}
+
+
+def test_popup_falls_back_to_the_classic_buttons_when_it_is_not_a_public_https_address():
+    for bad in ("http://shop.example.com/tg/", "https://localhost/tg/", ""):
+        bot = PopupBot(popup=bad)
+        asyncio.run(bot.cmd_me(None, ""))
+        _, rows = bot.screens[0]
+        assert rows[0] == [("🌐 باز کردن حساب در سایت", bot.url)], bad
+
+
+def test_popup_is_not_pushed_once_everything_is_linked():
+    bot = PopupBot(identities=IDENTITIES + [{"provider": "email", "label": "x@example.com"}])
+    asyncio.run(bot.cmd_me(None, ""))
+    assert ("GET", "/api/v1/me/mini-app") not in bot.calls

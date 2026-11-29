@@ -23,7 +23,17 @@
   handle {
     reverse_proxy store_web:80
   }
-  header {
+  # The account pop-up (Telegram Mini App at /tg/) is framed by Telegram Web and loads Telegram's own script: its own policy.
+  @app not path /tg /tg/*
+  @mini path /tg /tg/*
+  header @mini {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options nosniff
+    Referrer-Policy strict-origin-when-cross-origin
+    Content-Security-Policy "default-src 'self'; connect-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' https://telegram.org; frame-ancestors https://*.telegram.org; font-src 'self' data:"
+    Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  }
+  header @app {
     Strict-Transport-Security "max-age=31536000; includeSubDomains"
     X-Content-Type-Options nosniff
     X-Frame-Options DENY
@@ -83,7 +93,17 @@ https:// {
       reverse_proxy store_web:80
     }
   }
-  header {
+  # The account pop-up (Telegram Mini App at /tg/) is framed by Telegram Web and loads Telegram's own script: its own policy.
+  @app not path /tg /tg/*
+  @mini path /tg /tg/*
+  header @mini {
+    Strict-Transport-Security "max-age=31536000"
+    X-Content-Type-Options nosniff
+    Referrer-Policy strict-origin-when-cross-origin
+    Content-Security-Policy "default-src 'self'; connect-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' https://telegram.org; frame-ancestors https://*.telegram.org; font-src 'self' data:"
+    Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  }
+  header @app {
     Strict-Transport-Security "max-age=31536000"
     X-Content-Type-Options nosniff
     X-Frame-Options DENY
