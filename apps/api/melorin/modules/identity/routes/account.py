@@ -146,9 +146,9 @@ async def create_web_handoff(body: WebHandoffIn, auth: CurrentAuth, session: Ses
 async def attach_google(body: GoogleLink, user: CredentialUser, session: Session, request: Request, response: Response):
     """Link a Google account to the signed-in user (same nonce-cookie binding as Google sign-in)."""
     cookies = getattr(request, "cookies", None) or {}
-    await google_signin.link_google(session, user, body.id_token, cookies.get(GOOGLE_NONCE_COOKIE))
+    outcome = await google_signin.link_google(session, user, body.id_token, cookies.get(GOOGLE_NONCE_COOKIE))
     response.delete_cookie(GOOGLE_NONCE_COOKIE, path=GOOGLE_NONCE_PATH)
-    return {"ok": True}
+    return {"ok": True, "outcome": outcome}  # same answer as POST /identity/link/google: the site says what actually happened
 
 
 @me.post("/identities/email")
