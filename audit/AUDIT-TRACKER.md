@@ -1,9 +1,10 @@
 # AUDIT-TRACKER
 
 ## Decisions
-| 2026-11-29 | Pre-release architecture review added at `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`; confirmed public-release blockers include missing LICENSE/SECURITY.md and a mutable-main installer, while provider/deploy/finance/Redis risks require staged evidence. CI's stable `quality` context now aggregates backend, PostgreSQL and browser lanes on `release/prelaunch-hardening`; validation is pending. | AI-00 |
 | Date | Decision | By |
 |---|---|---|
+| 2026-11-29 | Pre-release architecture review added at `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`; license selection is intentionally deferred by the owner. CI's stable `quality` context aggregates backend, PostgreSQL and browser lanes and passed on PR #217. | AI-00 |
+| 2026-11-29 | Zarinpal adapter now performs read-only `inquiry.json` status queries with strict response validation; scheduled callback-loss reconciliation remains an open follow-up. | AI-00 |
 | 2026-11-22 | Project is unreleased with no users: breaking changes and redesign are allowed; the single Alembic baseline may be regenerated. | Owner |
 | 2026-11-22 | The dedicated test server `melorin-server` may be used freely (installs, docker, browsers). | Owner |
 | 2026-11-22 | Branch chain kept as proposed; audit phase parallel and read-only, fix phase in chain order. | AI-00 |
@@ -57,7 +58,7 @@
 | AI-01 | 3 | BE-001 fixed (PR #161); BE-002 through BE-012 fixed in follow-ups; broader business-logic review continues |
 | AI-02 | 3 | SEC-001 through SEC-005 fixed; authorization matrix test added; 9 `PENDING` bounds closed; broader security review continues |
 | AI-03 | 3 | DB-001..DB-007 fixed; order, bank-SMS and consolidation/refund concurrency tested; broader ledger reconciliation and CHECK constraints still to review |
-| AI-04 | 3 | INT-001..INT-014 fixed; remaining panel adapter paths, bank SMS and Redis durability still to review |
+| AI-04 | 3 | INT-001..INT-014 fixed; Zarinpal provider inquiry added in pre-release follow-up; scheduled callback-loss reconciliation, remaining panel paths, bank SMS and Redis durability still open |
 | AI-05 | 3 | FE-001..FE-008 addressed; the reconciled recovery and atomic retry follow-ups are included in the integration branch; frontend audit continues |
 | AI-06 | 3 | WRK-001 and WRK-002 fixed; worker and bot review continues |
 | AI-07 | 3 | OPS-001 through OPS-003 fixed; CI and operations review continues |

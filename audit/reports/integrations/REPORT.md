@@ -228,7 +228,7 @@
 - INT-003 connects to the first validated address; a provider with an unreachable first address can require manual review until a later attempt resolves differently.
 - PasarGuard password sessions remain cached for up to 50 minutes. An external password change may need upstream token revocation or a process restart; upstream bearer-token validity depends on the panel.
 - Provider contracts (Zarinpal refund endpoint, Sanaei, Pasarguard, Telethon flow) are checked against the code only, never against a live or sandbox peer.
-- `ZarinpalAdapter.query_payment_status` returns the local status: a payment whose callback never arrives stays pending until someone acts. To be assessed in the next pass.
+- The Zarinpal adapter now calls the read-only `inquiry.json` endpoint and validates the provider state, authority binding, HTTP errors and unknown responses (pre-release follow-up, 2026-11-29). No scheduled job currently consumes this method, so callback-loss reconciliation and stale-pending alerts remain open; `PAID` is not treated as `VERIFIED` and inquiry never credits a wallet.
 - Receipt OCR runs `tesseract` under a time limit but with no memory or pixel-count limit.
 - `poll_tick` shares one 8-slot gate between outbox events and webhook deliveries and waits for the slowest of them. With INT-002 a slow receiver holds a slot for at most 20 s; separate pools would remove the coupling. For AI-06 to verify.
 

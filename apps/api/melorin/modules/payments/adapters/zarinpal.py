@@ -73,8 +73,49 @@ class ZarinpalAdapter:
             ok = False
         return CallbackResult(str(payment.id), authority, ok, {"verify": d, **params})
 
-    async def query_payment_status(self, payment, *, settings) -> str:
-        return payment.status
+    async def query_payment_status(self, payment, *, settings: dict) -> str:
+        """Read the provider's state without verifying, crediting or mutating the local payment.
+
+        Zarinpal inquiry is deliberately separate from verify: PAID is not equivalent to
+        VERIFIED, so callers must never credit a wallet based on this read-only result.
+        """
+        if payment.currency not in {"IRR", "IRT"}:
+            raise PanelError(ErrorKind.PERMANENT, "Zarinpal inquiry currently supports IRT/IRR only")
+        authority = (payment.external_ref or "").strip()
+        if not authority:
+            raise PanelError(ErrorKind.PERMANENT, "Zarinpal inquiry requires the stored authority")
+
+        body = {"merchant_id": self._merchant(settings), "authority": authority}
+        async with outbound_client("gateway_zarinpal", timeout=15) as client:
+            response = await client.post(f"{self._base(settings)}/inquiry.json", json=body)
+
+        if response.status_code >= 400:
+            transient = response.status_code in {408, 425, 429} or response.status_code >= 500
+            kind = ErrorKind.TRANSIENT if transient else ErrorKind.PERMANENT
+            raise PanelError(kind, f"Zarinpal inquiry returned HTTP {response.status_code}")
+
+        try:
+            envelope = response.json()
+        except ValueError as exc:
+            raise PanelError(ErrorKind.UNKNOWN, "Zarinpal inquiry returned invalid JSON") from exc
+
+        if not isinstance(envelope, dict):
+            raise PanelError(ErrorKind.UNKNOWN, "Zarinpal inquiry returned an invalid response")
+        data = envelope.get("data")
+        if not isinstance(data, dict):
+            errors = envelope.get("errors")
+            provider_code = errors.get("code") if isinstance(errors, dict) else None
+            kind = ErrorKind.TRANSIENT if provider_code == -12 else ErrorKind.PERMANENT if provider_code else ErrorKind.UNKNOWN
+            raise PanelError(kind, f"Zarinpal inquiry did not return a transaction state (code={provider_code!r})")
+
+        echoed_authority = data.get("authority")
+        if echoed_authority and echoed_authority != authority:
+            raise PanelError(ErrorKind.UNKNOWN, "Zarinpal inquiry authority did not match the stored payment")
+
+        status = data.get("status")
+        if not isinstance(status, str) or status.upper() not in {"VERIFIED", "PAID", "IN_BANK", "FAILED", "REVERSED"}:
+            raise PanelError(ErrorKind.UNKNOWN, "Zarinpal inquiry returned an unrecognized transaction state")
+        return status.upper()
 
     async def refund(self, payment, *, settings: dict) -> RefundResult:
         if payment.currency not in {"IRR", "IRT"}:

@@ -119,13 +119,14 @@ Compose شامل سرویس مستقل migration، dependency بر healthcheck،
 - **طراحی پیشنهادی:** state machine خرید upstream باید در PostgreSQL durable باشد؛ حداقل شامل `operation_id`، `store_id`، `chat_id`، `customer_id`، `idempotency_key`، `provider_request_id`، `status`، `attempt`، `lease_owner`، `lease_until`، `fencing_token`، `last_error_code` و timestamps. Redis فقط برای lease سریع، cache و notification به کار رود. هر انتقال state باید با شرط وضعیت قبلی و fencing token در transaction انجام شود.
 - **معیار بستن:** تست fault injection برای Redis flush/restart، worker kill پس از ارسال درخواست، provider timeout با نتیجهٔ نامعلوم، دو worker همزمان و retry پس از بازیابی؛ در تمام حالت‌ها یک پرداخت/خرید و یک نتیجهٔ قابل reconciliation باقی بماند.
 
-### PRE-006 — وضعیت پرداخت بدون callback ممکن است به صورت pending باقی بماند
+### PRE-006 — reconciliation پرداخت‌های بدون callback هنوز خودکار نیست
 - **شدت: بالا**
-- **وضعیت: residual risk ثبت‌شده در گزارش integration**
-- **شواهد:** گزارش integration می‌گوید `ZarinpalAdapter.query_payment_status` وضعیت محلی را برمی‌گرداند؛ پرداختی که callback آن هرگز نرسد تا مداخلهٔ انسانی pending می‌ماند.
-- **اثر:** callback ممکن است به‌دلیل قطعی شبکه، misconfiguration یا تلاش جعلی نرسد؛ وضعیت provider و Melorin از هم جدا می‌شوند و مشتری ممکن است پرداخت کرده باشد اما سفارش او تأیید نشود.
-- **طراحی پیشنهادی:** reconciliation job دوره‌ای با rate limit و backoff، inquiry واقعی از provider بر اساس authority/transaction reference، ثبت raw response ماسک‌شده و transition صریح state machine. پاسخ نامعلوم باید `needs_review` بماند؛ نه success فرض شود و نه refund خودکار بدون تأیید provider انجام گیرد. اجرای reconciliation باید idempotent باشد و روی payment row قفل/شرط وضعیت داشته باشد.
-- **معیار بستن:** sandbox test برای callback گم‌شده، callback دیررس، callback تکراری، پاسخ inquiry نامعلوم، تناقض مبلغ/ارز و refund retry. وجود alert برای پرداخت‌های pending قدیمی‌تر از SLA.
+- **وضعیت: استعلام provider در شاخه اصلاح شد؛ job دوره‌ای و sandbox هنوز باز است**
+- **شواهد:** در کد اولیه `ZarinpalAdapter.query_payment_status` وضعیت محلی را برمی‌گرداند. در follow-up این شاخه، adapter به `POST /pg/v4/payment/inquiry.json` متصل شد و وضعیت‌های `VERIFIED`، `PAID`، `IN_BANK`، `FAILED` و `REVERSED` را پس از اعتبارسنجی پاسخ برمی‌گرداند. پاسخ فاقد وضعیت معتبر، authority مغایر، خطای HTTP و خطای provider fail-closed می‌شوند.
+- **اثر باقی‌مانده:** callback ممکن است به‌دلیل قطعی شبکه یا misconfiguration نرسد؛ هرچند now inquiry واقعی از adapter در دسترس است، هیچ scheduled reconciliation job در مسیر فعلی این متد را فراخوانی نمی‌کند. بنابراین پرداخت قدیمی همچنان تا بررسی دستی pending می‌ماند.
+- **قید مالی مهم:** inquiry فقط خواندنی است. `PAID` به معنی `VERIFIED` نیست و این متد هرگز wallet را credit یا وضعیت محلی را mutate نمی‌کند. تنها verify معتبر و مسیر مالی idempotent باید موجب credit شود.
+- **اقدام بعدی:** job دوره‌ای با rate limit و backoff، انتخاب پرداخت‌های pending قدیمی، قفل/claim کوتاه در DB، ثبت پاسخ ماسک‌شده، بررسی amount/authority در صورت ارائهٔ provider و انتقال نتیجهٔ مبهم به `needs_review`. موفقیت inquiry نباید جایگزین verify شود.
+- **معیار بستن:** تست sandbox برای callback گم‌شده/دیررس/تکراری، پاسخ `IN_BANK` و `PAID`، authority نامعتبر، timeout و رفتار پس از بازیابی؛ اثبات اینکه فقط verify یک‌بار به ledger اعتبار می‌دهد و inquiry هیچ اثر مالی ندارد؛ alert برای pending age.
 
 ### PRE-007 — ممیزی ledger و قیود سطح دیتابیس هنوز کامل اعلام نشده است
 - **شدت: بالا**
