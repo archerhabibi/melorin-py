@@ -44,7 +44,7 @@ _JPEG_SOF_MARKERS = frozenset({0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0
 
 
 def _png_info(data: bytes) -> tuple[int, int, bool] | None:
-    signature = b"\x89PNG\\r\\n\x1a\\n"
+    signature = b"\x89PNG\r\n\x1a\n"
     if len(data) < 33 or not data.startswith(signature):
         return None
     if struct.unpack_from(">I", data, 8)[0] != 13 or data[12:16] != b"IHDR":

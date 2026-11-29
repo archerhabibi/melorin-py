@@ -14,7 +14,7 @@ def _png(width: int, height: int, *, animated: bool = False) -> bytes:
         return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", checksum)
 
     ihdr = struct.pack(">II", width, height) + bytes((8, 2, 0, 0, 0))
-    data = b"\x89PNG\\r\\n\x1a\\n" + chunk(b"IHDR", ihdr)
+    data = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
     if animated:
         data += chunk(b"acTL", struct.pack(">II", 2, 0))
     return data + chunk(b"IDAT", b"x") + chunk(b"IEND", b"")
@@ -82,7 +82,7 @@ def test_animated_images_are_skipped_for_ocr(content_type, data):
 @pytest.mark.parametrize(
     ("content_type", "data"),
     [
-        ("image/png", b"\x89PNG\\r\\n\x1a\\n"),
+        ("image/png", b"\x89PNG\r\n\x1a\n"),
         ("image/jpeg", b"\xff\xd8\xff\xda"),
         ("image/webp", b"RIFF\x04\x00\x00\x00WEBP"),
         ("image/gif", b"GIF89a"),
