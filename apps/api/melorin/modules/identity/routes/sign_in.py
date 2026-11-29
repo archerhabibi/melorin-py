@@ -155,7 +155,8 @@ async def google_nonce(response: Response):
         max_age=GOOGLE_NONCE_TTL,
         path=GOOGLE_NONCE_PATH,
     )
-    response.delete_cookie(GOOGLE_NONCE_COOKIE, path=GOOGLE_NONCE_LEGACY_PATH)  # a cookie from before the Path change must not shadow this one
+    # A cookie from before the Path change must not shadow this one.
+    response.delete_cookie(GOOGLE_NONCE_COOKIE, path=GOOGLE_NONCE_LEGACY_PATH)
     return {"nonce": nonce}
 
 
