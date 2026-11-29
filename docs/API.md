@@ -275,7 +275,7 @@ Some SRS surface area remains intentionally behind adapters/jobs: Telegram deliv
 | POST | `/api/v1/admin/admins/{admin_id}/revoke-sessions` | Revoke Admin Sessions |
 | GET | `/api/v1/admin/me` | Admin Me |
 
-### `auth` (27)
+### `auth` (32)
 
 | Method | Path | Operation |
 |---|---|---|
@@ -286,8 +286,13 @@ Some SRS surface area remains intentionally behind adapters/jobs: Telegram deliv
 | POST | `/api/v1/auth/email/request-code` | Email Request Code |
 | POST | `/api/v1/auth/email/verify-code` | Email Verify Code |
 | POST | `/api/v1/auth/google` | Google Login |
+| GET | `/api/v1/auth/google/callback` | Google Callback |
+| POST | `/api/v1/auth/google/cancel` | Google Cancel |
 | GET | `/api/v1/auth/google/config` | Google Config |
+| POST | `/api/v1/auth/google/confirm` | Google Confirm |
 | GET | `/api/v1/auth/google/nonce` | Google Nonce |
+| GET | `/api/v1/auth/google/pending` | Google Pending |
+| GET | `/api/v1/auth/google/start` | Google Start |
 | POST | `/api/v1/auth/logout` | Logout |
 | POST | `/api/v1/auth/password/login` | Password Login |
 | POST | `/api/v1/auth/refresh` | Refresh |

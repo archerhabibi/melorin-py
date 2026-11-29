@@ -4039,8 +4039,25 @@
             "title": "Client Id",
             "type": "string"
           },
+          "client_secret": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Secret"
+          },
           "enabled": {
             "title": "Enabled",
+            "type": "boolean"
+          },
+          "redirect_login": {
+            "default": true,
+            "title": "Redirect Login",
             "type": "boolean"
           },
           "store_login": {
@@ -10784,16 +10801,6 @@
       },
       "WebHandoffIn": {
         "properties": {
-          "next": {
-            "default": "dashboard",
-            "enum": [
-              "dashboard",
-              "linking",
-              "google"
-            ],
-            "title": "Next",
-            "type": "string"
-          },
           "store_id": {
             "anyOf": [
               {
@@ -10812,6 +10819,11 @@
       },
       "WebHandoffOut": {
         "properties": {
+          "google_flow": {
+            "default": false,
+            "title": "Google Flow",
+            "type": "boolean"
+          },
           "google_linked": {
             "title": "Google Linked",
             "type": "boolean"
@@ -23090,6 +23102,105 @@
         ]
       }
     },
+    "/api/v1/auth/google/callback": {
+      "get": {
+        "operationId": "google_callback_api_v1_auth_google_callback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Google Callback",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/google/cancel": {
+      "post": {
+        "description": "\"No, this is not my account\": drop the pending link; the visitor stays a guest.",
+        "operationId": "google_cancel_api_v1_auth_google_cancel_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Google Cancel",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/google/config": {
       "get": {
         "description": "Public: lets the login pages learn at runtime whether Google Sign-In is on and which Client ID to use.",
@@ -23110,6 +23221,28 @@
         ]
       }
     },
+    "/api/v1/auth/google/confirm": {
+      "post": {
+        "description": "The customer confirmed the link: attach that Google account to the Telegram account and open the session.",
+        "operationId": "google_confirm_api_v1_auth_google_confirm_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Google Confirm",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/google/nonce": {
       "get": {
         "description": "Public: a fresh single-use nonce for one Sign in with Google attempt. The value is returned (the page hands it to\ngoogle.accounts.id.initialize so Google embeds it in the ID token) and also set as an httpOnly cookie; POST /auth/google\naccepts a token only when both match, so a leaked or replayed ID token is useless without this browser's cookie.",
@@ -23125,6 +23258,90 @@
           }
         },
         "summary": "Google Nonce",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/google/pending": {
+      "get": {
+        "description": "What the confirmation page shows: the Google account that signed in and the Telegram account it would be linked to.",
+        "operationId": "google_pending_api_v1_auth_google_pending_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Google Pending",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/google/start": {
+      "get": {
+        "operationId": "google_start_api_v1_auth_google_start_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "h",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "H"
+            }
+          },
+          {
+            "in": "query",
+            "name": "store_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Store Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Google Start",
         "tags": [
           "auth"
         ]
@@ -24961,7 +25178,7 @@
     },
     "/api/v1/me/web-handoff": {
       "post": {
-        "description": "Called by the Telegram bots (with the user's own bot session): returns the store-website URL that opens this user's account\nalready signed in, on ``next`` = dashboard | linking | google (``google`` opens the one-tap Google dialog). The URL is built here,\nfrom the store's domain (or the main store web URL).",
+        "description": "Called by the Telegram bots (with the user's own bot session): returns the URL behind the bot's single «🌐 حساب من در سایت»\nbutton. It is built here, from the store's domain (or the main store web URL).\n\nWith Google's redirect flow configured the URL is ``/api/v1/auth/google/start?h=<token>``: the browser goes straight to Google's\n\"Choose an account\" page and the site opens this account only after Google proves who is there (a guest otherwise). Without it,\nthe URL falls back to the older hand-off (``/#/auth/handoff?t=<token>``) that signs the site in directly.",
         "operationId": "create_web_handoff_api_v1_me_web_handoff_post",
         "requestBody": {
           "content": {
