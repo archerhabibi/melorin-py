@@ -69,6 +69,7 @@ async def test_default_is_off_and_public_view_hides_the_id_when_disabled(session
         "client_id": "",
         "admin_login": True,
         "store_login": True,
+        "redirect_login": False,
     }
 
 
@@ -111,7 +112,7 @@ async def test_public_config_endpoint(session):
     await session.commit()
     resp = Response()
     out = await router.google_config(session, resp)
-    assert out == {"enabled": True, "client_id": GOOD_ID, "admin_login": True, "store_login": False}
+    assert out == {"enabled": True, "client_id": GOOD_ID, "admin_login": True, "store_login": False, "redirect_login": False}
     assert resp.headers["cache-control"] == "no-store"
 
 
@@ -172,3 +173,41 @@ def test_google_ui_is_wired_into_settings_and_login_pages():
             + (PROJECT / "packages/web-kit/src/GoogleSignIn.jsx").read_text()
         )  # binding + shared kit (T14)
         assert "/api/v1/auth/google/config" in hook and "useGoogleConfig" in hook
+
+
+async def test_client_secret_is_write_only_encrypted_and_never_audited(session):
+    """The redirect flow needs the Client Secret: it is stored encrypted, never returned, never audited; ``None`` keeps it, ``""`` clears it."""
+    from sqlalchemy import select
+
+    admin = types.SimpleNamespace(id=None)
+    secret = "GOCSPX-very-secret-value"
+    out = await admin_integrations.update_google(
+        admin_integrations.GoogleIn(enabled=True, client_id=GOOD_ID, client_secret=secret), admin, session
+    )
+    assert out["client_secret_set"] is True and "client_secret" not in out and secret not in repr(out)
+    assert out["redirect_uris"] and all(
+        u.endswith("/api/v1/auth/google/callback") for u in out["redirect_uris"]
+    )  # to copy into Cloud Console
+    stored = await integrations.get_google(session)
+    assert stored["client_secret_enc"] and secret not in stored["client_secret_enc"]
+    assert integrations.google_client_secret(stored) == secret and integrations.google_redirect_ready(stored)
+    public = integrations.public_google(stored)
+    assert public["redirect_login"] is True and secret not in repr(public)
+
+    kept = await admin_integrations.update_google(
+        admin_integrations.GoogleIn(enabled=True, client_id=GOOD_ID), admin, session
+    )  # None: keep
+    assert kept["client_secret_set"] is True
+    off = await admin_integrations.update_google(
+        admin_integrations.GoogleIn(enabled=True, client_id=GOOD_ID, redirect_login=False), admin, session
+    )
+    assert (
+        off["client_secret_set"] is True and integrations.public_google(await integrations.get_google(session))["redirect_login"] is False
+    )
+    cleared = await admin_integrations.update_google(
+        admin_integrations.GoogleIn(enabled=True, client_id=GOOD_ID, client_secret=""), admin, session
+    )
+    assert cleared["client_secret_set"] is False and not integrations.google_redirect_ready(await integrations.get_google(session))
+
+    events = (await session.scalars(select(AuditEvent))).all()
+    assert events and secret not in repr([e.__dict__ for e in events])

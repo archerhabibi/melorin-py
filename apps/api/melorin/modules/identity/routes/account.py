@@ -4,7 +4,7 @@ import uuid
 
 from fastapi import APIRouter, Request, Response
 from sqlalchemy import select
-from melorin.core import audit, brand, channel
+from melorin.core import audit, brand, channel, integrations
 from melorin.domain import password_policy
 from melorin.core.crypto import decrypt, encrypt
 from melorin.core.config import get_settings
@@ -100,9 +100,6 @@ async def create_telegram_link_code(user: CredentialUser, session: Session):
     return LinkCodeOut(code=code, expires_in=600, telegram_deeplink=link)
 
 
-_HANDOFF_SUFFIX = {"dashboard": "", "linking": "&n=linking", "google": "&n=google"}
-
-
 async def _site_base(session, store_id) -> str:
     """Public https base of THIS store's website: its own domain (reseller) or the main store's configured web URL."""
     store = await session.get(Store, store_id)
@@ -123,9 +120,12 @@ def _bot_customer_claims(auth) -> tuple[channel.SessionClaims, uuid.UUID]:
 
 @me.post("/web-handoff", response_model=WebHandoffOut)
 async def create_web_handoff(body: WebHandoffIn, auth: CurrentAuth, session: Session):
-    """Called by the Telegram bots (with the user's own bot session): returns the store-website URL that opens this user's account
-    already signed in, on ``next`` = dashboard | linking | google (``google`` opens the one-tap Google dialog). The URL is built here,
-    from the store's domain (or the main store web URL)."""
+    """Called by the Telegram bots (with the user's own bot session): returns the URL behind the bot's single «🌐 حساب من در سایت»
+    button. It is built here, from the store's domain (or the main store web URL).
+
+    With Google's redirect flow configured the URL is ``/api/v1/auth/google/start?h=<token>``: the browser goes straight to Google's
+    "Choose an account" page and the site opens this account only after Google proves who is there (a guest otherwise). Without it,
+    the URL falls back to the older hand-off (``/#/auth/handoff?t=<token>``) that signs the site in directly."""
     user = auth.user
     claims, store_id = _bot_customer_claims(auth)
     if not await hit(f"web-handoff:{user.id}", 10, 60):
@@ -133,12 +133,11 @@ async def create_web_handoff(body: WebHandoffIn, auth: CurrentAuth, session: Ses
     if body.store_id is not None and body.store_id != claims.store_id:
         raise channel.mismatch()  # a bot session can only hand off to its own store's website
     base = await _site_base(session, store_id)
+    google_flow = integrations.google_redirect_ready(await integrations.get_google(session))
     token = await service.create_web_handoff(session, user, store_id)
     await session.refresh(user, ["identities"])
-    return WebHandoffOut(
-        url=f"{base}/#/auth/handoff?t={token}{_HANDOFF_SUFFIX[body.next]}",
-        google_linked=any(i.provider == "google" for i in user.identities),
-    )
+    url = f"{base}/api/v1/auth/google/start?h={token}" if google_flow else f"{base}/#/auth/handoff?t={token}"
+    return WebHandoffOut(url=url, google_linked=any(i.provider == "google" for i in user.identities), google_flow=google_flow)
 
 
 @me.post("/identities/google")

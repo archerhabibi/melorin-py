@@ -78,15 +78,14 @@ class GoogleLogin(BaseModel):
 
 class WebHandoffIn(BaseModel):
     store_id: uuid.UUID | None = None
-    # Where the website opens after the automatic sign-in: the dashboard (default), its linked-accounts tab, or straight onto the
-    # "connect Google" card (opened from the Mini App, which cannot run Google sign-in itself). A closed set, never a free path:
-    # the value ends up in a URL the bot hands to the user.
-    next: Literal["dashboard", "linking", "google"] = "dashboard"
 
 
 class WebHandoffOut(BaseModel):
     url: str
     google_linked: bool
+    # True when the URL opens Google's "Choose an account" page straight away (the redirect flow is configured); False when Google's
+    # redirect flow is not set up yet and the URL falls back to the older hand-off that signs the site in directly.
+    google_flow: bool = False
 
 
 class WebHandoffRedeem(BaseModel):
