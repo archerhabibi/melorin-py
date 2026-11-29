@@ -19,7 +19,10 @@ REFRESH_COOKIE = "melorin_refresh"
 GOOGLE_NONCE_COOKIE = "melorin_gnonce"
 
 
-GOOGLE_NONCE_PATH = "/api/v1/auth/google"
+# The nonce is read by sign-in (/auth/google) AND by the two link routes (/identity/link/google, /me/identities/google): a cookie only
+# travels to paths under its Path, so it must be their common ancestor (it used to be /api/v1/auth/google, which the link routes never saw).
+GOOGLE_NONCE_PATH = "/api/v1"
+GOOGLE_NONCE_LEGACY_PATH = "/api/v1/auth/google"  # old cookies live 10 minutes at most; the nonce route clears them so they cannot shadow the new one
 
 
 GOOGLE_NONCE_TTL = 600
