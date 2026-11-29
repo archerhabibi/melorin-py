@@ -108,6 +108,14 @@ class ZarinpalAdapter:
             kind = ErrorKind.TRANSIENT if provider_code == -12 else ErrorKind.PERMANENT if provider_code else ErrorKind.UNKNOWN
             raise PanelError(kind, f"Zarinpal inquiry did not return a transaction state (code={provider_code!r})")
 
+        provider_code = data.get("code")
+        if provider_code != 100:
+            errors = envelope.get("errors")
+            error_code = errors.get("code") if isinstance(errors, dict) else None
+            code = provider_code if provider_code is not None else error_code
+            kind = ErrorKind.TRANSIENT if code == -12 else ErrorKind.PERMANENT if code is not None else ErrorKind.UNKNOWN
+            raise PanelError(kind, f"Zarinpal inquiry was not successful (code={code!r})")
+
         echoed_authority = data.get("authority")
         if echoed_authority and echoed_authority != authority:
             raise PanelError(ErrorKind.UNKNOWN, "Zarinpal inquiry authority did not match the stored payment")

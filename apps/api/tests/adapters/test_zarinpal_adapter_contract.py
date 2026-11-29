@@ -283,6 +283,21 @@ async def test_query_payment_status_fails_closed_on_missing_or_unknown_provider_
             await adapter.query_payment_status(payment(), settings=SETTINGS)
 
 
+@pytest.mark.parametrize(
+    ("code", "kind"),
+    [(None, ErrorKind.UNKNOWN), (-54, ErrorKind.PERMANENT), (-12, ErrorKind.TRANSIENT), (101, ErrorKind.PERMANENT)],
+)
+async def test_query_payment_status_requires_a_successful_provider_response_code(gateway, code, kind):
+    data = {"status": "VERIFIED"}
+    if code is not None:
+        data["code"] = code
+    gateway(**{"inquiry.json": (200, {"data": data})})
+
+    with pytest.raises(PanelError) as exc:
+        await adapter.query_payment_status(payment(), settings=SETTINGS)
+    assert exc.value.kind == kind
+
+
 async def test_query_payment_status_rejects_an_authority_mismatch(gateway):
     gateway(**{"inquiry.json": (200, {"data": {"status": "VERIFIED", "authority": "OTHER"}})})
     with pytest.raises(PanelError) as exc:
