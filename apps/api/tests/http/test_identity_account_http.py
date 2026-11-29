@@ -153,36 +153,19 @@ async def test_web_handoff_url_uses_the_store_domain_and_the_token_is_single_use
         assert again.status_code >= 400  # redeemed once: replaying the URL gets nothing
 
 
-async def test_web_handoff_can_open_the_linked_accounts_tab_and_refuses_any_other_destination():
+async def test_web_handoff_has_one_destination_and_ignores_a_client_chosen_one():
+    """The old ``next`` (dashboard | linking | google) is gone: the single account button always goes the same way, so nothing a client
+    sends can end up in the URL the bot hands to the user."""
     async with api_client() as (c, maker, main):
         a = await _site_login(c, maker)
         bot, _ = create_access_token(a["user"].id, False, store_id=main.id, channel="bot")
-        default = await c.post(f"{ME}/web-handoff", json={}, headers=_bearer(bot))
-        assert default.status_code == 200 and "&n=" not in default.json()["url"]
-        linking = await c.post(f"{ME}/web-handoff", json={"next": "linking"}, headers=_bearer(bot))
-        assert linking.status_code == 200, linking.text
-        url = linking.json()["url"]
-        assert url.endswith("&n=linking") and "/#/auth/handoff?t=" in url
-        token = url.split("t=")[1].split("&")[0]
-        ok = await c.post(f"{AUTH}/web-handoff/redeem", json={"token": token})  # the token itself is unchanged by the destination
-        assert ok.status_code == 200, ok.text
-        # the destination is a closed set: a path (or anything else) is a validation error, never part of the URL
-        for bad in ("/admin", "https://evil.example", "linking&x=1"):
-            r = await c.post(f"{ME}/web-handoff", json={"next": bad}, headers=_bearer(bot))
-            assert r.status_code == 422, bad
-
-
-async def test_web_handoff_can_open_straight_onto_the_connect_google_card():
-    """The account pop-up (Mini App) cannot run Google sign-in inside Telegram's embedded browser, so it hands the person to the
-    system browser with ``n=google``: same single-use token, a third closed-set destination."""
-    async with api_client() as (c, maker, main):
-        a = await _site_login(c, maker)
-        bot, _ = create_access_token(a["user"].id, False, store_id=main.id, channel="bot")
-        r = await c.post(f"{ME}/web-handoff", json={"next": "google"}, headers=_bearer(bot))
-        assert r.status_code == 200, r.text
-        url = r.json()["url"]
-        assert url.endswith("&n=google") and "/#/auth/handoff?t=" in url
-        token = url.split("t=")[1].split("&")[0]
+        for body in ({}, {"next": "linking"}, {"next": "/admin"}, {"next": "https://evil.example"}):
+            r = await c.post(f"{ME}/web-handoff", json=body, headers=_bearer(bot))
+            assert r.status_code == 200, r.text
+            url = r.json()["url"]
+            assert "&n=" not in url and "evil" not in url and "/admin" not in url
+            assert "/#/auth/handoff?t=" in url  # Google's redirect flow is not configured in this test: the direct hand-off
+        token = url.split("t=")[1]
         assert (await c.post(f"{AUTH}/web-handoff/redeem", json={"token": token})).status_code == 200
 
 

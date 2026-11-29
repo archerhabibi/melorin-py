@@ -27,6 +27,7 @@ from melorin.modules.identity.schemas import (
 from melorin.kernel.models.stores import Store
 from melorin.modules.identity.routes._common import (
     GOOGLE_NONCE_COOKIE,
+    GOOGLE_NONCE_LEGACY_PATH,
     GOOGLE_NONCE_PATH,
     GOOGLE_NONCE_TTL,
     REFRESH_COOKIE,
@@ -154,6 +155,8 @@ async def google_nonce(response: Response):
         max_age=GOOGLE_NONCE_TTL,
         path=GOOGLE_NONCE_PATH,
     )
+    # A cookie from before the Path change must not shadow this one.
+    response.delete_cookie(GOOGLE_NONCE_COOKIE, path=GOOGLE_NONCE_LEGACY_PATH)
     return {"nonce": nonce}
 
 

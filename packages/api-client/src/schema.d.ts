@@ -3848,6 +3848,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Google Callback */
+        get: operations["google_callback_api_v1_auth_google_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Google Cancel
+         * @description "No, this is not my account": drop the pending link; the visitor stays a guest.
+         */
+        post: operations["google_cancel_api_v1_auth_google_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/google/config": {
         parameters: {
             query?: never;
@@ -3868,6 +3905,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/google/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Google Confirm
+         * @description The customer confirmed the link: attach that Google account to the Telegram account and open the session.
+         */
+        post: operations["google_confirm_api_v1_auth_google_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/google/nonce": {
         parameters: {
             query?: never;
@@ -3882,6 +3939,43 @@ export interface paths {
          *     accepts a token only when both match, so a leaked or replayed ID token is useless without this browser's cookie.
          */
         get: operations["google_nonce_api_v1_auth_google_nonce_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google Pending
+         * @description What the confirmation page shows: the Google account that signed in and the Telegram account it would be linked to.
+         */
+        get: operations["google_pending_api_v1_auth_google_pending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Google Start */
+        get: operations["google_start_api_v1_auth_google_start_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4691,9 +4785,12 @@ export interface paths {
         put?: never;
         /**
          * Create Web Handoff
-         * @description Called by the Telegram bots (with the user's own bot session): returns the store-website URL that opens this user's account
-         *     already signed in, on ``next`` = dashboard | linking | google (``google`` opens the one-tap Google dialog). The URL is built here,
-         *     from the store's domain (or the main store web URL).
+         * @description Called by the Telegram bots (with the user's own bot session): returns the URL behind the bot's single «🌐 حساب من در سایت»
+         *     button. It is built here, from the store's domain (or the main store web URL).
+         *
+         *     With Google's redirect flow configured the URL is ``/api/v1/auth/google/start?h=<token>``: the browser goes straight to Google's
+         *     "Choose an account" page and the site opens this account only after Google proves who is there (a guest otherwise). Without it,
+         *     the URL falls back to the older hand-off (``/#/auth/handoff?t=<token>``) that signs the site in directly.
          */
         post: operations["create_web_handoff_api_v1_me_web_handoff_post"];
         delete?: never;
@@ -8628,8 +8725,15 @@ export interface components {
              * @default
              */
             client_id: string;
+            /** Client Secret */
+            client_secret?: string | null;
             /** Enabled */
             enabled: boolean;
+            /**
+             * Redirect Login
+             * @default true
+             */
+            redirect_login: boolean;
             /**
              * Store Login
              * @default true
@@ -10946,17 +11050,16 @@ export interface components {
         };
         /** WebHandoffIn */
         WebHandoffIn: {
-            /**
-             * Next
-             * @default dashboard
-             * @enum {string}
-             */
-            next: "dashboard" | "linking" | "google";
             /** Store Id */
             store_id?: string | null;
         };
         /** WebHandoffOut */
         WebHandoffOut: {
+            /**
+             * Google Flow
+             * @default false
+             */
+            google_flow: boolean;
             /** Google Linked */
             google_linked: boolean;
             /** Url */
@@ -18505,6 +18608,59 @@ export interface operations {
             };
         };
     };
+    google_callback_api_v1_auth_google_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                state?: string | null;
+                error?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    google_cancel_api_v1_auth_google_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     google_config_api_v1_auth_google_config_get: {
         parameters: {
             query?: never;
@@ -18525,6 +18681,26 @@ export interface operations {
             };
         };
     };
+    google_confirm_api_v1_auth_google_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+        };
+    };
     google_nonce_api_v1_auth_google_nonce_get: {
         parameters: {
             query?: never;
@@ -18541,6 +18717,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    google_pending_api_v1_auth_google_pending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    google_start_api_v1_auth_google_start_get: {
+        parameters: {
+            query?: {
+                h?: string | null;
+                store_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

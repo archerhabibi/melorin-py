@@ -116,7 +116,11 @@ async def google_claims(session: AsyncSession, id_token: str, nonce: str | None)
 async def link_google(session: AsyncSession, user: User, id_token: str, nonce: str | None = None) -> str:
     """Attach a Google account to the signed-in user (e.g. an account created from Telegram), so both logins open the
     same account. A Google account that already belongs to another user is never merged: it is reported for review."""
-    g = await google_claims(session, id_token, nonce)
+    return await link_google_claims(session, user, await google_claims(session, id_token, nonce))
+
+
+async def link_google_claims(session: AsyncSession, user: User, g: dict) -> str:
+    """Same as :func:`link_google` for claims that were ALREADY verified (one-tap ID token, or the redirect flow's code exchange)."""
     sub, email = g["sub"], (g.get("email") or "").lower() or None
     ident = await find_identity(session, "google", sub)
     if ident and ident.user_id == user.id:
@@ -171,7 +175,11 @@ async def link_google(session: AsyncSession, user: User, id_token: str, nonce: s
 async def login_with_google(session: AsyncSession, id_token: str, nonce: str | None = None) -> tuple[User, bool]:
     """``nonce`` is the value of the httpOnly nonce cookie issued by GET /auth/google/nonce; the ID token must carry
     the same value (it was passed to google.accounts.id.initialize), which binds the token to this browser."""
-    g = await google_claims(session, id_token, nonce)
+    return await login_with_google_claims(session, await google_claims(session, id_token, nonce))
+
+
+async def login_with_google_claims(session: AsyncSession, g: dict) -> tuple[User, bool]:
+    """Same as :func:`login_with_google` for claims that were ALREADY verified (the redirect flow binds them with PKCE + nonce)."""
     sub, email = g["sub"], (g.get("email") or "").lower() or None
     ident = await find_identity(session, "google", sub)
     if ident:
@@ -240,3 +248,17 @@ async def login_with_google(session: AsyncSession, id_token: str, nonce: str | N
     await linking.adopt_identity(session, user, "google", sub, data={"email": email, "email_verified": bool(email_verified)})
     audit.record(session, "identity.linked", actor_id=user.id, entity_type="user", entity_id=user.id, data={"provider": "google"})
     return user, created
+
+
+async def google_link_state(session: AsyncSession, user: User, g: dict) -> str:
+    """Where this verified Google account stands for ``user``, WITHOUT changing anything:
+    ``"linked"`` (already on this user or on another account of the same person), ``"free"`` (attached to nobody) or
+    ``"taken"`` (attached to another person: linking it opens an identity-link review)."""
+    ident = await find_identity(session, "google", g["sub"])
+    if ident is None:
+        return "free"
+    if ident.user_id == user.id:
+        return "linked"
+    if await linking.person_id_of_identity(session, ident) == (await persons.ensure_person(session, user)).id:
+        return "linked"
+    return "taken"

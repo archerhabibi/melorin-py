@@ -36,7 +36,7 @@ overview = APIRouter(prefix="/integrations", tags=["admin-integrations"])
 async def get_integrations(_: AdminUser, session: Session):
     s = get_settings()
     return {
-        "google": google_public(await integrations.get_google(session)),
+        "google": await google_public(session, await integrations.get_google(session)),
         "telegram": await telegram_public(session, await integrations.get_telegram(session)),
         "admin_access": {**await integrations.get_admin_access(session), "your_ip": client_ip.get()},
         "receipt_ocr": receipt_ocr.receipt_ocr_public(await integrations.get_receipt_ocr(session)),
