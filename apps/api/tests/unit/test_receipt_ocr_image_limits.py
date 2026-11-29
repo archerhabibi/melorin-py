@@ -14,7 +14,7 @@ def _png(width: int, height: int, *, animated: bool = False) -> bytes:
         return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", checksum)
 
     ihdr = struct.pack(">II", width, height) + bytes((8, 2, 0, 0, 0))
-    data = b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", ihdr)
+    data = b"\x89PNG\\r\\n\x1a\\n" + chunk(b"IHDR", ihdr)
     if animated:
         data += chunk(b"acTL", struct.pack(">II", 2, 0))
     return data + chunk(b"IDAT", b"x") + chunk(b"IEND", b"")
@@ -23,8 +23,8 @@ def _png(width: int, height: int, *, animated: bool = False) -> bytes:
 def _jpeg(width: int, height: int) -> bytes:
     # Minimal SOF0 header; the pixel data is intentionally absent because this test
     # verifies header inspection only, never actual image decoding.
-    sof = b"\\x08" + struct.pack(">HH", height, width) + bytes((3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0))
-    return b"\\xff\\xd8\\xff\\xc0" + struct.pack(">H", len(sof) + 2) + sof + b"\\xff\\xd9"
+    sof = b"\x08" + struct.pack(">HH", height, width) + bytes((3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0))
+    return b"\xff\xd8\xff\xc0" + struct.pack(">H", len(sof) + 2) + sof + b"\xff\xd9"
 
 
 def _webp(width: int, height: int, *, animated: bool = False) -> bytes:
@@ -82,9 +82,9 @@ def test_animated_images_are_skipped_for_ocr(content_type, data):
 @pytest.mark.parametrize(
     ("content_type", "data"),
     [
-        ("image/png", b"\\x89PNG\\r\\n\\x1a\\n"),
-        ("image/jpeg", b"\\xff\\xd8\\xff\\xda"),
-        ("image/webp", b"RIFF\\x04\\x00\\x00\\x00WEBP"),
+        ("image/png", b"\x89PNG\\r\\n\x1a\\n"),
+        ("image/jpeg", b"\xff\xd8\xff\xda"),
+        ("image/webp", b"RIFF\x04\x00\x00\x00WEBP"),
         ("image/gif", b"GIF89a"),
     ],
 )

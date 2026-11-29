@@ -44,7 +44,7 @@ _JPEG_SOF_MARKERS = frozenset({0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0
 
 
 def _png_info(data: bytes) -> tuple[int, int, bool] | None:
-    signature = b"\\x89PNG\\r\\n\\x1a\\n"
+    signature = b"\x89PNG\\r\\n\x1a\\n"
     if len(data) < 33 or not data.startswith(signature):
         return None
     if struct.unpack_from(">I", data, 8)[0] != 13 or data[12:16] != b"IHDR":
@@ -70,7 +70,7 @@ def _png_info(data: bytes) -> tuple[int, int, bool] | None:
 
 
 def _jpeg_info(data: bytes) -> tuple[int, int, bool] | None:
-    if len(data) < 4 or data[:2] != b"\\xff\\xd8":
+    if len(data) < 4 or data[:2] != b"\xff\xd8":
         return None
     offset = 2
     scan_end = min(len(data), MAX_IMAGE_HEADER_SCAN_BYTES)
@@ -133,7 +133,7 @@ def _webp_info(data: bytes) -> tuple[int, int, bool] | None:
             height = 1 + int.from_bytes(payload[7:10], "little")
             return width, height, animated
         if chunk_type == b"VP8 ":
-            if chunk_size < 10 or payload[3:6] != b"\\x9d\\x01\\x2a":
+            if chunk_size < 10 or payload[3:6] != b"\x9d\x01\x2a":
                 return None
             width = struct.unpack_from("<H", payload, 6)[0] & 0x3FFF
             height = struct.unpack_from("<H", payload, 8)[0] & 0x3FFF
