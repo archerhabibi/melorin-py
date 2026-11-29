@@ -57,6 +57,14 @@ export function ProviderTile({ p }: { p?: Json }) {
     </span>
   );
 }
+/** Who settled a review that is now «متصل شده». Core writes `person_link:<actor>` when two persons become one (the customer confirmed
+ *  both accounts are theirs, or an admin linked them); `auto:` ones never reach the manual queue (they live in the «انجام‌شده خودکار» tab). */
+export const SETTLED_BY: Record<string, string> = {
+  'person_link:user': 'مشتری خودش تأیید کرد که هر دو حساب مال اوست و حساب‌ها یکی شدند.',
+  'person_link:admin': 'با تصمیم یک مدیر دو حساب یکی شد.',
+};
+export const settledBy = (r: { status?: string; resolution_note?: string | null } | null | undefined): string | null =>
+  (r?.status === 'linked' && SETTLED_BY[r.resolution_note || '']) || null;
 export const STATUS_TONE: Rec = { open: 'b-wn', dismissed: 'b-mu', linked: 'b-ok' };
 export const StatusBadge = ({ s }: { s?: Json }) => (
   <span className={`badge ${STATUS_TONE[s] || 'b-mu'}`}>{STATUS_TEXT[s] || s}</span>
@@ -189,6 +197,9 @@ export function ReviewCard({ r, onOpen, onQuick }: { r?: Json; onOpen?: Json; on
             بررسی و تصمیم
           </button>
         </div>
+      )}
+      {settledBy(r) && (
+        <p className="mt-3 rounded-lg bg-[var(--mb)] p-2.5 text-xs leading-6 text-[var(--mu)]">{settledBy(r)}</p>
       )}
       {r.status === 'dismissed' && r.resolution_note && (
         <p className="mt-3 rounded-lg bg-[var(--mb)] p-2.5 text-xs leading-6 text-[var(--mu)]">
