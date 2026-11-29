@@ -15,13 +15,19 @@ _SCOPE = {"a": "me", "o": "ow"}
 def _tools_text(matrix: list, usage, devices, presence) -> list[str]:
     lines = ["🛠 <b>ابزارهای اکانت</b>"]
     if presence:
-        seen = "هنوز اتصالی ثبت نشده" if presence.get("never_connected") else f"آخرین اتصال: {esc(str(presence.get('online_at'))[:16].replace('T', ' '))}"
+        seen = (
+            "هنوز اتصالی ثبت نشده"
+            if presence.get("never_connected")
+            else f"آخرین اتصال: {esc(str(presence.get('online_at'))[:16].replace('T', ' '))}"
+        )
         lines.append(f"🕒 {seen}{' · 🟢 آنلاین' if presence.get('online_now') else ''}")
     if usage:
         lines.append(f"📈 مصرف {usage.get('days')} روز اخیر: <b>{gb(usage.get('total_bytes'))}</b> GB")
     if devices:
         lines.append(f"📱 دستگاه‌ها: {devices.get('count', 0)}")
-        lines += [f"  • {esc(d.get('label'))}{' · ' + esc(d['platform']) if d.get('platform') else ''}" for d in (devices.get("items") or [])[:10]]
+        lines += [
+            f"  • {esc(d.get('label'))}{' · ' + esc(d['platform']) if d.get('platform') else ''}" for d in (devices.get("items") or [])[:10]
+        ]
     if matrix and not any(t["available"] for t in matrix if t["write"]):
         lines.append("برخی ابزارها برای این پنل فعال نیست.")
     return lines

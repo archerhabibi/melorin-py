@@ -87,6 +87,25 @@ describe('admin «هویت» hub', () => {
     expect(screen.queryByText('AutoSettled')).toBeNull();
   });
 
+  it('says who settled a conflict that is now linked: the customer or an admin (raw notes are never shown)', async () => {
+    setup([
+      review({
+        id: 'c1',
+        status: 'linked',
+        resolution_note: 'person_link:user',
+        source_user: card('u1', 'ByCustomer'),
+      }),
+      review({ id: 'c2', status: 'linked', resolution_note: 'person_link:admin', source_user: card('u3', 'ByAdmin') }),
+    ]);
+    await userEvent.click(await screen.findByText('متصل شده', { selector: 'div, span, p, button, b' }));
+    expect(await screen.findByText(/مشتری خودش تأیید کرد/)).toBeInTheDocument();
+    expect(screen.getByText(/با تصمیم یک مدیر/)).toBeInTheDocument();
+    expect(screen.queryByText(/person_link/)).toBeNull();
+    await userEvent.click(screen.getByText('ByCustomer'));
+    expect(await screen.findAllByText(/مشتری خودش تأیید کرد/)).toHaveLength(2); // card + drawer
+    expect(screen.queryByText(/person_link/)).toBeNull(); // not in the (disabled) note field either
+  });
+
   it('switches to the automatic merges report and to trusted devices', async () => {
     setup([review()]);
     await userEvent.click(await screen.findByRole('radio', { name: 'انجام‌شده خودکار' }));

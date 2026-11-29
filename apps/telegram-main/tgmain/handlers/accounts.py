@@ -170,7 +170,11 @@ class AccountsMixin:
         if not owner and not account.get("is_test"):  # مرجوعی: Core decides (volume only, 3 days, 5 % used, 3 per day)
             action.append(("↩️ مرجوعی اکانت", f"rtn:{b64(account['id'])}"))
         tools = [("🛠 ابزارها", f"{'otl' if owner else 'atl'}:{b64(account['id'])}")]
-        rows = ([action] if action else []) + [tools, [("🔃 بروزرسانی از پنل", f"{pre}account:{account['id']}")], [("↩︎ بازگشت به لیست", back)]]
+        rows = ([action] if action else []) + [
+            tools,
+            [("🔃 بروزرسانی از پنل", f"{pre}account:{account['id']}")],
+            [("↩︎ بازگشت به لیست", back)],
+        ]
         await self.screen(ctx, "\n".join(lines), rows)
 
     async def cb_account(self, ctx, value):
@@ -224,7 +228,11 @@ class AccountsMixin:
             if exc.status not in (404, 409):
                 raise
             return await self.screen(ctx, f"⚠️ {esc(str(exc))}", [[("↩︎ بازگشت به لیست", "acl:-:0")]])
-        await self.screen(ctx, f"✅ <b>{esc(res.get('message', 'اکانت مرجوع شد.'))}</b>", [[("💰 کیف پول", "menu:wallet")], [("↩︎ اکانت‌های من", "acl:-:0")]])
+        await self.screen(
+            ctx,
+            f"✅ <b>{esc(res.get('message', 'اکانت مرجوع شد.'))}</b>",
+            [[("💰 کیف پول", "menu:wallet")], [("↩︎ اکانت‌های من", "acl:-:0")]],
+        )
 
     async def cb_renew(self, ctx, token):
         """A renewal is the account's own package at its current price: Core says whether it may be renewed and with what."""

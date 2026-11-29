@@ -4,7 +4,7 @@ import { typedClient } from '../../api/api.ts';
 import { dt } from '../../shared/ui.tsx';
 import { Drawer, Field, errText } from '../../shared/kit.tsx';
 import type { CallFn, Json, Toast } from '../../shared/types.ts';
-import { reasonOf, prov, ProviderTile, StatusBadge, UserCard, Advice } from './IdentityReviewParts';
+import { reasonOf, prov, ProviderTile, StatusBadge, UserCard, Advice, settledBy } from './IdentityReviewParts';
 
 export function ReviewDrawer({
   r,
@@ -21,7 +21,7 @@ export function ReviewDrawer({
   onClose?: Json;
   onDone?: Json;
 }) {
-  const [note, setNote] = useState(r.resolution_note || '');
+  const [note, setNote] = useState(r.status === 'dismissed' ? r.resolution_note || '' : '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [why, explain] = reasonOf(r.reason);
@@ -55,7 +55,7 @@ export function ReviewDrawer({
       title="بررسی تعارض هویت"
       subtitle={r.email || 'بدون ایمیل'}
       icon={<ProviderTile p={r.provider} />}
-      dirty={open && note.trim() !== (r.resolution_note || '')}
+      dirty={open && note.trim() !== ''}
       busy={busy}
       error={err}
       onClose={onClose}
@@ -83,6 +83,7 @@ export function ReviewDrawer({
         </div>
         <h3 className="text-sm font-extrabold">{why}</h3>
         <p className="text-xs leading-6 text-[var(--mu)]">{explain}</p>
+        {settledBy(r) && <p className="text-xs font-bold leading-6 text-[var(--ok)]">{settledBy(r)}</p>}
       </section>
       <Advice r={r} />
       <section className="grid gap-3 sm:grid-cols-2">

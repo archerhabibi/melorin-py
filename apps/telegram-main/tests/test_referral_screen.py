@@ -64,4 +64,3 @@ def test_earnings_come_from_cores_total_not_from_the_short_commission_list():
     text = referral_text(data, FALLBACK)
     assert "123" in text.replace(",", "").replace("٬", "") or "۱۲۳" in text
     assert "10</b>" not in text
-

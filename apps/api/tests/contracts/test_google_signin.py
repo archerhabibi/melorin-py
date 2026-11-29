@@ -111,8 +111,8 @@ async def test_super_admin_with_valid_totp_logs_in_once_replay_rejected(world):
 
 def test_csp_allows_google_identity_services_on_every_site():
     caddy = (PROJECT / "infra/Caddyfile").read_text()
-    policies = [ln for ln in caddy.splitlines() if "Content-Security-Policy" in ln and "frame-ancestors" not in ln]
-    assert len(policies) == 3  # the pop-up's own policy (/tg/, Telegram Mini App) has no Google sign-in: see test_web_security_headers
+    policies = [ln for ln in caddy.splitlines() if "Content-Security-Policy" in ln]
+    assert len(policies) == 3
     for ln in policies:
         assert "script-src 'self' https://accounts.google.com/gsi/client" in ln
         assert "frame-src https://accounts.google.com/gsi/" in ln
@@ -174,7 +174,7 @@ async def test_link_google_attaches_identity_to_current_user(world):
     world.verify.sub = "g-new"
     resp = Response()
     out = await router.attach_google(GoogleLink(id_token="t"), tg_user, world.s, REQ, resp)
-    assert out == {"ok": True}
+    assert out["ok"] is True and out["outcome"]  # the site is told what happened, like POST /identity/link/google
     ident = await service.find_identity(world.s, "google", "g-new")
     assert ident is not None and ident.user_id == tg_user.id
     # signing in with that Google account now opens the same user instead of creating a new one
@@ -204,11 +204,33 @@ async def test_link_google_owned_by_other_user_is_reported_not_merged(world):
     assert (await service.find_identity(world.s, "google", "g-cust")).user_id == owner.id
 
 
+async def test_the_customer_confirming_a_google_conflict_closes_the_admins_review(world):
+    """Both profiles are proven by the same person (signed in + the Google token). Once they confirm, the admin queue must not keep
+    showing that conflict as «نیاز به بررسی»."""
+    import uuid
+
+    from sqlalchemy import select
+
+    from melorin.modules.identity.account_linking import linking, persons
+    from melorin.modules.identity.schemas import GoogleLink
+
+    tg_user, owner = await _link_conflict_world(world, tg_has_records=True, cust_has_records=True)
+    await persons.ensure_person(world.s, owner)
+    with pytest.raises(AppError) as exc:
+        await router.attach_google(GoogleLink(id_token="t"), tg_user, world.s, REQ, Response())
+    assert exc.value.code == "IDENTITY_LINK_REVIEW"
+    review = (await world.s.scalars(select(IdentityLinkReview))).one()
+    assert review.status == "open"
+    await linking.confirm_person_link(world.s, tg_user, uuid.UUID(exc.value.details["operation_id"]))
+    await world.s.refresh(review)
+    assert review.status == "linked" and review.resolution_note == "person_link:user"
+
+
 async def test_link_google_owned_by_an_empty_shell_moves_to_the_signed_in_account_by_itself(world):
     from melorin.modules.identity.schemas import GoogleLink
 
     tg_user, owner = await _link_conflict_world(world, tg_has_records=True, cust_has_records=False)
-    assert (await router.attach_google(GoogleLink(id_token="t"), tg_user, world.s, REQ, Response())) == {"ok": True}
+    assert (await router.attach_google(GoogleLink(id_token="t"), tg_user, world.s, REQ, Response())) == {"ok": True, "outcome": "merged"}
     assert (await service.find_identity(world.s, "google", "g-cust")).user_id == tg_user.id
     assert owner.is_active is False and owner.archived_at is not None
 

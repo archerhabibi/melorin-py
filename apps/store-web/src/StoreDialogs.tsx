@@ -1,5 +1,6 @@
 // Dialog bodies shown inside <Modal> by App (split out of App.jsx, T-R11). State stays in App; these only render.
 import { CreditCard, Loader2, Lock, Mail } from 'lucide-react';
+import GoogleLinkFlow, { type GoogleLinked } from './GoogleLinkFlow.tsx';
 import { fa } from './ui.tsx';
 import { GoogleSignInButton } from './GoogleSignIn.tsx';
 import TelegramLoginButtons from './TelegramLoginButtons.tsx';
@@ -95,17 +96,29 @@ export function LoginDialog({
   );
 }
 
-export function GoogleLinkDialog({ linkGoogleNow, setModal }: { linkGoogleNow?: Json; setModal?: Json }) {
+export function GoogleLinkDialog({
+  coreFetch,
+  setModal,
+  onLinked,
+  onRelogin,
+}: {
+  coreFetch: (path: string, init?: RequestInit) => Promise<Response>;
+  setModal: Json;
+  onLinked: (info: GoogleLinked) => void;
+  onRelogin: (idToken: string) => void;
+}) {
   return (
-    <div>
-      <p className="mt-2 text-sm leading-7 text-muted">
-        با ورود شما از تلگرام وارد شدید. برای اینکه با گوگل هم به همین حساب برسید، یک‌بار حساب گوگل‌تان را تأیید کنید.
-      </p>
-      <GoogleSignInButton onCredential={linkGoogleNow} text="continue_with" className="mt-4" />
+    <GoogleLinkFlow
+      coreFetch={coreFetch}
+      onLinked={onLinked}
+      onRelogin={onRelogin}
+      onRejected={() => setModal('')}
+      intro="از تلگرام وارد شدید. یک‌بار Google را تأیید کنید تا با همان Google هم به همین حساب برسید؛ اگر قبلاً در سایت با همین Google خرید کرده‌اید، سفارش‌ها و موجودی‌تان هم یکی می‌شود."
+    >
       <button onClick={() => setModal('')} className="btn-soft mt-4 w-full">
         بعداً
       </button>
-    </div>
+    </GoogleLinkFlow>
   );
 }
 
