@@ -79,3 +79,10 @@ export async function rejectGoogleConflict(coreFetch: Fetcher, operationId: stri
   });
   return r.ok;
 }
+
+/** The one sentence every screen shows after a successful link, so the dialog, the profile card and the linking tab never disagree. */
+export function googleLinkedNotice(info: { merged: boolean; consolidation?: string }): string {
+  if (info.consolidation === 'requested')
+    return 'حساب‌ها یکی شدند؛ برای یکی‌شدن موجودی‌ها در «اتصال حساب‌ها» درخواست یکپارچه‌سازی بدهید.';
+  return info.merged ? 'حساب Google متصل شد و حساب قبلی‌تان با این حساب یکی شد.' : 'حساب Google متصل شد.';
+}

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { linkGoogle as linkGoogleAccount } from './googleLink.ts';
+import GoogleLinkFlow from './GoogleLinkFlow.tsx';
+import { googleLinkedNotice } from './googleLink.ts';
 import { Bell, LogOut, Package, Store, Wallet as WalletIcon, ArrowRight } from 'lucide-react';
-import { GoogleSignInButton } from './GoogleSignIn.tsx';
 import { Empty, Loading, PageTitle, PasswordInput, fa, fd } from './ui.tsx';
 import { J, tabs, card, btn, inp, Orders, Vpn } from './dashboard/DashboardAccounts.tsx';
 import { Wallet } from './dashboard/DashboardWallet.tsx';
@@ -96,12 +96,14 @@ function Profile({
   account,
   notify,
   reload,
+  onGoogleRelogin,
 }: {
   coreFetch?: Json;
   storeId?: Json;
   account?: Json;
   notify?: Json;
   reload?: Json;
+  onGoogleRelogin: (idToken: string) => void;
 }) {
   const [name, setName] = useState(account?.display_name || '');
   const [link, setLink] = useState<Json>(null);
@@ -122,16 +124,6 @@ function Profile({
   async function tg() {
     const r = await post('/api/v1/me/link-codes/telegram');
     r.ok ? setLink(await r.json()) : notify('ساخت کد ناموفق بود');
-  }
-  async function linkGoogle(idToken: Json) {
-    const res = await linkGoogleAccount(coreFetch, idToken).catch(() => null);
-    if (res?.kind === 'linked') {
-      notify(res.merged ? 'حساب Google متصل شد و حساب قبلی‌تان یکی شد' : 'حساب گوگل متصل شد');
-      reload();
-    } else if (res?.kind === 'confirm')
-      notify('این Google حساب دیگری دارد؛ در «اتصال حساب‌ها» تأیید کنید که هر دو مال شماست.');
-    else if (res?.kind === 'relogin') notify('حساب‌ها یکی شدند؛ دوباره وارد شوید.');
-    else notify(res?.kind === 'error' ? res.message : 'اتصال گوگل ناموفق بود');
   }
   const googleLinked = (account?.identities || []).some((i: Json) => i.provider === 'google');
   async function setPass() {
@@ -207,10 +199,15 @@ function Profile({
           <div className="mt-3 text-sm font-bold text-mint">✓ حساب گوگل به این حساب متصل است</div>
         ) : (
           <>
-            <p className="mt-2 text-sm leading-7 text-muted">
-              با اتصال گوگل، هم با تلگرام و هم با گوگل وارد همین حساب می‌شوید.
-            </p>
-            <GoogleSignInButton onCredential={linkGoogle} text="continue_with" className="mt-3" />
+            <GoogleLinkFlow
+              coreFetch={coreFetch}
+              onLinked={(info) => {
+                notify(googleLinkedNotice(info));
+                reload();
+              }}
+              onRelogin={onGoogleRelogin}
+              intro="با اتصال گوگل، هم با تلگرام و هم با گوگل وارد همین حساب می‌شوید؛ اگر قبلاً با همین Google در سایت خرید کرده‌اید، سفارش‌ها و موجودی‌تان هم یکی می‌شود."
+            />
           </>
         )}
       </div>
@@ -267,6 +264,7 @@ export default function Dashboard({
   reload,
   notify,
   onLogout,
+  onGoogleRelogin,
 }: {
   coreFetch?: Json;
   storeId?: Json;
@@ -276,6 +274,7 @@ export default function Dashboard({
   reload?: Json;
   notify?: Json;
   onLogout?: Json;
+  onGoogleRelogin: (idToken: string) => void;
 }) {
   const [tab, setTab] = useState(() => {
     try {
@@ -390,7 +389,14 @@ export default function Dashboard({
             />
           )}
           {tab === 'profile' && (
-            <Profile coreFetch={coreFetch} storeId={storeId} account={account} notify={notify} reload={reload} />
+            <Profile
+              coreFetch={coreFetch}
+              storeId={storeId}
+              account={account}
+              notify={notify}
+              reload={reload}
+              onGoogleRelogin={onGoogleRelogin}
+            />
           )}
           {tab === 'linking' && (
             <Suspense fallback={<Loading />}>

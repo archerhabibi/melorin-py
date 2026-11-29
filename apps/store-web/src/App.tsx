@@ -22,6 +22,7 @@ import { AccountBanner } from './AccountBanner.tsx';
 import { SiteFooter } from './SiteFooter.tsx';
 import { MobileNav } from './MobileNav.tsx';
 import { AccountDialog, CheckoutDialog, CodeDialog, GoogleLinkDialog, LoginDialog } from './StoreDialogs.tsx';
+import { googleLinkedNotice } from './googleLink.ts';
 import type { Json } from './types';
 
 // Account and reseller consoles are only needed after navigating away from the landing page.
@@ -246,13 +247,7 @@ export default function App() {
   }, [askGoogle, account]);
   function onGoogleLinked(info: { merged: boolean; consolidation?: string }) {
     setModal('');
-    notify(
-      info.consolidation === 'requested'
-        ? 'حساب‌ها یکی شدند؛ برای یکی‌شدن موجودی‌ها در «اتصال حساب‌ها» درخواست یکپارچه‌سازی بدهید.'
-        : info.merged
-          ? 'حساب Google متصل شد و حساب قبلی‌تان با این حساب یکی شد.'
-          : 'حساب Google متصل شد.',
-    );
+    notify(googleLinkedNotice(info));
     loadAccount();
   }
   async function onGoogleRelogin(idToken: string) {
@@ -389,6 +384,7 @@ export default function App() {
               reload={loadAccount}
               notify={notify}
               onLogout={logout}
+              onGoogleRelogin={onGoogleRelogin}
             />
           </Suspense>
         ) : (
