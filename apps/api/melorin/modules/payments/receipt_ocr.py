@@ -38,7 +38,7 @@ _LIMIT = asyncio.Semaphore(2)  # OCR is CPU/network heavy; never let a burst of 
 # raster would be disproportionate to the compressed upload size. Keep this deliberately
 # below the container memory ceiling; normal phone receipts (including 12 MP images) fit.
 MAX_OCR_IMAGE_SIDE = 8192
-MAX_OCR_IMAGE_PIXELS = 12_000_000
+MAX_OCR_IMAGE_PIXELS = 13_000_000
 MAX_IMAGE_HEADER_SCAN_BYTES = 1024 * 1024
 _JPEG_SOF_MARKERS = frozenset({0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF})
 

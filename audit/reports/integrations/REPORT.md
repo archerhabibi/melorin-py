@@ -229,7 +229,7 @@
 - PasarGuard password sessions remain cached for up to 50 minutes. An external password change may need upstream token revocation or a process restart; upstream bearer-token validity depends on the panel.
 - Provider contracts (Zarinpal refund endpoint, Sanaei, Pasarguard, Telethon flow) are checked against the code only, never against a live or sandbox peer.
 - The Zarinpal adapter now calls the read-only `inquiry.json` endpoint and validates the provider state, authority binding, HTTP errors and unknown responses (pre-release follow-up, 2026-11-29). No scheduled job currently consumes this method, so callback-loss reconciliation and stale-pending alerts remain open; `PAID` is not treated as `VERIFIED` and inquiry never credits a wallet.
-- OCR input now has a pre-decode dimension/pixel ceiling (8,192 px per side / 12 MP) and animated-image rejection; oversized or malformed uploads remain available for human review and do not consume the paid vision budget. This is a pixel-budget guard, not a per-process memory cgroup; container memory and worker concurrency still bound worst-case use.
+- OCR input now has a pre-decode dimension/pixel ceiling (8,192 px per side / 13 MP) and animated-image rejection; oversized or malformed uploads remain available for human review and do not consume the paid vision budget. This is a pixel-budget guard, not a per-process memory cgroup; container memory and worker concurrency still bound worst-case use.
 - `poll_tick` shares one 8-slot gate between outbox events and webhook deliveries and waits for the slowest of them. With INT-002 a slow receiver holds a slot for at most 20 s; separate pools would remove the coupling. For AI-06 to verify.
 
 ## 8. Needs a human decision
