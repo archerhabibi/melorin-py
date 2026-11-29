@@ -343,8 +343,19 @@ def strip_styling(markup):
     return out
 
 
+WEBAPP_PREFIX = "webapp:"
+
+
+def webapp(url: str) -> str:
+    """Button target that opens ``url`` as a Telegram Mini App pop-up (a ``web_app`` button) instead of the browser."""
+    return f"{WEBAPP_PREFIX}{url}"
+
+
 def _button(text, data):
-    """callback_data button, or a URL button when ``data`` is an absolute http(s) link (opens in the user's browser)."""
+    """callback_data button, a ``web_app`` pop-up button (``webapp(url)``), or a URL button when ``data`` is an absolute http(s)
+    link (opens in the user's browser)."""
+    if str(data).startswith(WEBAPP_PREFIX):
+        return {**styled_inline(text, URL_STYLE_KEY), "web_app": {"url": str(data)[len(WEBAPP_PREFIX) :]}}
     if str(data).startswith(("https://", "http://")):
         return {**styled_inline(text, URL_STYLE_KEY), "url": data}
     return {**styled_inline(text, data), "callback_data": data}

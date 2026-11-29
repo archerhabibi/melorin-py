@@ -8,6 +8,13 @@ release-oriented summary. The project is pre-release: breaking changes are allow
 
 ## [Unreleased] - 2026-11-27
 
+### Account pop-up: connect Google / e-mail without leaving Telegram first
+- The account hub now leads with ONE button, «🔗 اتصال سریع Google و ایمیل», while Google or e-mail is still missing. It opens a **Telegram Mini App pop-up** (`web_app` button) served by the store website at `/tg/`; the same button appears on the home card right after `/start`. When Core cannot give a public https pop-up address the classic site/linking buttons stay as the fallback.
+- The pop-up signs itself in from Telegram's signed `initData` (`POST /auth/telegram/webapp`; the store is the one owning the bot token that signed it) - no token in any URL. It lists the linked logins and refreshes when the person comes back from the browser.
+- Telegram's embedded browser cannot run Google sign-in (`disallowed_useragent`), so «اتصال Google» / «اتصال ایمیل» open the store site in the **system browser** through `POST /me/web-handoff` with `next=google|linking` (`&n=google` lands on the one-tap Google card). `GET /me/mini-app` returns the pop-up address for bot-channel customer sessions only.
+- `/tg/` gets its own header set (Caddy and the store-web nginx): the CSP allows `https://telegram.org` scripts and Telegram framing (`frame-ancestors https://*.telegram.org`); every other path keeps `X-Frame-Options: DENY`.
+- Breaking (pre-release): `next` gains `google`; OpenAPI snapshot and generated types carry `GET /me/mini-app`.
+
 ### Telegram bot: one account hub instead of two overlapping buttons
 - The bot had «🌐 حساب من در سایت» and «🔗 اتصال حساب‌های من»: both minted the same web handoff and opened the same page. There is now one entry, **«👤 حساب من»** (reply menu, inline menu, `/me`): name, referral code, which sign-in methods (Telegram, Google, e-mail) are linked to this one account, a one-tap sign-in to the site, and «🔗 اتصال Google و ایمیل» leading to the linking screen. The old button texts still open the hub.
 - `POST /me/web-handoff` accepts `next` (`dashboard` default | `linking`, a closed set); the URL gets `&n=linking` next to the unchanged single-use token and the storefront opens the dashboard on the linked-accounts tab (skipping the stacked Google dialog). The hub mints one token; the linking one is minted on demand.

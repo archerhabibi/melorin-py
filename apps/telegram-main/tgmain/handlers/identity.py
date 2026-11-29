@@ -5,6 +5,7 @@ import logging
 from tgmain.ui import (
     esc,
     referral_text,
+    webapp,
 )
 from tgmain.errors import CoreError
 from tgmain.client import Ctx
@@ -48,6 +49,19 @@ class IdentityMixin:
             return None  # Telegram rejects such URL buttons; fall back to the in-bot summary only
         return url
 
+    async def popup_url(self, ctx: Ctx) -> str | None:
+        """Core says where THIS store's account pop-up (Telegram Mini App) lives. None when it cannot be reached or is not a public
+        https address (Telegram refuses ``web_app`` buttons on anything else), so every screen still works without the pop-up."""
+        try:
+            out = await self.api(ctx, "GET", "/api/v1/me/mini-app")
+        except CoreError:
+            return None
+        url = str(out.get("url") or "") if isinstance(out, dict) else ""
+        host = url.split("/")[2] if url.count("/") >= 2 else ""
+        if not url.startswith("https://") or host.split(":")[0] in ("localhost", "127.0.0.1"):
+            return None
+        return url
+
     PROVIDER_NAMES = {"telegram": "تلگرام", "google": "Google", "email": "ایمیل"}
 
     async def _linked(self, ctx: Ctx) -> dict | None:
@@ -88,10 +102,14 @@ class IdentityMixin:
             + "\n\nیک حساب، یک کیف پول: با اتصال Google یا ایمیل، موجودی و سفارش‌هایتان در ربات و سایت یکی است."
         )
         rows = []
-        url = await self.account_url(ctx)
-        if url:
-            rows.append([("🌐 باز کردن حساب در سایت", url)])
-        rows.append([("🔗 اتصال Google و ایمیل" if missing else "🔗 مدیریت اتصال‌ها", "menu:link")])
+        popup = await self.popup_url(ctx) if missing else None
+        if popup:  # ONE entry: the pop-up connects Google/e-mail in a few taps (and reaches the site from there)
+            rows.append([("🔗 اتصال سریع Google و ایمیل", webapp(popup))])
+        else:
+            url = await self.account_url(ctx)
+            if url:
+                rows.append([("🌐 باز کردن حساب در سایت", url)])
+            rows.append([("🔗 اتصال Google و ایمیل" if missing else "🔗 مدیریت اتصال‌ها", "menu:link")])
         rows.append([("💰 کیف پول", "menu:wallet"), ("🔑 اکانت‌ها", "menu:accounts")])
         rows.append([("🔐 مرورگرهای مطمئن", "menu:devices")])
         await self.screen(ctx, text, rows)

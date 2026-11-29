@@ -111,8 +111,8 @@ async def test_super_admin_with_valid_totp_logs_in_once_replay_rejected(world):
 
 def test_csp_allows_google_identity_services_on_every_site():
     caddy = (PROJECT / "infra/Caddyfile").read_text()
-    policies = [ln for ln in caddy.splitlines() if "Content-Security-Policy" in ln]
-    assert len(policies) == 3
+    policies = [ln for ln in caddy.splitlines() if "Content-Security-Policy" in ln and "frame-ancestors" not in ln]
+    assert len(policies) == 3  # the pop-up's own policy (/tg/, Telegram Mini App) has no Google sign-in: see test_web_security_headers
     for ln in policies:
         assert "script-src 'self' https://accounts.google.com/gsi/client" in ln
         assert "frame-src https://accounts.google.com/gsi/" in ln

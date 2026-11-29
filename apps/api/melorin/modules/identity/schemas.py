@@ -78,14 +78,21 @@ class GoogleLogin(BaseModel):
 
 class WebHandoffIn(BaseModel):
     store_id: uuid.UUID | None = None
-    # Where the website opens after the automatic sign-in: the dashboard (default) or its linked-accounts tab. A closed set, never a
-    # free path: the value ends up in a URL the bot hands to the user.
-    next: Literal["dashboard", "linking"] = "dashboard"
+    # Where the website opens after the automatic sign-in: the dashboard (default), its linked-accounts tab, or straight onto the
+    # "connect Google" card (opened from the Mini App, which cannot run Google sign-in itself). A closed set, never a free path:
+    # the value ends up in a URL the bot hands to the user.
+    next: Literal["dashboard", "linking", "google"] = "dashboard"
 
 
 class WebHandoffOut(BaseModel):
     url: str
     google_linked: bool
+
+
+class MiniAppOut(BaseModel):
+    """Where this store's account pop-up (Telegram Mini App) lives. No token: the Mini App signs itself in from Telegram's ``initData``."""
+
+    url: str
 
 
 class WebHandoffRedeem(BaseModel):
