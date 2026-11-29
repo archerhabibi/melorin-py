@@ -92,6 +92,7 @@ async def run(session: AsyncSession, payload: dict) -> str:
     payment = await session.get(Payment, payment_id)
     if payment is None or str(payment.receipt_file_id) != file_id or not is_pending(payment):
         return STALE  # the receipt was replaced, the payment is gone, or an earlier delivery already did the work
+    store_id = payment.store_id  # plain value: rollback below expires ORM instances in an AsyncSession
     fo = await session.get(FileObject, payment.receipt_file_id)
     if fo is None:
         await _finish(session, payment, {"state": SKIPPED, "reason": "file_missing"})
@@ -118,7 +119,7 @@ async def run(session: AsyncSession, payload: dict) -> str:
         return SKIPPED
 
     # Do not consume the per-store paid-vision budget for an image that is unsafe to decode.
-    if not await _budget_left(payment.store_id, engine):
+    if not await _budget_left(store_id, engine):
         payment = await session.get(Payment, payment_id, with_for_update=True, populate_existing=True)
         if payment is None or str(payment.receipt_file_id) != file_id or not is_pending(payment):
             await session.rollback()
