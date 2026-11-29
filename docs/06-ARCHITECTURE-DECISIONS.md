@@ -499,6 +499,71 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-11-28 20:32 UTC - Claude - identity  _(auto)_
+- **Before:** mypy failed in CI: routes/account.py:134 create_web_handoff got UUID | None
+- **Problem:** the helper checked store_id is None but mypy cannot see that through the call, so the callers still held an optional
+- **Action:** _bot_customer_claims returns (claims, store_id: UUID); both routes use that store id
+- **After:** mypy clean (396 files), ruff check/format, lint-imports, identity http + contract tests pass; behaviour unchanged
+- **Files (1):** `apps/api/melorin/modules/identity/routes/account.py`
+- **Ref:** `960d0a8`
+
+### 2026-11-28 20:11 UTC - Claude - ci  _(auto)_
+- **Before:** quality gate stopped at 'ruff format --check' (test_web_security_headers.py)
+- **Problem:** formatting only; prettier would have failed next on MiniApp.tsx and the two new/updated tests
+- **Action:** ruff format and prettier --write on exactly those files
+- **After:** ruff format --check (710 files), eslint --max-warnings 0, prettier format:check, tsc and store-web vitest pass; every script of the gate that I can run locally passes
+- **Files (4):** `apps/api/tests/contracts/test_web_security_headers.py`, `apps/store-web/src/MiniApp.tsx`, `apps/store-web/tests/handoff-hash.test.js`, `apps/store-web/tests/mini-app.test.js`
+- **Ref:** `5688604`
+
+### 2026-11-28 19:55 UTC - Claude - ci, docs  _(auto)_
+- **Before:** quality failed gen_docs --check (docs/API.md route block, STATUS rows 'API operations' and 'API paths'); postgres-lane failed two header contracts that count exactly three Content-Security-Policy lines in the Caddyfile
+- **Problem:** the pop-up added a route and a second, deliberately different CSP (telegram.org script, Telegram framing) on /tg/ for the main and reseller sites
+- **Action:** scripts/gen_docs.py regenerated; the site-wide CSP contracts now count the three site policies (those without frame-ancestors); new contract pins the pop-up policy (script-src 'self' https://telegram.org only, frame-ancestors Telegram, identical in both Caddy sites and the store-web nginx /tg/ bloc…
+- **After:** test_web_security_headers and test_google_signin pass (18 passed, 2 skipped); gen_docs --check clean
+- **Files (4):** `apps/api/tests/contracts/test_google_signin.py`, `apps/api/tests/contracts/test_web_security_headers.py`, `docs/API.md`, `docs/STATUS.md`
+- **Ref:** `35ce4e3`
+
+### 2026-11-28 19:37 UTC - Claude - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(changelog): account pop-up (Telegram Mini App), /tg/ policy and the google hand-off destination
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `CHANGELOG.md`
+- **Ref:** `75d43c2`
+
+### 2026-11-28 19:36 UTC - Claude - store-web, infra  _(auto)_
+- **Before:** the bot had no in-Telegram screen; linking meant leaving the chat for the website first
+- **Problem:** connecting Google/e-mail should start where the person already is, but Telegram's embedded browser cannot run Google sign-in
+- **Action:** /tg/ renders MiniApp (signs in from signed initData via /auth/telegram/webapp, lists linked logins, refreshes when the person comes back); Google/e-mail open the site in the system browser through /me/web-handoff next=google|linking; Caddy and nginx give /tg/ a CSP that allows telegram.org's script…
+- **After:** tsc, eslint and vitest (151 tests, incl. new mini-app helpers) pass, vite build ok, Caddyfile validates, nginx -t ok
+- **Files (6):** `apps/store-web/nginx.conf`, `apps/store-web/src/MiniApp.tsx`, `apps/store-web/src/main.tsx`, `apps/store-web/src/miniApp.ts`, `apps/store-web/tests/mini-app.test.js`, `infra/Caddyfile`
+- **Ref:** `e0da9b1`
+
+### 2026-11-28 19:32 UTC - Claude - telegram-main  _(auto)_
+- **Before:** the hub had a site button plus a separate link button; the home card said nothing about linking
+- **Problem:** two overlapping paths to one goal, and both needed a browser round trip first
+- **Action:** ui.webapp() builds a web_app button; the hub shows ONE pop-up button while Google/e-mail is missing (classic buttons stay as fallback when Core gives no public https pop-up address); the home card gets the same button right after /start
+- **After:** new tests for the pop-up button, its fallbacks and the fully-linked case; telegram-main suite 129 passed
+- **Files (4):** `apps/telegram-main/tests/test_link_accounts_screen.py`, `apps/telegram-main/tgmain/core.py`, `apps/telegram-main/tgmain/handlers/identity.py`, `apps/telegram-main/tgmain/ui.py`
+- **Ref:** `2b23a3c`
+
+### 2026-11-28 19:31 UTC - Claude - store-web  _(auto)_
+- **Before:** parseHandoffHash knew dashboard and linking only
+- **Problem:** the account pop-up hands the person to the system browser straight onto the connect-Google card
+- **Action:** closed destination set is now dashboard|linking|google; result carries dest; google keeps the existing one-tap Google dialog after the automatic sign-in
+- **After:** handoff-hash tests cover the new destination and still reject every other value
+- **Files (2):** `apps/store-web/src/linkingTab.ts`, `apps/store-web/tests/handoff-hash.test.js`
+- **Ref:** `8140834`
+
+### 2026-11-28 19:27 UTC - Claude - identity  _(auto)_
+- **Before:** the bot hand-off had two destinations (dashboard, linking tab) and the bot had no way to learn the store's pop-up address
+- **Problem:** Telegram's embedded browser cannot run Google sign-in (disallowed_useragent), so an in-Telegram account pop-up must hand the person to the system browser, straight onto a "connect Google" card
+- **Action:** next=google joins the closed destination set (&n=google beside the same single-use token); GET /me/mini-app returns {base}/tg/?s=<store id> for bot-channel customer sessions only; base-URL and session checks shared with the hand-off; openapi + client types regenerated
+- **After:** tests/http/test_identity_account_http.py (hand-off google destination, mini-app url, session guards) pass; lint-imports and ruff clean
+- **Files (5):** `apps/api/melorin/modules/identity/routes/account.py`, `apps/api/melorin/modules/identity/schemas.py`, `apps/api/tests/http/test_identity_account_http.py`, `packages/api-client/openapi.json`, `packages/api-client/src/schema.d.ts`
+- **Ref:** `32328a5`
+
+
 ### 2026-11-28 17:30 UTC - Claude - other, docs  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
