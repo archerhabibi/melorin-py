@@ -1,10 +1,12 @@
-import type { ReactNode } from 'react';
+import type { ChangeEvent, ReactNode } from 'react';
 // GoogleLoginSettings.tsx — Admin > Settings > "ورود با گوگل"
-// Collects the Google OAuth Client ID + switches and stores them on the server. A Client ID is public by design
-// and the ID-token flow needs no client secret, so nothing secret is collected or stored here.
+// Collects the Google OAuth Client ID + switches and stores them on the server. A Client ID is public by design; the one-tap button
+// needs nothing else. The bot's account button opens Google's "Choose an account" page by REDIRECT, which also needs the Client
+// Secret (stored encrypted, write-only, never shown again) and the Redirect URIs registered in Google Cloud Console.
 
 import { useEffect, useMemo, useState } from 'react';
 import { settled, typedClient } from '../../api/api.ts';
+import { PasswordInput } from '../../shared/ui.tsx';
 import { Check, ChevronDown, Copy, ExternalLink, ShieldCheck } from 'lucide-react';
 import type { Json, Toast } from '../../shared/types.ts';
 
@@ -86,8 +88,10 @@ function Guide({ origins }: { origins?: Json }) {
       </summary>
       <div className="space-y-5 border-t border-[var(--ln)] p-4 text-sm">
         <p className="text-xs leading-7 text-[var(--mu)]">
-          ملورین از روش <b>Google Identity Services (توکن ID)</b> استفاده می‌کند؛ پس فقط <b>Client ID</b> لازم است.
-          <b> Client Secret، Redirect URI و دسترسی به API اضافه لازم نیست</b> و هیچ رمزی از گوگل در سرور ذخیره نمی‌شود.
+          دو روش ورود با یک Client ID کار می‌کنند: دکمه‌ی <b>Google Identity Services (توکن ID)</b> که فقط به{' '}
+          <b>Client ID</b> نیاز دارد، و <b>صفحه‌ی «انتخاب حساب» گوگل</b> (دکمه‌ی «🌐 حساب من در سایت» در ربات تلگرام) که
+          علاوه بر آن <b>Client Secret</b> و <b>Authorized redirect URIs</b> می‌خواهد. Client Secret رمزنگاری‌شده ذخیره
+          می‌شود و دوباره نمایش داده نمی‌شود.
         </p>
         <ol className="space-y-5">
           <Step n="۱" title="ساخت پروژه در Google Cloud">
@@ -137,21 +141,27 @@ function Guide({ origins }: { origins?: Json }) {
               ))}
             </div>
             <p>
-              بخش <b>Authorized redirect URIs</b> را <b>خالی</b> بگذارید.
+              در <b>Authorized redirect URIs</b> همه‌ی آدرس‌های «Redirect URI» که در همین صفحه نمایش داده می‌شوند را
+              اضافه کنید (به ازای هر دامنه‌ی فروشگاه، از جمله دامنه‌ی هر نماینده، یک ردیف). گوگل فقط به آدرسی برمی‌گردد
+              که دقیقاً ثبت شده باشد.
             </p>
             <p>تغییرات گوگل ممکن است از چند دقیقه تا چند ساعت طول بکشد تا اعمال شود.</p>
           </Step>
-          <Step n="۴" title="کپی Client ID">
+          <Step n="۴" title="کپی Client ID و Client Secret">
             <p>
               بعد از ساخت، مقدار <b>Client ID</b> را کپی کنید. شکل آن این است:{' '}
               <code dir="ltr">123456789012-abc123def456.apps.googleusercontent.com</code>
             </p>
+            <p>
+              <b>Client Secret</b> (شروع‌شده با <code dir="ltr">GOCSPX-</code>) را هم از همان صفحه کپی کنید؛ برای صفحه‌ی
+              «انتخاب حساب» لازم است. بدون آن، دکمه‌ی ربات به همان ورود مستقیم قبلی برمی‌گردد.
+            </p>
           </Step>
           <Step n="۵" title="ثبت در ملورین">
             <p>
-              Client ID را در فیلد بالا بچسبانید، سوئیچ «فعال‌سازی» را روشن و <b>ذخیره</b> کنید. سپس <b>تست اتصال</b> را
-              بزنید تا مطمئن شوید سرور به گوگل دسترسی خروجی دارد. دکمه‌ی «ورود با گوگل» بدون نیاز به build مجدد در
-              فروشگاه و پنل ظاهر می‌شود.
+              Client ID و Client Secret را در فیلدهای بالا بچسبانید، سوئیچ «فعال‌سازی» را روشن و <b>ذخیره</b> کنید. سپس{' '}
+              <b>تست اتصال</b> را بزنید تا مطمئن شوید سرور به گوگل دسترسی خروجی دارد. دکمه‌ی «ورود با گوگل» بدون نیاز به
+              build مجدد در فروشگاه و پنل ظاهر می‌شود.
             </p>
           </Step>
           <Step n="۶" title="آزمایش ورود">
@@ -182,7 +192,16 @@ function Guide({ origins }: { origins?: Json }) {
             </li>
             <li>
               <code dir="ltr">invalid_client</code> / «The OAuth client was not found»: Client ID اشتباه کپی شده یا حذف
-              شده است.
+              شده است. اگر صفحه‌ی «انتخاب حساب» باز می‌شود ولی بعد از انتخاب حساب خطا می‌گیرید، Client Secret اشتباه یا
+              تعویض‌شده است؛ مقدار جدید را ذخیره کنید.
+            </li>
+            <li>
+              <code dir="ltr">redirect_uri_mismatch</code>: آدرس «Redirect URI» همان دامنه‌ای که مشتری در آن است در
+              Authorized redirect URIs ثبت نشده است (دامنه‌ی نماینده را فراموش نکنید).
+            </li>
+            <li>
+              <code dir="ltr">disallowed_useragent</code>: لینک داخل مرورگر داخلی یک برنامه (مثل تلگرام) باز شده است؛ از
+              منوی ⋮ گزینه‌ی «باز کردن در مرورگر» را بزنید. گوگل ورود در مرورگرهای داخلی برنامه‌ها را مسدود می‌کند.
             </li>
             <li>
               دکمه نمایش داده نمی‌شود: ورود گوگل غیرفعال است، Client ID خالی است، یا ورودِ همان بخش (ادمین/مشتری) در
@@ -214,12 +233,18 @@ export default function GoogleLoginSettings({ api, toast }: { api?: Json; toast:
   const [cfg, setCfg] = useState<Json>(null);
   const [busy, setBusy] = useState('');
   const [testResult, setTestResult] = useState<Json>(null);
+  const [secret, setSecret] = useState('');
+  const [clearSecret, setClearSecret] = useState(false);
 
   const load = () =>
     typedClient(api.base)
       .get('/api/v1/admin/integrations')
       .then(({ response: r, data }) => (r.ok ? (data as Json) : Promise.reject()))
-      .then((d) => setCfg(d.google))
+      .then((d) => {
+        setCfg(d.google);
+        setSecret('');
+        setClearSecret(false);
+      })
       .catch(() => toast('دریافت تنظیمات گوگل ناموفق بود'));
   useEffect(() => {
     load();
@@ -241,6 +266,9 @@ export default function GoogleLoginSettings({ api, toast }: { api?: Json; toast:
     setTestResult(null);
   };
   const canSave = !idError && (!cfg.enabled || (id && (cfg.admin_login || cfg.store_login)));
+  const hasSecret = (cfg.client_secret_set && !clearSecret) || !!secret.trim();
+  // The redirect flow (the bot's account button) is usable only with a Client ID, a Client Secret and both switches on.
+  const redirectOn = !!(cfg.enabled && id && cfg.store_login && cfg.redirect_login && hasSecret);
 
   const save = async () => {
     setBusy('save');
@@ -251,6 +279,8 @@ export default function GoogleLoginSettings({ api, toast }: { api?: Json; toast:
           client_id: id,
           admin_login: cfg.admin_login,
           store_login: cfg.store_login,
+          redirect_login: cfg.redirect_login,
+          client_secret: secret.trim() ? secret.trim() : clearSecret ? '' : null,
         },
       }),
     );
@@ -284,7 +314,7 @@ export default function GoogleLoginSettings({ api, toast }: { api?: Json; toast:
         منبع تنظیم فعلی: {sourceLabel}. تغییرات بلافاصله و بدون build مجدد در فروشگاه و صفحه‌ی ورود پنل اعمال می‌شود.
       </p>
 
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-2">
         <Switch
           on={cfg.enabled}
           set={set('enabled')}
@@ -303,12 +333,18 @@ export default function GoogleLoginSettings({ api, toast }: { api?: Json; toast:
           label="ورود ادمین (همین پنل)"
           hint="همچنان نیازمند TOTP است."
         />
+        <Switch
+          on={cfg.redirect_login}
+          set={set('redirect_login')}
+          label="صفحه‌ی «انتخاب حساب» گوگل (دکمه‌ی ربات)"
+          hint="«🌐 حساب من در سایت» در ربات، مرورگر را مستقیم به گوگل می‌برد. نیازمند Client Secret و Redirect URI."
+        />
       </div>
 
       <Field
         label="Google OAuth Client ID"
         error={idError}
-        hint="از Google Cloud Console ← Credentials. نوع Client باید Web application باشد. Client Secret لازم نیست."
+        hint="از Google Cloud Console ← Credentials. نوع Client باید Web application باشد."
       >
         <input
           dir="ltr"
@@ -321,6 +357,49 @@ export default function GoogleLoginSettings({ api, toast }: { api?: Json; toast:
         />
       </Field>
 
+      <Field
+        label="Google OAuth Client Secret"
+        hint={
+          cfg.client_secret_set && !clearSecret
+            ? 'یک Secret ذخیره شده است و نمایش داده نمی‌شود. برای تغییر، مقدار جدید را وارد کنید.'
+            : 'فقط برای صفحه‌ی «انتخاب حساب» لازم است. از همان صفحه‌ی Client در Google Cloud کپی کنید؛ رمزنگاری‌شده ذخیره می‌شود.'
+        }
+      >
+        <PasswordInput
+          spellCheck={false}
+          autoComplete="new-password"
+          className="inp font-mono text-xs"
+          value={secret}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => {
+            setSecret(e.target.value);
+            setClearSecret(false);
+            setTestResult(null);
+          }}
+          placeholder={cfg.client_secret_set && !clearSecret ? '••••••••••••• (ذخیره‌شده)' : 'GOCSPX-…'}
+        />
+        {cfg.client_secret_set && (
+          <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs font-normal">
+            <input
+              type="checkbox"
+              checked={clearSecret}
+              onChange={(e) => {
+                setClearSecret(e.target.checked);
+                if (e.target.checked) setSecret('');
+              }}
+            />
+            حذف Secret ذخیره‌شده
+          </label>
+        )}
+      </Field>
+      <p
+        data-testid="google-redirect-status"
+        className={`rounded-xl border p-3 text-xs leading-7 ${redirectOn ? 'border-[var(--ok)] text-[var(--ok)]' : 'border-[var(--ln)] text-[var(--mu)]'}`}
+      >
+        {redirectOn
+          ? 'صفحه‌ی «انتخاب حساب» گوگل برای دکمه‌ی ربات فعال است (پس از ذخیره).'
+          : 'صفحه‌ی «انتخاب حساب» غیرفعال است؛ دکمه‌ی «حساب من در سایت» در ربات فعلاً با ورود مستقیم قبلی سایت را باز می‌کند. برای فعال‌شدن: Client ID + Client Secret + روشن‌بودن «ورود مشتریان» و «صفحه‌ی انتخاب حساب».'}
+      </p>
+
       <div className="space-y-2">
         <div className="text-xs font-bold text-[var(--mu)]">Authorized JavaScript origins که باید در گوگل ثبت شوند</div>
         <div className="grid gap-1.5 md:grid-cols-2">
@@ -331,6 +410,20 @@ export default function GoogleLoginSettings({ api, toast }: { api?: Json; toast:
         <p className="text-xs text-[var(--mu)]">
           اولین مورد، آدرسی است که همین پنل از آن باز شده است. اگر فروشگاه یا پنل دامنه‌ی دیگری هم دارند، همان‌ها را نیز
           اضافه کنید.
+        </p>
+      </div>
+
+      <div className="space-y-2">
+        <div className="text-xs font-bold text-[var(--mu)]">
+          Authorized redirect URIs که باید در گوگل ثبت شوند (هر دامنه‌ی فروشگاه یک ردیف)
+        </div>
+        <div className="grid gap-1.5 md:grid-cols-2">
+          {(cfg.redirect_uris || []).map((u: string) => (
+            <CopyBox key={u} text={u} />
+          ))}
+        </div>
+        <p className="text-xs text-[var(--mu)]">
+          گوگل فقط به آدرسی برمی‌گردد که دقیقاً ثبت شده باشد؛ هر دامنه‌ی جدید نماینده باید اینجا هم اضافه شود.
         </p>
       </div>
 
