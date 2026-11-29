@@ -180,7 +180,7 @@ async def test_client_secret_is_write_only_encrypted_and_never_audited(session):
     from sqlalchemy import select
 
     admin = types.SimpleNamespace(id=None)
-    secret = "GOCSPX-very-secret-value"
+    secret = "GOCSPX-very-secret-value"  # pragma: allowlist secret
     out = await admin_integrations.update_google(
         admin_integrations.GoogleIn(enabled=True, client_id=GOOD_ID, client_secret=secret), admin, session
     )
