@@ -11,6 +11,7 @@ python scripts/check_release_matrix.py
 # M6.11: static guards must run in the same gate that CI runs.
 python scripts/check_g001_g010.py
 python scripts/check_quality_config.py
+python scripts/check_version.py
 python scripts/check_ops_p0.py
 python scripts/gen_api_client.py --check
 python scripts/gen_docs.py --check

@@ -2,7 +2,7 @@
 install-verify:
 	@bash scripts/install_verify.sh
 guards:
-	@python scripts/check_g001_g010.py && python scripts/check_quality_config.py && python scripts/check_ops_p0.py && python scripts/gen_docs.py --check
+	@python scripts/check_g001_g010.py && python scripts/check_quality_config.py && python scripts/check_version.py && python scripts/check_ops_p0.py && python scripts/gen_docs.py --check
 docs:
 	@python scripts/gen_docs.py
 quality-gate:

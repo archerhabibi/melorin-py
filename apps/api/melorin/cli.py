@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import uuid
+from melorin import __version__
 from melorin.domain.timeutil import utcnow
 import base64
 import binascii
@@ -236,6 +237,7 @@ async def disable_admin_ip_allowlist() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m melorin.cli")
+    parser.add_argument("--version", action="version", version=f"melorin {__version__}")
     parser.add_argument(
         "command",
         choices=(

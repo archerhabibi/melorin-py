@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 
+from melorin import __version__
 from melorin.core.config import get_settings
 from melorin.core.security import safe_equal
 from melorin.core.db import configure
@@ -44,7 +45,7 @@ configure()
 
 app = FastAPI(
     title=s.app_name,
-    version="1.0.0",
+    version=__version__,
     description="Melorin Core API",
     docs_url="/docs" if s.is_dev else None,
     redoc_url="/redoc" if s.is_dev else None,
