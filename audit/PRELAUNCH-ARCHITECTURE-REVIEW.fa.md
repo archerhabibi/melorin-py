@@ -148,13 +148,13 @@ Compose شامل سرویس مستقل migration، dependency بر healthcheck،
 - **طراحی پیشنهادی:** semantics را صریحاً at-least-once تعریف کنید؛ برای هر side effect یک `delivery_id` ثابت نگه دارید، provider idempotency را در صورت پشتیبانی به کار ببرید، delivery ledger داشته باشید و duplicate را در مصرف‌کننده حذف کنید. متن اعلان باید order/payment reference یکتا داشته باشد تا پشتیبانی بتواند تکرار را تشخیص دهد. ادعای exactly-once end-to-end نکنید مگر provider آن را تضمین کند.
 - **معیار بستن:** fault injection بین network send و DB commit، دو worker، timeout و retry؛ پیام شاید دوباره ارسال شود اما اثر مالی/دامنه‌ای نباید دو بار اعمال شود.
 
-### PRE-009 — محدودیت OCR زمان دارد، اما سقف pixel/memory باید اثبات شود
+### PRE-009 — محدودیت منابع OCR و تصاویر فشرده
 - **شدت: متوسط**
-- **وضعیت: residual risk گزارش integration**
-- **شواهد:** گزارش integration به timeout برای Tesseract اشاره دارد، اما محدودیت حافظه یا pixel-count را باز می‌گذارد. حداکثر byte upload به‌تنهایی جلوی تصویر فشردهٔ بسیار بزرگ یا decompression bomb را نمی‌گیرد.
-- **اثر:** درخواست OCR می‌تواند حافظه و CPU worker را مصرف کند و صف کارهای مالی/پشتیبانی را عقب بیندازد.
-- **اقدام لازم:** قبل از OCR نوع واقعی تصویر با decoder معتبر بررسی شود؛ سقف width/height/total pixels/frame count، re-encode به فرمت استاندارد، سقف memory/process، timeout سراسری و concurrency limit اعمال شود. فایل خراب یا بیش‌ازحد بزرگ به human review برود.
-- **معیار بستن:** تست تصویر با dimension افراطی، چندفریمی، header جعلی، payload ناقص و timeout؛ worker باید زنده بماند و queue سایر jobها پیشرفت کند.
+- **وضعیت: سقف ابعاد/پیکسل/فریم در شاخه اصلاح شد؛ محدودیت حافظهٔ per-process و آزمون محیط واقعی باز است**
+- **شواهد:** پیش از این فقط سقف ۵ MiB برای فایل آپلودی و timeout برای Tesseract/vision اعمال می‌شد؛ ابعاد raster پیش از decode بررسی نمی‌شد.
+- **اصلاح انجام‌شده:** `receipt_ocr.image_ocr_safety` بدون decode کردن raster، header فرمت‌های PNG/JPEG/WebP را parse می‌کند؛ side را به ۸۱۹۲ پیکسل، کل تصویر را به ۱۲ مگاپیکسل محدود و APNG/animated WebP را رد می‌کند. فایل خراب/بزرگ همچنان ذخیره و برای بررسی انسانی قابل دسترسی است؛ فقط OCR آن skip می‌شود و budget پولی vision مصرف نمی‌شود. Outbox قبل از اعمال نتیجه، شناسهٔ فایل رسید را دوباره زیر قفل بررسی می‌کند تا event قدیمی وضعیت فایل جدید را بازنویسی نکند.
+- **اثر باقی‌مانده:** این pixel budget جایگزین محدودیت حافظهٔ جداگانه برای subprocess نیست. Container memory limit و semaphore فعلی guardهای مکمل‌اند؛ اما تعداد processهای worker/کانتینر و مصرف واقعی حافظه باید در staging سنجیده شود.
+- **معیار بستن:** تست headerهای PNG/JPEG/WebP، ابعاد افراطی، APNG و animated WebP، header ناقص و اثبات skip شدن OCR/عدم مصرف بودجه؛ سپس fault/load test روی container واقعی و مشاهدهٔ memory peak و queue lag.
 
 ### PRE-010 — نسخهٔ API و نسخهٔ package یک منبع واحد ندارند
 - **شدت: متوسط**
