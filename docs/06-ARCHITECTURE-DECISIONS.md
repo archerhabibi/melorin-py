@@ -499,6 +499,95 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-11-29 15:46 UTC - Claude - bot  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** style(bot): format the account-on-site bot files to the repo's 140-column style (the branch had re-wrapped them at 88, burying the real change in noise)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/telegram-main/tests/test_account_on_site_screen.py`, `apps/telegram-main/tgmain/handlers/identity.py`
+- **Ref:** `e58b529`
+
+### 2026-11-29 12:49 UTC - Claude - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test: allowlist the fake Client Secret fixture for the secrets guard
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/contracts/test_google_settings.py`
+- **Ref:** `5f7fb87`
+
+### 2026-11-29 12:44 UTC - Claude - other, docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs: describe the Google redirect flow behind the bot's account button (changelog, identity docs)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `CHANGELOG.md`, `docs/07-DOMAIN-DATA-MODEL.md`, `docs/08-IDENTITY-ACCOUNT-PERSON.md`
+- **Ref:** `593bf5f`
+
+### 2026-11-29 12:43 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(admin-web): Google settings for the account-page flow (Client Secret, redirect_login, Redirect URIs) - - write-only Client Secret (stored encrypted; null keeps it, empty string clears it) - redirect_login switch and a live status line saying whether the bot's account button reaches Google's pa…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/admin-web/src/features/settings/GoogleLoginSettings.tsx`, `apps/admin-web/tests/google-login-settings.test.jsx`
+- **Ref:** `b4c2a0d`
+
+### 2026-11-29 12:41 UTC - Claude - docs, shared  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** chore(api): regenerate OpenAPI snapshot, typed client and docs for the Google redirect flow
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `docs/API.md`, `docs/STATUS.md`, `packages/api-client/openapi.json`, `packages/api-client/src/schema.d.ts`
+- **Ref:** `3f60205`
+
+### 2026-11-29 12:40 UTC - Claude - store-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(store-web): come back from Google's account page as a guest or a confirmed account - - ?g=<reason> shows why Google did not open an account; the visitor keeps the guest shop (no forced login pop-up) - #/auth/google-confirm: first link of a Google account names BOTH accounts and asks once (pend…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (7):** `apps/store-web/src/App.tsx`, `apps/store-web/src/GoogleConfirm.tsx`, `apps/store-web/src/googleRedirect.ts`, `apps/store-web/src/linkingTab.ts`, `apps/store-web/tests/google-confirm.test.jsx`, `apps/store-web/tests/google-redirect.test.js`, `apps/store-web/tests/handoff-hash.test.js`
+- **Ref:** `010ccb9`
+
+### 2026-11-29 07:41 UTC - Claude - bot  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(bot): one «🌐 حساب من در سایت» button that opens Google's account page - - account_url no longer takes next=; the single destination is decided by Core - the separate «افزودن ایمیل» / «اتصال Google» variants are gone: one button, one token - the screen says what happens (Google page, guest with…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/telegram-main/tests/test_account_on_site_screen.py`, `apps/telegram-main/tgmain/handlers/identity.py`, `apps/telegram-main/tgmain/ui.py`
+- **Ref:** `0e48ef0`
+
+### 2026-11-29 07:41 UTC - Claude - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(identity): Sign in with Google by redirect (account chooser) behind the bot's account button - - google_oidc: OAuth authorization code + PKCE, signed HttpOnly flow cookie (state/nonce/verifier/hand-off user) - /auth/google/start|callback: the hand-off token proves the Telegram account, Google …
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (15):** `apps/api/melorin/core/integrations.py`, `apps/api/melorin/modules/admin/integrations/__init__.py`, `apps/api/melorin/modules/admin/integrations/google_login.py`, `apps/api/melorin/modules/admin/integrations/schemas.py`, `apps/api/melorin/modules/identity/google.py`, `apps/api/melorin/modules/identity/google_oidc.py`, `apps/api/melorin/modules/identity/router.py`, `apps/api/melorin/modules/identity/routes/account.py` (+7 more)
+- **Ref:** `356402c`
+
+### 2026-11-29 06:55 UTC - Claude - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test(identity): nonce cookie test follows the Path change to /api/v1 (CI was red on the branch head)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/unit/test_google_token_verification.py`
+- **Ref:** `6c00ec0`
+
+### 2026-11-29 06:44 UTC - archerhabibi - api  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** style(identity): ruff format for the nonce cookie lines (quality gate)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/melorin/modules/identity/routes/_common.py`, `apps/api/melorin/modules/identity/routes/sign_in.py`
+- **Ref:** `2093d4a`
+
+### 2026-11-29 06:44 UTC - archerhabibi - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(identity): the Google nonce cookie now reaches the link routes (Path /api/v1, was /api/v1/auth/google) - Sign-in saw the cookie but POST /identity/link/google and /me/identities/google never did, so every connect-Google from a signed-in session failed with GOOGLE_NONCE_INVALID in a real browser…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/api/melorin/modules/identity/routes/_common.py`, `apps/api/melorin/modules/identity/routes/sign_in.py`, `apps/api/tests/http/test_google_nonce_cookie_reach.py`
+- **Ref:** `cb81f92`
+
+
 ### 2026-11-29 05:19 UTC - archerhabibi - store-web  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
