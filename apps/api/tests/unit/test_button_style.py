@@ -242,7 +242,7 @@ def test_sample_keyboards_match_the_admin_live_preview():
     assert all("callback_data" in b for row in rows for i, b in enumerate(row) if b["text"] != "🌐 باز کردن حساب در سایت")
     assert [[b["text"] for b in row] for row in reply["keyboard"]] == [
         ["🛒 خرید اکانت", "🔍 استعلام و تمدید اکانت"],
-        ["💰 کیف پول و شارژ حساب", "👤 حساب من"],
+        ["💰 کیف پول و شارژ حساب", "🌐 حساب من در سایت"],
         ["🎧 پشتیبانی"],
     ]
 

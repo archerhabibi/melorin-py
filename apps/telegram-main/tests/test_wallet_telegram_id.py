@@ -37,15 +37,11 @@ async def _show(runner, wallet):
 
 @pytest.mark.asyncio
 async def test_shows_the_id_that_core_reports(runner):
-    text = await _show(
-        runner, {"balance": 1000, "currency": "IRT", "telegram_id": "123456789"}
-    )
+    text = await _show(runner, {"balance": 1000, "currency": "IRT", "telegram_id": "123456789"})
     assert "<code>123456789</code>" in text
 
 
 @pytest.mark.asyncio
 async def test_falls_back_to_the_chat_user_id(runner):
-    text = await _show(
-        runner, {"balance": 1000, "currency": "IRT", "telegram_id": None}
-    )
+    text = await _show(runner, {"balance": 1000, "currency": "IRT", "telegram_id": None})
     assert "<code>777</code>" in text

@@ -38,7 +38,18 @@ from tgmain.ui import *  # noqa: E402,F401,F403  (re-exported: the reseller runn
 log = logging.getLogger("melorin.telegram.main")
 
 
-class TelegramRunner(TransportMixin, ChannelJoinMixin, IdentityMixin, LoyaltyMixin, PlansMixin, WalletMixin, AccountsMixin, ToolsMixin, ResellerMixin, TicketsMixin):
+class TelegramRunner(
+    TransportMixin,
+    ChannelJoinMixin,
+    IdentityMixin,
+    LoyaltyMixin,
+    PlansMixin,
+    WalletMixin,
+    AccountsMixin,
+    ToolsMixin,
+    ResellerMixin,
+    TicketsMixin,
+):
     """Composition root: wiring (commands/callbacks), update dispatch and the long-poll loop. Feature handlers live in ``tgmain.handlers``."""
 
     channel = "main"
@@ -61,7 +72,7 @@ class TelegramRunner(TransportMixin, ChannelJoinMixin, IdentityMixin, LoyaltyMix
             "/start": self.cmd_start,
             "/help": self.cmd_help,
             "/me": self.cmd_me,
-            "/accounts_link": self.cmd_link_accounts,
+            "/accounts_link": self.cmd_me,
             "/plans": self.cmd_plans,
             "/wallet": self.cmd_wallet,
             "/topup": self.cmd_topup,
@@ -290,17 +301,14 @@ class TelegramRunner(TransportMixin, ChannelJoinMixin, IdentityMixin, LoyaltyMix
             f"سلام {esc(name)} 👋\n\n💰 موجودی کیف پول: <b>{esc(fmt(w['balance'], w['currency']))}</b>\n"
             f"🔑 اکانت‌های فعال: <b>{active}</b> از {len(accounts)}"
         )
-        rows = [
-            [("🛒 خرید اکانت", "menu:plans"), ("🔑 اکانت‌های من", "menu:accounts")],
-            [("💰 کیف پول", "menu:wallet"), ("📦 سفارش‌ها", "menu:orders")],
-        ]
-        # The account pop-up on the first screen: while Google or e-mail is not linked yet, one tap opens it right inside Telegram.
-        linked = await self._linked(ctx)
-        if linked is not None and self._methods_lines(linked)[1]:
-            popup = await self.popup_url(ctx)
-            if popup:
-                rows.append([("🔗 اتصال Google و ایمیل (چند ثانیه)", webapp(popup))])
-        await self.screen(ctx, text, rows)
+        await self.screen(
+            ctx,
+            text,
+            [
+                [("🛒 خرید اکانت", "menu:plans"), ("🔑 اکانت‌های من", "menu:accounts")],
+                [("💰 کیف پول", "menu:wallet"), ("📦 سفارش‌ها", "menu:orders")],
+            ],
+        )
 
     async def cmd_help(self, ctx, arg):
         await self.send(ctx.chat_id, HELP, MENU)
@@ -335,7 +343,7 @@ class TelegramRunner(TransportMixin, ChannelJoinMixin, IdentityMixin, LoyaltyMix
             "devices": self.cmd_devices,
             "club": self.cmd_club,
             "me": self.cmd_me,
-            "link": self.cmd_link_accounts,
+            "link": self.cmd_me,
         }.get(name)
         await (fn(ctx, "") if fn else self.cmd_help(ctx, ""))
 
@@ -401,4 +409,3 @@ class TelegramRunner(TransportMixin, ChannelJoinMixin, IdentityMixin, LoyaltyMix
                     self._failures = 0
         finally:
             await self.client.aclose()
-

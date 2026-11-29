@@ -159,7 +159,9 @@ def test_unknown_colour_or_non_numeric_icon_never_reaches_telegram():
         {"enabled": True, "inline": [{"key": "menu:", "match": "prefix", "style": "purple", "icon": "abc", "prefix": "★ "}], "reply": []}
     )
     assert ui.keyboard([[("a", "menu:plans")]])["inline_keyboard"][0][0] == {"text": "★ a", "callback_data": "menu:plans"}
-    ui.set_button_styles({"enabled": True, "inline": [{"key": "menu:", "match": "prefix", "style": "danger", "icon": "12345678"}], "reply": []})
+    ui.set_button_styles(
+        {"enabled": True, "inline": [{"key": "menu:", "match": "prefix", "style": "danger", "icon": "12345678"}], "reply": []}
+    )
     assert ui.keyboard([[("a", "menu:plans")]])["inline_keyboard"][0][0]["style"] == "danger"
 
 
@@ -183,7 +185,9 @@ async def test_failed_download_is_retried_soon_not_after_a_whole_interval(runner
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("description", ["Bad Request: message to edit not found", "Bad Request: can't parse entities: x", "Bad Request: chat not found"])
+@pytest.mark.parametrize(
+    "description", ["Bad Request: message to edit not found", "Bad Request: can't parse entities: x", "Bad Request: chat not found"]
+)
 async def test_unrelated_400_is_not_retried_as_if_it_were_a_style_problem(runner, description):
     ui.set_button_styles(PROJECTION)
     calls = []
@@ -254,7 +258,11 @@ def test_icon_that_core_would_have_refused_is_dropped_by_the_bot_too(icon):
 
 def test_oversized_or_blank_decoration_is_dropped():
     ui.set_button_styles(
-        {"enabled": True, "inline": [{"key": "menu:", "match": "prefix", "style": "primary", "prefix": "x" * 7, "suffix": "   "}], "reply": []}
+        {
+            "enabled": True,
+            "inline": [{"key": "menu:", "match": "prefix", "style": "primary", "prefix": "x" * 7, "suffix": "   "}],
+            "reply": [],
+        }
     )
     assert ui.keyboard([[("a", "menu:plans")]])["inline_keyboard"][0][0]["text"] == "a"
 
@@ -290,7 +298,9 @@ async def test_non_200_answer_is_retried_soon_and_keeps_the_previous_styling(run
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("description", ["Bad Request: message is too long", "Bad Request: BUTTON_DATA_INVALID", "Bad Request: wrong HTTP URL specified"])
+@pytest.mark.parametrize(
+    "description", ["Bad Request: message is too long", "Bad Request: BUTTON_DATA_INVALID", "Bad Request: wrong HTTP URL specified"]
+)
 async def test_more_unrelated_400s_are_not_retried(runner, description):
     ui.set_button_styles(PROJECTION)
     calls = []

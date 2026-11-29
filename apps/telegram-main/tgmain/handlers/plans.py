@@ -110,7 +110,8 @@ class PlansMixin:
         if flow.get("naming") == "custom":
             self._merge_state(ctx.chat_id, flow={**flow, "name": None, "ask": pid})
             return await self.screen(
-                ctx, "✍️ نام کاربری دلخواه اکانت را بفرستید (حداقل ۳ حرف انگلیسی/عدد/_/-).\nیا برای نام‌گذاری خودکار دکمهٔ زیر را بزنید:",
+                ctx,
+                "✍️ نام کاربری دلخواه اکانت را بفرستید (حداقل ۳ حرف انگلیسی/عدد/_/-).\nیا برای نام‌گذاری خودکار دکمهٔ زیر را بزنید:",
                 [[("🔄 نام خودکار", f"an:{pid}")], [("↩︎ بازگشت", "plans:0")]],
             )
         await self.show_quote(ctx, pid)
