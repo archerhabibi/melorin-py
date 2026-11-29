@@ -5,6 +5,7 @@ Times are built from the current clock, so nothing here depends on the date the 
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
 
 import pytest
@@ -19,7 +20,7 @@ from melorin.modules.payments import bank_sms
 
 AUTH = "/api/v1/auth"
 ADMIN = "/api/v1/admin"
-PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 64
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/rN8AAAAASUVORK5CYII=")
 SERIAL = "302570009152325001"
 
 
