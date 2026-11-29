@@ -1,5 +1,6 @@
 """Docs/25 section 8.1: ONE account entry, «🌐 حساب من در سایت». It lists which logins are linked (only what Core reports) and gives ONE
-link button that opens the store website in the person's browser, signed in: straight on the Google step while Google is missing."""
+link button that opens the person's browser straight on Google's "Choose an account" page (the account opens on the site only after
+Google is proven)."""
 
 import asyncio
 import sys
@@ -21,7 +22,9 @@ EMAIL = {"provider": "email", "label": "x@example.com"}
 
 
 class Bot(IdentityMixin):
-    def __init__(self, identities=None, url="https://shop.example.com/h/abc", linked_error=False):
+    def __init__(
+        self, identities=None, url="https://shop.example.com/h/abc", linked_error=False
+    ):
         self.screens, self.calls, self.urls_asked = [], [], []
         self.identities = [TELEGRAM] if identities is None else identities
         self.url, self.linked_error = url, linked_error
@@ -32,9 +35,9 @@ class Bot(IdentityMixin):
             raise CoreError(403, "down")
         return {"accounts": [{"id": "1"}], "identities": self.identities}
 
-    async def account_url(self, ctx, *, nxt="dashboard"):
-        self.urls_asked.append(nxt)
-        return f"{self.url}?n={nxt}" if self.url else None
+    async def account_url(self, ctx):
+        self.urls_asked.append("asked")
+        return self.url or None
 
     async def screen(self, ctx, text, rows):
         self.screens.append((text, rows))
@@ -51,41 +54,64 @@ def test_one_account_entry_in_the_menus_and_the_older_texts_still_resolve():
     assert not any("اتصال حساب" in t for t in flat)
     assert (ACCOUNT_BUTTON, "menu:me") in [b for row in MENU for b in row]
     assert ACCOUNT_BUTTON not in LEGACY_ACCOUNT_BUTTONS
-    assert {"👤 حساب من", "👤 حساب کاربری", "🔗 اتصال حساب‌های من"} <= set(LEGACY_ACCOUNT_BUTTONS)
+    assert {"👤 حساب من", "👤 حساب کاربری", "🔗 اتصال حساب‌های من"} <= set(
+        LEGACY_ACCOUNT_BUTTONS
+    )
 
 
-def test_google_missing_gives_one_button_that_lands_on_the_google_step():
+BUTTON = "🔐 ورود با Google و باز کردن حساب"
+
+
+def test_google_missing_gives_one_button_that_opens_the_google_page():
     bot = Bot()
     text, rows = _run(bot)
-    assert rows[0] == [("🔗 اتصال Google و ورود به حساب", "https://shop.example.com/h/abc?n=google")]
-    assert bot.urls_asked == ["google"]  # exactly one hand-off token is minted
-    assert "✅ تلگرام (همین چت)" in text and "▫️ Google: هنوز متصل نیست" in text and "▫️ ایمیل: هنوز متصل نیست" in text
-    assert all(cb != "menu:link" for row in rows for _, cb in row)  # no second linking screen any more
+    assert rows[0] == [(BUTTON, "https://shop.example.com/h/abc")]
+    assert bot.urls_asked == ["asked"]  # exactly one hand-off token is minted
+    assert (
+        "✅ تلگرام (همین چت)" in text
+        and "▫️ Google: هنوز متصل نیست" in text
+        and "▫️ ایمیل: هنوز متصل نیست" in text
+    )
+    assert (
+        "صفحهٔ ورود Google" in text and "به‌صورت مهمان" in text
+    )  # says what happens, and what happens without Google
+    assert all(
+        cb != "menu:link" for row in rows for _, cb in row
+    )  # no second linking screen any more
     assert rows[-1] == [("🔐 مرورگرهای مطمئن", "menu:devices")]
     inline = keyboard(rows)["inline_keyboard"]
-    assert inline[0][0]["url"].startswith("https://") and "callback_data" not in inline[0][0]
+    assert (
+        inline[0][0]["url"].startswith("https://")
+        and "callback_data" not in inline[0][0]
+    )
 
 
-def test_google_linked_escapes_the_label_and_offers_the_site_plus_e_mail():
+def test_google_linked_escapes_the_label_and_still_has_just_one_site_button():
     bot = Bot(identities=[TELEGRAM, GOOGLE])
     text, rows = _run(bot)
-    assert "✅ Google: <code>a&lt;b&gt;@example.com</code>" in text and "<b>@" not in text
-    assert [r[0][0] for r in rows[:2]] == ["🌐 باز کردن حساب در سایت", "✉️ افزودن ایمیل"]
-    assert bot.urls_asked == ["dashboard", "linking"]
+    assert (
+        "✅ Google: <code>a&lt;b&gt;@example.com</code>" in text and "<b>@" not in text
+    )
+    assert [r[0][0] for r in rows] == [
+        BUTTON,
+        "🔐 مرورگرهای مطمئن",
+    ]  # no separate «افزودن ایمیل» button any more
+    assert bot.urls_asked == ["asked"]
 
 
 def test_everything_linked_is_just_the_site_button():
     bot = Bot(identities=[TELEGRAM, GOOGLE, EMAIL])
     _, rows = _run(bot)
-    assert [r[0][0] for r in rows] == ["🌐 باز کردن حساب در سایت", "🔐 مرورگرهای مطمئن"]
-    assert bot.urls_asked == ["dashboard"]
+    assert [r[0][0] for r in rows] == [BUTTON, "🔐 مرورگرهای مطمئن"]
 
 
 def test_unreadable_link_state_does_not_claim_anything_is_missing():
     bot = Bot(linked_error=True)
     text, rows = _run(bot)
     assert "▫️" not in text and "الان در دسترس نیست" in text
-    assert rows[0][0][0] == "🌐 باز کردن حساب در سایت" and bot.urls_asked == ["dashboard"]  # the site itself offers Google when missing
+    assert rows[0][0][0] == BUTTON and bot.urls_asked == [
+        "asked"
+    ]  # the Google page offers the right account either way
 
 
 def test_when_core_cannot_mint_the_link_the_screen_says_so_and_offers_a_retry():
@@ -118,16 +144,25 @@ def _ctx():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("old_label", LEGACY_ACCOUNT_BUTTONS)
-async def test_a_cached_old_button_is_answered_and_the_reply_keyboard_is_refreshed_first(runner, old_label):
+async def test_a_cached_old_button_is_answered_and_the_reply_keyboard_is_refreshed_first(
+    runner, old_label
+):
     await runner.on_text(_ctx(), old_label)
     kinds = [e[0] for e in runner.events]
-    assert kinds == ["send", "cmd_me"]  # the screen is the LAST thing the person sees, right above the keyboard
+    assert kinds == [
+        "send",
+        "cmd_me",
+    ]  # the screen is the LAST thing the person sees, right above the keyboard
     _, text, rows, reply = runner.events[0]
     assert reply is True and "منو به‌روز شد" in text
-    assert [ACCOUNT_BUTTON in row for row in rows].count(True) == 1 and not any(old_label in row for row in rows)
+    assert [ACCOUNT_BUTTON in row for row in rows].count(True) == 1 and not any(
+        old_label in row for row in rows
+    )
 
 
 @pytest.mark.asyncio
-async def test_the_current_button_just_opens_the_screen_without_resending_the_menu(runner):
+async def test_the_current_button_just_opens_the_screen_without_resending_the_menu(
+    runner,
+):
     await runner.on_text(_ctx(), ACCOUNT_BUTTON)
     assert [e[0] for e in runner.events] == ["cmd_me"]

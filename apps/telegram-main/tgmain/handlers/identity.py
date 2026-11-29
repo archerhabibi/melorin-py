@@ -28,16 +28,15 @@ class IdentityMixin:
         "device_account_mismatch": "⛔ این مرورگر برای حساب دیگری تأیید شده بود؛ درخواست بسته شد.",
     }
 
-    async def account_url(self, ctx: Ctx, *, nxt: str = "dashboard") -> str | None:
-        """Core builds the one-time sign-in URL of THIS store's website (reseller domain or main store URL).
-        ``nxt`` is where the site lands after the automatic sign-in: ``dashboard``, ``linking`` (linked-accounts tab) or ``google``
-        (straight onto the one-tap Google step)."""
+    async def account_url(self, ctx: Ctx) -> str | None:
+        """Core builds the one-time URL of THIS store's website (reseller domain or main store URL). It opens Google's "Choose an
+        account" page straight away (or, until the admin set up Google's redirect flow, signs the site in directly): there is one
+        destination, so nothing is asked of Core but the store."""
         store = await self.store_info()
-        body: dict = {"store_id": store["id"]}
-        if nxt != "dashboard":
-            body["next"] = nxt
         try:
-            out = await self.api(ctx, "POST", "/api/v1/me/web-handoff", json=body)
+            out = await self.api(
+                ctx, "POST", "/api/v1/me/web-handoff", json={"store_id": store["id"]}
+            )
         except CoreError:
             return None
         url = str(out.get("url") or "")
@@ -77,35 +76,47 @@ class IdentityMixin:
         return lines, not (by.get("google") and by.get("email"))
 
     async def cmd_me(self, ctx, arg):
-        """THE account entry («🌐 حساب من در سایت»): which logins this one account has, and ONE link button that opens the store website
-        in the person's own browser, already signed in. While Google is not linked the button lands straight on the Google step, and
-        after it the person is on their account. Linking itself needs the person's own consent in a browser, so the bot only shows
-        what Core says and hands over; every conflict is settled on the site (and shows up under «هویت» in the admin panel)."""
+        """THE account entry («🌐 حساب من در سایت»): which logins this one account has, and ONE link button. A reply-keyboard button can
+        only send text, so the browser cannot open from the menu tap itself; this is the shortest path Telegram allows: menu tap, then
+        this one button, which opens the person's own browser straight on Google's «Choose an account» page. Only a proven Google
+        sign-in opens the account on the site; without it the visitor sees the shop as a guest. Linking needs the person's own consent
+        in a browser, so the bot only shows what Core says and hands over; every conflict is settled on the site (and shows up under
+        «هویت» in the admin panel)."""
         data = await self._linked(ctx)
-        lines = self._methods_lines(data)[0] if data is not None else ["⚠️ وضعیت اتصال‌ها الان در دسترس نیست."]
+        lines = (
+            self._methods_lines(data)[0]
+            if data is not None
+            else ["⚠️ وضعیت اتصال‌ها الان در دسترس نیست."]
+        )
         by = {i.get("provider") for i in (data or {}).get("identities") or []}
         google_missing = data is not None and "google" not in by
-        email_missing = data is not None and "email" not in by
         if google_missing:
             hint = (
-                "با یک لمس، سایت در مرورگر خودتان باز می‌شود و فقط یک‌بار Google را تأیید می‌کنید. از آن به بعد با همان Google "
-                "هم به همین حساب می‌رسید و موجودی و سفارش‌هایتان در ربات و سایت یکی است."
+                "با یک لمس روی دکمهٔ زیر، سایت در مرورگر خودتان باز می‌شود و مستقیم صفحهٔ ورود Google را می‌بینید. بعد از تأیید، "
+                "حسابتان در سایت باز می‌شود و از آن به بعد با همان Google هم به همین حساب می‌رسید؛ موجودی و سفارش‌هایتان در ربات و "
+                "سایت یکی است. اگر Google را تأیید نکنید، فقط فروشگاه به‌صورت مهمان نمایش داده می‌شود."
             )
         else:
-            hint = "موجودی، سفارش‌ها و اکانت‌هایتان در ربات و سایت یکی است."
+            hint = (
+                "با یک لمس، سایت در مرورگر خودتان باز می‌شود و Google همان حسابی که قبلاً وصل کرده‌اید پیشنهاد می‌شود. "
+                "موجودی، سفارش‌ها و اکانت‌هایتان در ربات و سایت یکی است."
+            )
+        hint += "\n\n💡 اگر تلگرام صفحه را در مرورگر داخلی خودش باز کرد و Google اجازه نداد، از منوی ⋮ گزینهٔ «باز کردن در مرورگر» را بزنید."
         rows: list[list[tuple[str, str]]] = []
-        url = await self.account_url(ctx, nxt="google" if google_missing else "dashboard")
+        url = await self.account_url(ctx)
         if url:
-            rows.append([("🔗 اتصال Google و ورود به حساب" if google_missing else "🌐 باز کردن حساب در سایت", url)])
-            if email_missing and not google_missing:
-                mail = await self.account_url(ctx, nxt="linking")
-                if mail:
-                    rows.append([("✉️ افزودن ایمیل", mail)])
+            rows.append([("🔐 ورود با Google و باز کردن حساب", url)])
         else:
-            hint += "\n\n⚠️ ساخت لینک ورود به سایت ناموفق بود؛ کمی بعد دوباره امتحان کنید."
+            hint += (
+                "\n\n⚠️ ساخت لینک ورود به سایت ناموفق بود؛ کمی بعد دوباره امتحان کنید."
+            )
             rows.append([("🔄 تلاش دوباره", "menu:me")])
         rows.append([("🔐 مرورگرهای مطمئن", "menu:devices")])
-        await self.screen(ctx, "🌐 <b>حساب من در سایت</b>\n\n" + "\n".join(lines) + f"\n\n{hint}", rows)
+        await self.screen(
+            ctx,
+            "🌐 <b>حساب من در سایت</b>\n\n" + "\n".join(lines) + f"\n\n{hint}",
+            rows,
+        )
 
     async def cmd_link(self, ctx, arg):
         code = arg.strip()
@@ -130,7 +141,9 @@ class IdentityMixin:
             r.raise_for_status()
         await self.send(
             ctx.chat_id,
-            "حساب تلگرام به حساب وب شما متصل شد ✅" if r.status_code < 400 else f"⚠️ {self._err(r)}",
+            "حساب تلگرام به حساب وب شما متصل شد ✅"
+            if r.status_code < 400
+            else f"⚠️ {self._err(r)}",
         )
 
     # ----- website login approved here (Core: /api/v1/auth/telegram/web/bot/*) -----
@@ -199,7 +212,9 @@ class IdentityMixin:
             ]
             rows = [[(str(c), f"wla:{sid}:{c}") for c in choices]]
         else:
-            lines += ["اگر همین الان خودتان در وب‌سایت «ورود با تلگرام» را زده‌اید، تأیید کنید:"]
+            lines += [
+                "اگر همین الان خودتان در وب‌سایت «ورود با تلگرام» را زده‌اید، تأیید کنید:"
+            ]
             rows = [[("✅ بله، خودم هستم", f"wla:{sid}:ok")]]
         lines += [
             "",
@@ -229,13 +244,20 @@ class IdentityMixin:
             # Trusted browser: opening the link was the whole approval. No number to match, nothing to tap.
             return await self.screen(
                 ctx,
-                "✅ <b>ورود تأیید شد</b>\n" + self.LINE + f"\n🖥 {esc(d.get('device'))}\n🌐 <code>{esc(d.get('ip') or '-')}</code>\n"
+                "✅ <b>ورود تأیید شد</b>\n"
+                + self.LINE
+                + f"\n🖥 {esc(d.get('device'))}\n🌐 <code>{esc(d.get('ip') or '-')}</code>\n"
                 "این مرورگر قبلاً تأیید شده بود، پس نیازی به تأیید دستی نبود. به مرورگر برگردید.\n\n"
                 "🛡 اگر این ورود از طرف شما نبود: /devices",
                 [[("⛔ این من نبودم", "wdr:all")]],
             )
         if d.get("auto_reason"):
-            return await self.screen(ctx, self.WEB_LOGIN_DENIED.get(d["auto_reason"], "⛔ این درخواست ورود بسته شد."))
+            return await self.screen(
+                ctx,
+                self.WEB_LOGIN_DENIED.get(
+                    d["auto_reason"], "⛔ این درخواست ورود بسته شد."
+                ),
+            )
         text, rows = self._web_login_view(
             sid.strip()[:32],
             d.get("choices") or [],
@@ -280,7 +302,9 @@ class IdentityMixin:
             return await self.screen(ctx, text, rows)
         await self.screen(
             ctx,
-            self.WEB_LOGIN_DENIED.get(d.get("reason") or "", "⛔ این درخواست ورود بسته شد."),
+            self.WEB_LOGIN_DENIED.get(
+                d.get("reason") or "", "⛔ این درخواست ورود بسته شد."
+            ),
         )
 
     async def cb_web_login_deny(self, ctx, sid):
@@ -310,14 +334,18 @@ class IdentityMixin:
 
     async def cmd_devices(self, ctx, arg):
         store = await self.store_info()
-        status, d = await self._web_login_call("devices", {"telegram_id": ctx.user["id"], "store_id": store["id"]})
+        status, d = await self._web_login_call(
+            "devices", {"telegram_id": ctx.user["id"], "store_id": store["id"]}
+        )
         if status >= 400:
             return await self.screen(ctx, f"⚠️ {esc(self._err_of(d))}")
         devices = d.get("devices") or []
         if not devices:
             return await self.screen(
                 ctx,
-                "🔐 <b>مرورگرهای مطمئن</b>\n" + self.LINE + "\nهیچ مرورگر مطمئنی ثبت نشده است. ورود بعدی شما با تأیید دستی انجام می‌شود.",
+                "🔐 <b>مرورگرهای مطمئن</b>\n"
+                + self.LINE
+                + "\nهیچ مرورگر مطمئنی ثبت نشده است. ورود بعدی شما با تأیید دستی انجام می‌شود.",
             )
         lines = ["🔐 <b>مرورگرهای مطمئن</b>", self.LINE]
         rows = []
@@ -338,7 +366,11 @@ class IdentityMixin:
     async def cb_device_revoke(self, ctx, rest):
         store = await self.store_info()
         target = rest.strip()
-        body = {"telegram_id": ctx.user["id"], "store_id": store["id"], "device_id": None if target in ("", "all") else target[:32]}
+        body = {
+            "telegram_id": ctx.user["id"],
+            "store_id": store["id"],
+            "device_id": None if target in ("", "all") else target[:32],
+        }
         status, d = await self._web_login_call("revoke", body)
         if status >= 400:
             return await self.screen(ctx, f"⚠️ {esc(self._err_of(d))}")
@@ -346,7 +378,11 @@ class IdentityMixin:
         text = (
             f"✅ همهٔ مرورگرهای مطمئن ({n}) حذف شد و نشست‌های وب شما بسته شد."
             if body["device_id"] is None
-            else ("✅ مرورگر حذف شد؛ ورود بعدی از آن با تأیید دستی است." if n else "ℹ️ این مرورگر قبلاً حذف شده بود.")
+            else (
+                "✅ مرورگر حذف شد؛ ورود بعدی از آن با تأیید دستی است."
+                if n
+                else "ℹ️ این مرورگر قبلاً حذف شده بود."
+            )
         )
         await self.screen(ctx, text, [[("🔐 مرورگرهای مطمئن", "menu:devices")]])
 
@@ -359,7 +395,11 @@ class IdentityMixin:
     async def cmd_referral(self, ctx, arg):
         data = await self.api(ctx, "GET", "/api/v1/me/referrals")
         bot = await self.tg("getMe", {})
-        username = bot.get("username")  # THIS bot's own name; never a guessed one (a link to someone else's bot is worse than none)
+        username = bot.get(
+            "username"
+        )  # THIS bot's own name; never a guessed one (a link to someone else's bot is worse than none)
         code = data.get("referral_code") or ctx.user["id"]
-        text = referral_text(data, f"https://t.me/{username}?start=ref_{code}" if username else None)
+        text = referral_text(
+            data, f"https://t.me/{username}?start=ref_{code}" if username else None
+        )
         await self.send(ctx.chat_id, text, html=True)
