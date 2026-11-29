@@ -201,9 +201,10 @@ async def test_nonce_endpoint_sets_httponly_cookie_and_returns_same_value():
     resp = Response()
     out = await router.google_nonce(resp)
     cookie = resp.headers["set-cookie"].lower()
-    assert (
-        router.GOOGLE_NONCE_COOKIE in cookie and "httponly" in cookie and "samesite=lax" in cookie and "path=/api/v1/auth/google" in cookie
-    )
+    # Path is /api/v1 (not /api/v1/auth/google): the cookie must also reach POST /api/v1/me/identities/google and
+    # POST /api/v1/identity/link/google, which link a Google account from the signed-in site.
+    assert router.GOOGLE_NONCE_COOKIE in cookie and "httponly" in cookie and "samesite=lax" in cookie
+    assert "path=/api/v1;" in cookie or cookie.endswith("path=/api/v1")
     assert out["nonce"] in resp.headers["set-cookie"] and len(out["nonce"]) >= 24
     assert resp.headers["cache-control"] == "no-store"
     assert (await router.google_nonce(Response()))["nonce"] != out["nonce"]
