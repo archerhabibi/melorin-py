@@ -4691,9 +4691,9 @@ export interface paths {
         put?: never;
         /**
          * Create Web Handoff
-         * @description Called by the Telegram bots (with the user's own bot session) and by the account pop-up (Mini App, same bot-channel session):
-         *     returns the store-website URL that opens this user's account already signed in. The URL is built here, from the store's domain
-         *     (or the main store web URL).
+         * @description Called by the Telegram bots (with the user's own bot session): returns the store-website URL that opens this user's account
+         *     already signed in, on ``next`` = dashboard | linking | google (``google`` opens the one-tap Google dialog). The URL is built here,
+         *     from the store's domain (or the main store web URL).
          */
         post: operations["create_web_handoff_api_v1_me_web_handoff_post"];
         delete?: never;
