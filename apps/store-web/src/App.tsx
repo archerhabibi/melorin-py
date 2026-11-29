@@ -11,7 +11,9 @@ import { NEUTRAL_STORE_NAME, StoreBrandProvider, useDocumentBrand } from './stor
 import { googleSignOut } from './GoogleSignIn.tsx';
 import TelegramLogin from './TelegramLogin.tsx';
 import { PurchaseResult } from './Subscription.tsx';
-import { LINKING_TAB_KEY, parseHandoffHash } from './linkingTab.ts';
+import { parseHandoffHash } from './linkingTab.ts';
+import GoogleConfirm from './GoogleConfirm.tsx';
+import { GOOGLE_CONFIRM_HASH, googleReturnMessage, takeGoogleReturn } from './googleRedirect.ts';
 import { Modal, Toast } from './ui.tsx';
 import { NAME_RE, TG_ERRORS, TG_RETRY, errOf } from './landing.tsx';
 import { SiteHeader } from './SiteHeader.tsx';
@@ -59,9 +61,9 @@ export default function App() {
     window.addEventListener('hashchange', h);
     return () => window.removeEventListener('hashchange', h);
   }, []);
-  const notify = useCallback((m: Json) => {
+  const notify = useCallback((m: Json, ms = 2800) => {
     setNotice(m);
-    setTimeout(() => setNotice(''), 2800);
+    setTimeout(() => setNotice(''), ms);
   }, []);
   const logout = () => {
     googleSignOut();
@@ -207,7 +209,7 @@ export default function App() {
     }
   };
 
-  // Bot account button: #/auth/handoff?t=<single-use token> signs the Telegram user in automatically (Core issues the session).
+  // Fallback (Google's redirect flow not configured): #/auth/handoff?t=<single-use token> signs the Telegram user in directly.
   useEffect(() => {
     const handoff = parseHandoffHash(window.location.hash);
     if (!handoff) return;
@@ -220,17 +222,10 @@ export default function App() {
     })
       .then((r) => (r.ok ? r.json() : r.json().then((e: Json) => Promise.reject(e))))
       .then((pair: Json) => {
-        if (handoff.toLinking) {
-          try {
-            sessionStorage.setItem(LINKING_TAB_KEY, 'linking'); // the dashboard reads this once when it mounts
-          } catch {
-            /* storage unavailable: the person lands on the default tab and can open linking from there */
-          }
-        }
         setTokens(pair);
         setAccessToken(pair.access_token);
         setHash('#/dashboard');
-        setAskGoogle(!handoff.toLinking); // the linking tab already offers Google; do not stack a dialog on top of it
+        setAskGoogle(true);
       })
       .catch(() => {
         setNotice('لینک ورود منقضی شده است؛ دوباره از ربات تلگرام بزنید.');
@@ -278,6 +273,32 @@ export default function App() {
     if (storeId && accessToken) loadAccount();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- T-W08: reviewed, dependency list intentionally limited (adding the flagged value risks refetch loops); verify in a browser before changing
   }, [storeId, accessToken]);
+  // Bot account button -> Google's account page -> back here. Either a confirmation is waiting (#/auth/google-confirm), or Google did not
+  // open an account (?g=<reason>): the visitor just sees the shop as a guest, with the reason. No login pop-up is forced on them.
+  useEffect(() => {
+    if (window.location.hash === GOOGLE_CONFIRM_HASH) setModal('googleconfirm');
+    const { reason, rest } = takeGoogleReturn(window.location.search);
+    if (reason === null) return;
+    window.history.replaceState(null, '', window.location.pathname + rest + window.location.hash);
+    notify(googleReturnMessage(reason), 7000);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on arrival
+  }, []);
+  // The customer confirmed the first link (Core linked the Google account and issued the session), declined it, or it timed out.
+  function closeGoogleConfirm() {
+    setModal('');
+    if (window.location.hash === GOOGLE_CONFIRM_HASH) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      setHash('');
+    }
+  }
+  function onGoogleConfirmed(pair: Json) {
+    setTokens(pair);
+    setAccessToken(pair.access_token);
+    setModal('');
+    window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/dashboard');
+    setHash('#/dashboard');
+    notify('Google به حساب شما وصل شد و وارد شدید.');
+  }
   // Telegram login settings (Admin > Settings > Telegram login) and the result of a direct-login redirect (?tg_error=...).
   useEffect(() => {
     publicGetOrNull('/api/v1/auth/telegram/config')
@@ -432,7 +453,7 @@ export default function App() {
 
       {modal && (
         <Modal
-          onClose={() => setModal('')}
+          onClose={modal === 'googleconfirm' ? () => closeGoogleConfirm() : () => setModal('')}
           title={
             {
               login: `ورود به ${brand.name}`,
@@ -441,6 +462,7 @@ export default function App() {
               checkout: `پیش‌فاکتور ${active}`,
               account: 'حساب من',
               googlelink: 'اتصال حساب گوگل',
+              googleconfirm: 'تأیید اتصال Google',
               delivery: 'اکانت شما',
             }[modal]
           }
@@ -472,6 +494,20 @@ export default function App() {
           )}
           {modal === 'delivery' && purchasedOrder && (
             <PurchaseResult orderId={purchasedOrder} storeId={storeId} coreFetch={coreFetch} notify={notify} />
+          )}
+          {modal === 'googleconfirm' && (
+            <GoogleConfirm
+              base={base}
+              onConfirmed={onGoogleConfirmed}
+              onDeclined={() => {
+                closeGoogleConfirm();
+                notify('اتصال انجام نشد؛ فروشگاه را به‌صورت مهمان می‌بینید.', 5000);
+              }}
+              onExpired={(message) => {
+                closeGoogleConfirm();
+                notify(message, 7000);
+              }}
+            />
           )}
           {modal === 'telegram' && (
             <TelegramLogin base={base} storeId={storeId} onTokens={completeLogin} onBack={() => setModal('login')} />
