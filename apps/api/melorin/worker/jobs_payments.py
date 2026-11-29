@@ -76,3 +76,22 @@ async def refund_recovery_job(ctx=None):
         if out["finalized"] or out["manual_review"]:
             log.warning("refund recovery: %s", out)
         return out["finalized"] + out["manual_review"]
+
+
+@tracked_job
+async def payment_inquiry_reconcile_job(ctx=None):
+    """Ask the gateway about old pending payments whose callback never arrived. Inquiry is read-only; only the shared
+    verify path can credit (idempotent). Ambiguous or stale cases are flagged ``needs_review``. Never raises."""
+    from melorin.modules.payments import service
+
+    async with session_factory()() as s:
+        try:
+            out = await service.reconcile_pending_gateway_payments(s)
+        except (SQLAlchemyError, AppError):
+            await s.rollback()
+            item_failed("payment_inquiry_reconcile_job")
+            log.warning("payment inquiry reconcile failed", exc_info=True)
+            return 0
+        if out["verified"] or out["failed"] or out["needs_review"]:
+            log.warning("payment inquiry reconcile: %s", out)
+        return out["verified"] + out["failed"] + out["needs_review"]

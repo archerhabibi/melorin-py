@@ -121,7 +121,7 @@ Compose شامل سرویس مستقل migration، dependency بر healthcheck،
 
 ### PRE-006 — reconciliation پرداخت‌های بدون callback هنوز خودکار نیست
 - **شدت: بالا**
-- **وضعیت: استعلام provider در شاخه اصلاح شد؛ job دوره‌ای و sandbox هنوز باز است**
+- **وضعیت: استعلام provider و job دوره‌ای `payment_inquiry_reconcile_job` در شاخه پیاده شد (backoff، needs_review، فقط verify اعتبار می‌دهد)؛ تست sandbox واقعی و alert پایش pending age هنوز باز است**
 - **شواهد:** در کد اولیه `ZarinpalAdapter.query_payment_status` وضعیت محلی را برمی‌گرداند. در follow-up این شاخه، adapter به `POST /pg/v4/payment/inquiry.json` متصل شد و وضعیت‌های `VERIFIED`، `PAID`، `IN_BANK`، `FAILED` و `REVERSED` را پس از اعتبارسنجی پاسخ برمی‌گرداند. پاسخ فاقد وضعیت معتبر، authority مغایر، خطای HTTP و خطای provider fail-closed می‌شوند.
 - **اثر باقی‌مانده:** callback ممکن است به‌دلیل قطعی شبکه یا misconfiguration نرسد؛ هرچند now inquiry واقعی از adapter در دسترس است، هیچ scheduled reconciliation job در مسیر فعلی این متد را فراخوانی نمی‌کند. بنابراین پرداخت قدیمی همچنان تا بررسی دستی pending می‌ماند.
 - **قید مالی مهم:** inquiry فقط خواندنی است. `PAID` به معنی `VERIFIED` نیست و این متد هرگز wallet را credit یا وضعیت محلی را mutate نمی‌کند. تنها verify معتبر و مسیر مالی idempotent باید موجب credit شود.

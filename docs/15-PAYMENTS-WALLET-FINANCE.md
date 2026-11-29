@@ -267,6 +267,14 @@ States: `pending -> processing -> succeeded | failed | manual_review`. `failed` 
 Recovery: `refund_recovery_job` (every 10 minutes) finishes operations that have `external_ref` but an expired lease (no second gateway call) and moves operations with an expired lease and no `external_ref` to `manual_review` (unknown outcome - never resent blindly; reconcile with the gateway by hand).
 API errors: `REFUND_IN_PROGRESS` (409, live lease), `REFUND_MANUAL_REVIEW` (409).
 
+## Gateway payment reconciliation (missing callbacks)
+
+`payment_inquiry_reconcile_job` (every 15 minutes) asks the provider about gateway payments that are still `pending` after `RECON_MIN_AGE` (15 min) and have a bound `external_ref`. Payments in `creating` / `create_unknown` / `unknown` / `create_abandoned` are never inquired (a callback authority alone cannot bind them, see `reconcile_unknown_create`).
+
+- **Inquiry is read-only.** It never credits and never changes the payment by itself. `PAID` / `VERIFIED` hand over to the same `handle_callback` verify path the customer's callback uses (authority + amount re-checked, row lock, ledger idempotency key), so a late, duplicate or racing callback can credit at most once.
+- `FAILED` -> `mark_failed`. `REVERSED`, unrecognised states, or `IN_BANK` older than `RECON_STALE_AFTER` (24 h) -> `meta.reconciliation.needs_review = true`, audit `payment.reconcile_needs_review` and a warning log (alert on it). `IN_BANK` (younger) and provider errors stay `pending` and are retried with exponential backoff (10 min base, 6 h cap); every inquiry writes a `payment_attempts` row (`action=inquiry`).
+- Claim = a short row-locked stamp of `meta.reconciliation.{last_at,count}`; the provider is called with no DB lock held.
+
 استرداد در سه تراکنش کوتاه انجام می‌شود: ثبت عملیات و lease، تماس با درگاه بدون قفل، سپس معکوس‌سازی یک‌باره دفتر کل. نتیجهٔ نامعلوم درگاه هرگز دوباره ارسال نمی‌شود و به بررسی دستی می‌رود.
 
 ## منابع و ارجاع‌ها / References

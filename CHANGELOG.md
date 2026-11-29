@@ -8,6 +8,10 @@ release-oriented summary. The project is pre-release: breaking changes are allow
 
 ## [Unreleased] - 2026-11-27
 
+### Prelaunch hardening
+- **API version single source (PRE-010).** `melorin._version` reads `[project].version` from `apps/api/pyproject.toml`; `app.version`, OpenAPI `info.version` and the committed snapshot are `0.1.0` (was a hardcoded `1.0.0`). `tests/unit/test_version_single_source.py` fails on any disagreement.
+- **Gateway payment reconciliation (PRE-006).** New `payment_inquiry_reconcile_job` (every 15 min): read-only provider inquiry for old pending gateway payments; only the shared verify path credits (once); `FAILED` closes the payment; ambiguous/stale cases are flagged `needs_review`; provider errors back off. See docs/15.
+
 ### Telegram bot: ONE account button that opens Google's «Choose an account» page, then the account on the site
 - **One button, one destination.** The bot has a single «🌐 حساب من در سایت» entry (reply menu, inline menu, `/me`). It lists which sign-in methods (Telegram, Google, e-mail) the one account has - only what Core reports - and gives ONE link button, «🔐 ورود با Google و باز کردن حساب». The separate «اتصال Google» / «باز کردن حساب» / «✉️ افزودن ایمیل» variants are gone, and so is the `next` field of `POST /me/web-handoff` (and `&n=<dest>` in the URL): nothing a client sends can steer the link. The response is `{url, google_linked, google_flow}`.
 - **Straight to Google.** With the redirect flow configured the URL is `/api/v1/auth/google/start?h=<single-use token>`: the person's own browser goes directly to Google's «Choose an account» page (`prompt=select_account`, `login_hint` when a Google is already linked). A Telegram reply-keyboard button can only send text, so the shortest path Telegram allows is two taps (menu, then this button).
