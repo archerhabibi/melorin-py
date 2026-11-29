@@ -198,6 +198,10 @@ class TelegramRunner(
         }
         if text in main:
             self._set_state(ctx.chat_id, None)
+            if text in LEGACY_ACCOUNT_BUTTONS:
+                # A reply keyboard cached on the phone keeps showing the label it was sent with: send the current menu once, so the
+                # button reads «🌐 حساب من در سایت» from now on (the tapped text is still answered below).
+                await self.send_main_menu(ctx.chat_id, "🔄 منو به‌روز شد؛ دکمهٔ «🌐 حساب من در سایت» جای دکمهٔ قبلی آمد.")
             await main[text](ctx, "")
         elif st.get("acc_search"):
             await self.acc_apply_search(ctx, st["acc_search"], text)

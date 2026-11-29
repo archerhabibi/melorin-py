@@ -5,8 +5,12 @@ import asyncio
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from runner import TelegramRunner  # noqa: E402
+from tgmain.client import Ctx  # noqa: E402
 from tgmain.errors import CoreError  # noqa: E402
 from tgmain.handlers.identity import IdentityMixin  # noqa: E402
 from tgmain.ui import ACCOUNT_BUTTON, LEGACY_ACCOUNT_BUTTONS, MAIN_MENU, MENU, keyboard  # noqa: E402
@@ -89,3 +93,41 @@ def test_when_core_cannot_mint_the_link_the_screen_says_so_and_offers_a_retry():
     text, rows = _run(bot)
     assert "ساخت لینک ورود به سایت ناموفق بود" in text
     assert rows[0] == [("🔄 تلاش دوباره", "menu:me")]
+
+
+@pytest.fixture
+def runner(tmp_path, monkeypatch):
+    monkeypatch.setenv("MELORIN_CORE_URL", "http://core.invalid")
+    monkeypatch.setenv("MELORIN_BOT_SERVICE_SECRET", "x" * 32)
+    r = TelegramRunner(token="123:abc", offset_file=tmp_path / "offset.json")
+    r.events = []
+
+    async def send(chat_id, text, rows=None, *, reply=False, html=False):
+        r.events.append(("send", text, rows, reply))
+
+    async def cmd_me(ctx, arg):
+        r.events.append(("cmd_me",))
+
+    r.send, r.cmd_me = send, cmd_me
+    return r
+
+
+def _ctx():
+    return Ctx(42, {"id": 42, "first_name": "علی"}, {"access_token": "tok"}, 1)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("old_label", LEGACY_ACCOUNT_BUTTONS)
+async def test_a_cached_old_button_is_answered_and_the_reply_keyboard_is_refreshed_first(runner, old_label):
+    await runner.on_text(_ctx(), old_label)
+    kinds = [e[0] for e in runner.events]
+    assert kinds == ["send", "cmd_me"]  # the screen is the LAST thing the person sees, right above the keyboard
+    _, text, rows, reply = runner.events[0]
+    assert reply is True and "منو به‌روز شد" in text
+    assert [ACCOUNT_BUTTON in row for row in rows].count(True) == 1 and not any(old_label in row for row in rows)
+
+
+@pytest.mark.asyncio
+async def test_the_current_button_just_opens_the_screen_without_resending_the_menu(runner):
+    await runner.on_text(_ctx(), ACCOUNT_BUTTON)
+    assert [e[0] for e in runner.events] == ["cmd_me"]
