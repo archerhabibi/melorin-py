@@ -158,13 +158,12 @@ def image_ocr_safety(data: bytes, content_type: str) -> tuple[bool, str | None]:
     if content_type not in IMAGE_TYPES:
         return False, "unsupported_image_type"
     try:
-        info = (
-            _png_info(data)
-            if content_type == "image/png"
-            else _jpeg_info(data)
-            if content_type == "image/jpeg"
-            else _webp_info(data)
-        )
+        if content_type == "image/png":
+            info = _png_info(data)
+        elif content_type == "image/jpeg":
+            info = _jpeg_info(data)
+        else:
+            info = _webp_info(data)
     except (IndexError, OverflowError, struct.error, ValueError):
         return False, "image_header_invalid"
     if info is None:
