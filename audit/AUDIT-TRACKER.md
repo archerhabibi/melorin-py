@@ -1,6 +1,7 @@
 # AUDIT-TRACKER
 
 ## Decisions
+| 2026-11-29 | Pre-release architecture review added at `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`; confirmed public-release blockers include missing LICENSE/SECURITY.md and a mutable-main installer, while provider/deploy/finance/Redis risks require staged evidence. CI's stable `quality` context now aggregates backend, PostgreSQL and browser lanes on `release/prelaunch-hardening`; validation is pending. | AI-00 |
 | Date | Decision | By |
 |---|---|---|
 | 2026-11-22 | Project is unreleased with no users: breaking changes and redesign are allowed; the single Alembic baseline may be regenerated. | Owner |
