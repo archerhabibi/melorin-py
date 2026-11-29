@@ -189,32 +189,6 @@ async def test_web_handoff_can_open_straight_onto_the_connect_google_card():
 # --- the account pop-up (Telegram Mini App) ---------------------------------------------------------------------------
 
 
-async def test_mini_app_url_is_the_stores_own_pop_up_and_carries_its_store_id():
-    async with api_client() as (c, maker, main):
-        a = await _site_login(c, maker)
-        bot, _ = create_access_token(a["user"].id, False, store_id=main.id, channel="bot")
-        r = await c.get(f"{ME}/mini-app", headers=_bearer(bot))
-        assert r.status_code == 200, r.text
-        assert r.json()["url"] == f"http://localhost:3000/tg/?s={main.id}"  # development fallback = the configured web URL
-        async with maker() as s:
-            store = await s.get(type(main), main.id)
-            store.domain = "Shop.Example.com."
-            await s.commit()
-        again = await c.get(f"{ME}/mini-app", headers=_bearer(bot))
-        assert again.json()["url"] == f"https://shop.example.com/tg/?s={main.id}"  # a store with a domain gets its own, normalised
-
-
-async def test_mini_app_url_is_only_for_bot_customer_sessions():
-    async with api_client() as (c, maker, main):
-        a = await _site_login(c, maker)
-        assert (await c.get(f"{ME}/mini-app")).status_code == 401
-        site = await c.get(f"{ME}/mini-app", headers=a["headers"])  # a website session already is on the website
-        assert site.status_code == 403 and _err(site) == "ADMIN_USE_PANEL"
-        root = await add_user(maker, email="root@example.com", admin=True, totp=True)
-        panel, _ = create_access_token(root.id, True, store_id=None, channel="admin")
-        assert (await c.get(f"{ME}/mini-app", headers=_bearer(panel))).status_code == 403
-
-
 async def test_web_handoff_falls_back_to_the_configured_store_web_url_and_is_rate_limited():
     async with api_client() as (c, maker, main):
         a = await _site_login(c, maker)

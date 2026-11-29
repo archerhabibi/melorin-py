@@ -22,7 +22,6 @@ from melorin.modules.identity.schemas import (
     LinkCodeOut,
     MeOut,
     MeUpdate,
-    MiniAppOut,
     SetPassword,
     TotpEnable,
     TotpSetupOut,
@@ -112,8 +111,7 @@ async def _site_base(session, store_id) -> str:
 
 
 def _bot_customer_claims(auth) -> tuple[channel.SessionClaims, uuid.UUID]:
-    """The bot/Mini App session of an ordinary customer and the store it is bound to. Admin-panel sessions and site sessions never
-    get a hand-off or a pop-up URL."""
+    """The bot session of an ordinary customer and the store it is bound to. Admin-panel sessions and site sessions never get a hand-off."""
     claims = auth.claims
     if claims.is_admin or claims.channel != channel.BOT:
         raise AppError("ADMIN_USE_PANEL", "ورود مدیران فقط از پنل مدیریت انجام می‌شود.", 403)
@@ -125,9 +123,9 @@ def _bot_customer_claims(auth) -> tuple[channel.SessionClaims, uuid.UUID]:
 
 @me.post("/web-handoff", response_model=WebHandoffOut)
 async def create_web_handoff(body: WebHandoffIn, auth: CurrentAuth, session: Session):
-    """Called by the Telegram bots (with the user's own bot session) and by the account pop-up (Mini App, same bot-channel session):
-    returns the store-website URL that opens this user's account already signed in. The URL is built here, from the store's domain
-    (or the main store web URL)."""
+    """Called by the Telegram bots (with the user's own bot session): returns the store-website URL that opens this user's account
+    already signed in, on ``next`` = dashboard | linking | google (``google`` opens the one-tap Google dialog). The URL is built here,
+    from the store's domain (or the main store web URL)."""
     user = auth.user
     claims, store_id = _bot_customer_claims(auth)
     if not await hit(f"web-handoff:{user.id}", 10, 60):
@@ -143,21 +141,13 @@ async def create_web_handoff(body: WebHandoffIn, auth: CurrentAuth, session: Ses
     )
 
 
-@me.get("/mini-app", response_model=MiniAppOut)
-async def mini_app_url(auth: CurrentAuth, session: Session):
-    """The account pop-up of THIS store (a Telegram Mini App served by the store website at ``/tg/``). The bot puts it on a
-    ``web_app`` button; the store id rides in the URL so the page knows which bot's ``initData`` signature to ask Core to verify."""
-    _, store_id = _bot_customer_claims(auth)
-    return MiniAppOut(url=f"{await _site_base(session, store_id)}/tg/?s={store_id}")
-
-
 @me.post("/identities/google")
 async def attach_google(body: GoogleLink, user: CredentialUser, session: Session, request: Request, response: Response):
     """Link a Google account to the signed-in user (same nonce-cookie binding as Google sign-in)."""
     cookies = getattr(request, "cookies", None) or {}
-    await google_signin.link_google(session, user, body.id_token, cookies.get(GOOGLE_NONCE_COOKIE))
+    outcome = await google_signin.link_google(session, user, body.id_token, cookies.get(GOOGLE_NONCE_COOKIE))
     response.delete_cookie(GOOGLE_NONCE_COOKIE, path=GOOGLE_NONCE_PATH)
-    return {"ok": True}
+    return {"ok": True, "outcome": outcome}  # same answer as POST /identity/link/google: the site says what actually happened
 
 
 @me.post("/identities/email")

@@ -48,13 +48,13 @@ export default function LinkedAccounts({
     load();
   }, [load]);
 
-  /** A 409 IDENTITY_IN_USE carries the operation the user must confirm: never merged silently. */
+  /** A 409 IDENTITY_IN_USE / IDENTITY_LINK_REVIEW carries the operation the user must confirm: never merged silently. */
   async function failed(r: Json, fallback: string) {
     const d = await r
       .clone()
       .json()
       .catch(() => null);
-    if (d?.error?.code === 'IDENTITY_IN_USE' && d.error.details?.operation_id) {
+    if (['IDENTITY_IN_USE', 'IDENTITY_LINK_REVIEW'].includes(d?.error?.code) && d.error.details?.operation_id) {
       setConflict(d.error.details.operation_id);
       return;
     }

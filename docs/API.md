@@ -379,7 +379,7 @@ Some SRS surface area remains intentionally behind adapters/jobs: Telegram deliv
 | GET | `/api/v1/stores/{store_id}/loyalty/redemptions` | My Redemptions |
 | POST | `/api/v1/stores/{store_id}/loyalty/rewards/{reward_id}/redeem` | Redeem Reward |
 
-### `me` (11)
+### `me` (10)
 
 | Method | Path | Operation |
 |---|---|---|
@@ -390,7 +390,6 @@ Some SRS surface area remains intentionally behind adapters/jobs: Telegram deliv
 | POST | `/api/v1/me/identities/email` | Attach Email |
 | POST | `/api/v1/me/identities/google` | Attach Google |
 | POST | `/api/v1/me/link-codes/telegram` | Create Telegram Link Code |
-| GET | `/api/v1/me/mini-app` | Mini App Url |
 | POST | `/api/v1/me/password` | Set Password |
 | GET | `/api/v1/me/stores` | My Stores |
 | POST | `/api/v1/me/web-handoff` | Create Web Handoff |

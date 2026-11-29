@@ -16,7 +16,7 @@ HELP = (
     "فرمان‌ها:\n"
     "/plans خرید اکانت\n/wallet کیف پول و شارژ حساب\n/topup مبلغ — شارژ کیف پول\n"
     "/accounts استعلام و تمدید اکانت\n/orders سفارش‌ها\n/test دریافت اکانت تست\n"
-    "/tickets پشتیبانی و تیکت‌ها\n/me حساب من و اتصال Google/ایمیل\n/referral دعوت از دوستان\n/club باشگاه مشتریان\n"
+    "/tickets پشتیبانی و تیکت‌ها\n/me حساب من در سایت و اتصال Google\n/referral دعوت از دوستان\n/club باشگاه مشتریان\n"
     "/reseller درخواست نمایندگی\n/devices مرورگرهای مطمئن (ورود خودکار)\n/cancel انصراف از مرحلهٔ جاری"
 )
 
@@ -29,7 +29,7 @@ BOT_COMMANDS = [
     ("orders", "📦 سفارش‌ها"),
     ("test", "🧪 اکانت تست"),
     ("tickets", "🎧 پشتیبانی"),
-    ("me", "👤 حساب من و اتصال‌ها"),
+    ("me", "🌐 حساب من در سایت"),
     ("referral", "🎁 دعوت از دوستان"),
     ("club", "🏅 باشگاه مشتریان"),
     ("reseller", "🤖 درخواست نمایندگی"),
@@ -39,7 +39,9 @@ BOT_COMMANDS = [
 
 # One line under /start when Core says the Telegram account belongs to an admin (``admin_account``). Recognition only: the admin is
 # an ordinary customer here (buy, renew, wallet, support) and merely also receives the admin alerts in this chat.
-ADMIN_ACCOUNT_NOTE = "👑 شما به‌عنوان مدیر شناخته شده‌اید؛ اعلان‌های مدیریتی به همین چت ارسال می‌شود. خرید و تمدید مثل بقیهٔ کاربران انجام می‌شود."
+ADMIN_ACCOUNT_NOTE = (
+    "👑 شما به‌عنوان مدیر شناخته شده‌اید؛ اعلان‌های مدیریتی به همین چت ارسال می‌شود. خرید و تمدید مثل بقیهٔ کاربران انجام می‌شود."
+)
 
 # Mandatory channel membership (Core answers CHANNEL_JOIN_REQUIRED): the join screen's texts and its check button.
 JOIN_CHECK_DATA = "join:check"
@@ -69,12 +71,13 @@ RESELLER_TOKEN_ERRORS = {
     "TELEGRAM_UNREACHABLE",
 }
 
-# ONE account entry (docs/25): the screen shows the logins linked to the person (Telegram, Google, e-mail), opens the store website
-# already signed in, and is the way into linking. It replaces the former pair "my account on the site" + "link my accounts".
-ACCOUNT_BUTTON = "👤 حساب من"
+# ONE account entry (docs/25): «🌐 حساب من در سایت». One tap shows which logins are linked to the person (Telegram, Google, e-mail) and
+# gives ONE link button that opens the store website in the person's own browser, already signed in and, while Google is not linked,
+# straight on the Google step. It replaces the former pair "my account on the site" + "link my accounts" (and the short-lived "👤 حساب من").
+ACCOUNT_BUTTON = "🌐 حساب من در سایت"
 
-# Cached reply keyboards (and the two buttons this one replaced) still send these texts: all of them open the same screen.
-LEGACY_ACCOUNT_BUTTONS = ("👤 حساب کاربری", "🌐 حساب من در سایت", "🔗 اتصال حساب‌های من")
+# Cached reply keyboards (and the buttons this one replaced) still send these texts: all of them open the same screen.
+LEGACY_ACCOUNT_BUTTONS = ("👤 حساب من", "👤 حساب کاربری", "🔗 اتصال حساب‌های من")
 
 # Must stay in sync with the public bot's Persian reply keyboard.
 MAIN_MENU = [
@@ -90,7 +93,7 @@ MENU = [
     [("🛒 خرید اکانت", "menu:plans"), ("💰 کیف پول", "menu:wallet")],
     [("📦 سفارش‌ها", "menu:orders"), ("🔑 اکانت‌ها", "menu:accounts")],
     [("🎫 تیکت‌ها", "menu:tickets"), ("🔔 اعلان‌ها", "menu:notifications")],
-    [("🏅 باشگاه مشتریان", "menu:club"), ("👤 حساب من", "menu:me")],
+    [("🏅 باشگاه مشتریان", "menu:club"), (ACCOUNT_BUTTON, "menu:me")],
 ]
 
 CURRENCY_LABEL = {"IRT": "تومان", "IRR": "ریال"}
@@ -225,17 +228,10 @@ def referral_text(data: dict, fallback_link: str | None) -> str:
         if int(data["earned"]) > 0:
             lines.append(f"درآمد ثبت‌شده از دعوت‌ها: <b>{fmt(int(data['earned']), currency)}</b>")
         return "\n".join(lines)
-    credited = [
-        c for c in data.get("commissions") or [] if c.get("status") == "credited"
-    ]
+    credited = [c for c in data.get("commissions") or [] if c.get("status") == "credited"]
     if credited:  # older Core without ``earned``: best effort from the listed commissions
-        earned = sum(
-            int(c.get("amount") or 0) - int(c.get("offset_amount") or 0)
-            for c in credited
-        )
-        lines.append(
-            f"درآمد ثبت‌شده از دعوت‌ها: <b>{fmt(max(0, earned), credited[0].get('currency') or currency)}</b>"
-        )
+        earned = sum(int(c.get("amount") or 0) - int(c.get("offset_amount") or 0) for c in credited)
+        lines.append(f"درآمد ثبت‌شده از دعوت‌ها: <b>{fmt(max(0, earned), credited[0].get('currency') or currency)}</b>")
     return "\n".join(lines)
 
 
@@ -339,23 +335,14 @@ def strip_styling(markup):
     out = dict(markup)
     for rows_key in ("inline_keyboard", "keyboard"):
         if rows_key in out:
-            out[rows_key] = [[{k: v for k, v in b.items() if k not in ("style", "icon_custom_emoji_id")} for b in row] for row in out[rows_key]]
+            out[rows_key] = [
+                [{k: v for k, v in b.items() if k not in ("style", "icon_custom_emoji_id")} for b in row] for row in out[rows_key]
+            ]
     return out
 
 
-WEBAPP_PREFIX = "webapp:"
-
-
-def webapp(url: str) -> str:
-    """Button target that opens ``url`` as a Telegram Mini App pop-up (a ``web_app`` button) instead of the browser."""
-    return f"{WEBAPP_PREFIX}{url}"
-
-
 def _button(text, data):
-    """callback_data button, a ``web_app`` pop-up button (``webapp(url)``), or a URL button when ``data`` is an absolute http(s)
-    link (opens in the user's browser)."""
-    if str(data).startswith(WEBAPP_PREFIX):
-        return {**styled_inline(text, URL_STYLE_KEY), "web_app": {"url": str(data)[len(WEBAPP_PREFIX) :]}}
+    """callback_data button, or a URL button when ``data`` is an absolute http(s) link (opens in the user's browser)."""
     if str(data).startswith(("https://", "http://")):
         return {**styled_inline(text, URL_STYLE_KEY), "url": data}
     return {**styled_inline(text, data), "callback_data": data}
@@ -425,9 +412,7 @@ def expiry_line(value) -> str:
 def qr_png(data: str) -> bytes | None:
     try:
         import segno
-    except (
-        ImportError
-    ):  # optional dependency: the bot still works, just without the QR image
+    except ImportError:  # optional dependency: the bot still works, just without the QR image
         return None
     buf = io.BytesIO()
     segno.make(data, error="m").save(buf, kind="png", scale=8, border=4)
@@ -453,9 +438,7 @@ def loyalty_text(data: dict) -> str:
         lines.append(f"سطح شما: <b>{esc(tier['name'])}</b> (ضریب {int(tier.get('multiplier_bp') or 10000) / 10000:g}×)")
     nxt = data.get("next_tier")
     lines.append(
-        f"تا سطح «{esc(nxt['name'])}»: <b>{money(nxt['points_missing'])}</b> امتیاز مانده"
-        if nxt
-        else "شما در بالاترین سطح هستید."
+        f"تا سطح «{esc(nxt['name'])}»: <b>{money(nxt['points_missing'])}</b> امتیاز مانده" if nxt else "شما در بالاترین سطح هستید."
     )
     if int(data.get("debt") or 0) > 0:
         lines.append(f"⚠️ {money(data['debt'])} امتیاز بابت بازگشت وجه از امتیازهای بعدی شما کم می‌شود.")
@@ -481,8 +464,6 @@ def loyalty_text(data: dict) -> str:
 def loyalty_keyboard_rows(data: dict) -> list:
     """One button per reward the customer can take right now (Core says which), then the way back."""
     rows = [
-        [(f"🎁 {r['name']} · {money(r['cost_points'])}", f"loy:r:{r['id']}")]
-        for r in (data.get("rewards") or [])
-        if r.get("available")
+        [(f"🎁 {r['name']} · {money(r['cost_points'])}", f"loy:r:{r['id']}")] for r in (data.get("rewards") or []) if r.get("available")
     ][:6]
     return rows + [[("🏠 خانه", "menu:home")]]

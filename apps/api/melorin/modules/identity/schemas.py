@@ -89,12 +89,6 @@ class WebHandoffOut(BaseModel):
     google_linked: bool
 
 
-class MiniAppOut(BaseModel):
-    """Where this store's account pop-up (Telegram Mini App) lives. No token: the Mini App signs itself in from Telegram's ``initData``."""
-
-    url: str
-
-
 class WebHandoffRedeem(BaseModel):
     token: str = Field(min_length=20, max_length=200)
 

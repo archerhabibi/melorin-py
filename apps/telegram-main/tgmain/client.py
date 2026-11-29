@@ -268,9 +268,7 @@ class TransportMixin:
                 # message is a photo / too old to edit -> fall through to a fresh message
         await self.send(ctx.chat_id, text, rows, html=True)
 
-    async def send_photo(
-        self, chat_id, png: bytes, caption: str, rows=None, *, filename: str = "qr.png", mime: str = "image/png"
-    ) -> None:
+    async def send_photo(self, chat_id, png: bytes, caption: str, rows=None, *, filename: str = "qr.png", mime: str = "image/png") -> None:
         data = {"chat_id": str(chat_id), "caption": caption[:1024], "parse_mode": "HTML"}
         if rows:
             data["reply_markup"] = json.dumps(keyboard(rows))

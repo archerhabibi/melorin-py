@@ -35,9 +35,7 @@ def runner(tmp_path, monkeypatch):
     async def send(chat_id, text, rows=None, *, reply=False, html=False):
         r.sent.append(text)
 
-    async def send_photo(
-        chat_id, data, caption, rows=None, *, filename="qr.png", mime="image/png"
-    ):
+    async def send_photo(chat_id, data, caption, rows=None, *, filename="qr.png", mime="image/png"):
         r.photos.append((data, caption, mime))
 
     async def api(ctx, method, path, **kw):
@@ -101,9 +99,7 @@ async def test_photo_without_caption_is_a_picture_only_message(runner):
 async def test_plain_text_still_works_without_a_picture(runner):
     runner._set_state(42, {"reply_ticket": "t9"})
     await runner.on_text(ctx(), "سلام")
-    assert runner.api_calls == [
-        ("POST", "/api/v1/tickets/t9/messages", {"json": {"body": "سلام"}})
-    ]
+    assert runner.api_calls == [("POST", "/api/v1/tickets/t9/messages", {"json": {"body": "سلام"}})]
 
 
 @pytest.mark.asyncio
@@ -120,9 +116,7 @@ async def test_a_non_image_document_is_refused_before_anything_is_uploaded(runne
     await runner.on_file(ctx(), message)
     assert runner.api_calls == []
     assert "فقط تصویر" in runner.sent[-1]
-    assert runner.state["42"] == {
-        "reply_ticket": "t9"
-    }  # still waiting for a valid message
+    assert runner.state["42"] == {"reply_ticket": "t9"}  # still waiting for a valid message
 
 
 @pytest.mark.asyncio
@@ -168,9 +162,7 @@ async def test_thread_view_sends_support_pictures_and_marks_customer_ones(runner
         raise AssertionError(path)
 
     async def api_file(c, path):
-        assert (
-            path == "/api/v1/tickets/t1/messages/m2/attachment"
-        )  # only the support picture is fetched
+        assert path == "/api/v1/tickets/t1/messages/m2/attachment"  # only the support picture is fetched
         return JPEG, "image/jpeg"
 
     shown = []
@@ -180,9 +172,7 @@ async def test_thread_view_sends_support_pictures_and_marks_customer_ones(runner
 
     runner.api, runner.api_file, runner.screen = api, api_file, screen
     await runner.cb_ticket(ctx(), "t1")
-    assert (
-        shown[0].count("🖼 تصویر پیوست") == 2
-    )  # both pictures are marked in the text ...
+    assert shown[0].count("🖼 تصویر پیوست") == 2  # both pictures are marked in the text ...
     assert len(runner.photos) == 1  # ... but only the support team's is sent as a photo
     data, caption, mime = runner.photos[0]
     assert (data, mime) == (JPEG, "image/jpeg")

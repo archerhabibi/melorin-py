@@ -22,6 +22,7 @@ import { AccountBanner } from './AccountBanner.tsx';
 import { SiteFooter } from './SiteFooter.tsx';
 import { MobileNav } from './MobileNav.tsx';
 import { AccountDialog, CheckoutDialog, CodeDialog, GoogleLinkDialog, LoginDialog } from './StoreDialogs.tsx';
+import { googleLinkedNotice } from './googleLink.ts';
 import type { Json } from './types';
 
 // Account and reseller consoles are only needed after navigating away from the landing page.
@@ -244,17 +245,15 @@ export default function App() {
       if (!(account.identities || []).some((i: Json) => i.provider === 'google')) setModal('googlelink');
     }
   }, [askGoogle, account]);
-  async function linkGoogleNow(idToken: Json) {
-    const r = await coreFetch('/api/v1/me/identities/google', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id_token: idToken }),
-    });
-    if (r.ok) {
-      setModal('');
-      notify('حساب گوگل متصل شد');
-      loadAccount();
-    } else notify(r.status === 409 ? 'این حساب گوگل به حساب دیگری متصل است' : 'اتصال گوگل ناموفق بود');
+  function onGoogleLinked(info: { merged: boolean; consolidation?: string }) {
+    setModal('');
+    notify(googleLinkedNotice(info));
+    loadAccount();
+  }
+  async function onGoogleRelogin(idToken: string) {
+    setModal('');
+    notify('حساب‌ها یکی شدند؛ در حال ورود به حساب اصلی…');
+    await handleGoogleCredential(idToken);
   }
   useEffect(() => {
     if (accessToken || /^#\/auth\/handoff/.test(window.location.hash)) return;
@@ -385,6 +384,7 @@ export default function App() {
               reload={loadAccount}
               notify={notify}
               onLogout={logout}
+              onGoogleRelogin={onGoogleRelogin}
             />
           </Suspense>
         ) : (
@@ -462,7 +462,14 @@ export default function App() {
               handleGoogleCredential={handleGoogleCredential}
             />
           )}
-          {modal === 'googlelink' && <GoogleLinkDialog linkGoogleNow={linkGoogleNow} setModal={setModal} />}
+          {modal === 'googlelink' && (
+            <GoogleLinkDialog
+              coreFetch={coreFetch}
+              setModal={setModal}
+              onLinked={onGoogleLinked}
+              onRelogin={onGoogleRelogin}
+            />
+          )}
           {modal === 'delivery' && purchasedOrder && (
             <PurchaseResult orderId={purchasedOrder} storeId={storeId} coreFetch={coreFetch} notify={notify} />
           )}

@@ -4622,27 +4622,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/me/mini-app": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Mini App Url
-         * @description The account pop-up of THIS store (a Telegram Mini App served by the store website at ``/tg/``). The bot puts it on a
-         *     ``web_app`` button; the store id rides in the URL so the page knows which bot's ``initData`` signature to ask Core to verify.
-         */
-        get: operations["mini_app_url_api_v1_me_mini_app_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/me/password": {
         parameters: {
             query?: never;
@@ -4712,9 +4691,9 @@ export interface paths {
         put?: never;
         /**
          * Create Web Handoff
-         * @description Called by the Telegram bots (with the user's own bot session) and by the account pop-up (Mini App, same bot-channel session):
-         *     returns the store-website URL that opens this user's account already signed in. The URL is built here, from the store's domain
-         *     (or the main store web URL).
+         * @description Called by the Telegram bots (with the user's own bot session): returns the store-website URL that opens this user's account
+         *     already signed in, on ``next`` = dashboard | linking | google (``google`` opens the one-tap Google dialog). The URL is built here,
+         *     from the store's domain (or the main store web URL).
          */
         post: operations["create_web_handoff_api_v1_me_web_handoff_post"];
         delete?: never;
@@ -8904,14 +8883,6 @@ export interface components {
             display_name?: string | null;
             /** Locale */
             locale?: string | null;
-        };
-        /**
-         * MiniAppOut
-         * @description Where this store's account pop-up (Telegram Mini App) lives. No token: the Mini App signs itself in from Telegram's ``initData``.
-         */
-        MiniAppOut: {
-            /** Url */
-            url: string;
         };
         /** NodeOut */
         NodeOut: {
@@ -19813,26 +19784,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinkCodeOut"];
-                };
-            };
-        };
-    };
-    mini_app_url_api_v1_me_mini_app_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MiniAppOut"];
                 };
             };
         };

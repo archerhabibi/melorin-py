@@ -30,11 +30,7 @@ class TicketsMixin:
         else:
             doc = message["document"]
             file_id = doc["file_id"]
-            ctype = (
-                doc.get("mime_type")
-                or mimetypes.guess_type(doc.get("file_name", ""))[0]
-                or ""
-            ).lower()
+            ctype = (doc.get("mime_type") or mimetypes.guess_type(doc.get("file_name", ""))[0] or "").lower()
             if ctype not in TICKET_IMAGE_TYPES:
                 await self.send(
                     ctx.chat_id,
@@ -46,9 +42,7 @@ class TicketsMixin:
         if int(info.get("file_size") or 0) > max_bytes:
             await self.send(ctx.chat_id, "حجم تصویر بیشتر از حد مجاز است.")
             return None
-        dl = await self.client.get(
-            f"https://api.telegram.org/file/bot{self.token}/{info['file_path']}"
-        )
+        dl = await self.client.get(f"https://api.telegram.org/file/bot{self.token}/{info['file_path']}")
         dl.raise_for_status()
         if len(dl.content) > max_bytes:
             await self.send(ctx.chat_id, "حجم تصویر بیشتر از حد مجاز است.")
@@ -89,16 +83,12 @@ class TicketsMixin:
             ],
         )
 
-    async def create_ticket(
-        self, ctx, subject: str, body: str, attachment_id=None
-    ) -> None:
+    async def create_ticket(self, ctx, subject: str, body: str, attachment_id=None) -> None:
         store = await self.store_info()
         payload = {"subject": subject, "body": body}
         if attachment_id:
             payload["attachment_id"] = attachment_id
-        t = await self.api(
-            ctx, "POST", f"/api/v1/stores/{store['id']}/tickets", json=payload
-        )
+        t = await self.api(ctx, "POST", f"/api/v1/stores/{store['id']}/tickets", json=payload)
         self._set_state(ctx.chat_id, None)
         await self.send(
             ctx.chat_id,
@@ -123,11 +113,7 @@ class TicketsMixin:
             for t in ts[:10]
         ]
         rows.append([("➕ تیکت جدید", "tnew:1")])
-        head = (
-            "🎫 <b>تیکت‌های شما</b>\n🟡 باز   🟢 پاسخ داده شد   ⚫ بسته"
-            if ts
-            else "🎫 هنوز تیکتی ثبت نکرده‌اید."
-        )
+        head = "🎫 <b>تیکت‌های شما</b>\n🟡 باز   🟢 پاسخ داده شد   ⚫ بسته" if ts else "🎫 هنوز تیکتی ثبت نکرده‌اید."
         await self.screen(ctx, head, rows)
 
     async def cmd_ticket(self, ctx, arg):
@@ -169,11 +155,7 @@ class TicketsMixin:
             if m.get("attachment_id"):
                 text = f"{text}\n🖼 تصویر پیوست".strip() if text else "🖼 تصویر پیوست"
             lines.append(f"<b>{who}</b>{edited}\n{text}")
-        hidden = (
-            f"<i>… {len(ms) - SHOWN_MESSAGES} پیام قبلی</i>\n\n"
-            if len(ms) > SHOWN_MESSAGES
-            else ""
-        )
+        hidden = f"<i>… {len(ms) - SHOWN_MESSAGES} پیام قبلی</i>\n\n" if len(ms) > SHOWN_MESSAGES else ""
         head = f"🎫 <b>#{esc(t.get('number') or '-')}</b> · {esc(t['subject'])}\nوضعیت: {TICKET_LABEL.get(t['status'], t['status'])}"
         if t.get("priority") in ("high", "urgent"):
             head += f"  ·  اولویت: {PRIORITY_LABEL[t['priority']]}"
@@ -196,26 +178,19 @@ class TicketsMixin:
 
     async def send_support_pictures(self, ctx, tid, shown) -> None:
         """The customer's own pictures are not echoed back; the support team's are sent as photos (they cannot be shown in text)."""
-        pics = [m for m in shown if m["is_staff"] and m.get("attachment_id")][
-            -SHOWN_IMAGES:
-        ]
+        pics = [m for m in shown if m["is_staff"] and m.get("attachment_id")][-SHOWN_IMAGES:]
         for m in pics:
             try:
-                data, ctype = await self.api_file(
-                    ctx, f"/api/v1/tickets/{tid}/messages/{m['id']}/attachment"
-                )
+                data, ctype = await self.api_file(ctx, f"/api/v1/tickets/{tid}/messages/{m['id']}/attachment")
                 await self.send_photo(
                     ctx.chat_id,
                     data,
-                    "🎧 تصویر پشتیبانی"
-                    + (f"\n{esc(m['body'][:600])}" if m["body"] else ""),
+                    "🎧 تصویر پشتیبانی" + (f"\n{esc(m['body'][:600])}" if m["body"] else ""),
                     filename="ticket-image",
                     mime=ctype,
                 )
             except CoreError:
-                log.warning(
-                    "could not fetch the ticket picture %s", m["id"]
-                )  # a missing picture must not hide the thread
+                log.warning("could not fetch the ticket picture %s", m["id"])  # a missing picture must not hide the thread
 
     async def cb_reply(self, ctx, tid):
         self._set_state(ctx.chat_id, {"reply_ticket": tid})
@@ -242,9 +217,7 @@ class TicketsMixin:
         await self.send(ctx.chat_id, "📝 موضوع جدید تیکت را بفرستید:")
 
     async def cb_ticket_close(self, ctx, tid):
-        await self.api(
-            ctx, "PATCH", f"/api/v1/tickets/{tid}", json={"status": "closed"}
-        )
+        await self.api(ctx, "PATCH", f"/api/v1/tickets/{tid}", json={"status": "closed"})
         await self.send(
             ctx.chat_id,
             "🔒 تیکت بسته شد. هر زمان خواستید می‌توانید آن را دوباره باز کنید.",

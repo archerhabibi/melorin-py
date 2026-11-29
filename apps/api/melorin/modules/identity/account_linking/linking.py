@@ -13,7 +13,7 @@ from melorin.core.errors import AppError
 from melorin.domain.timeutil import aware
 from melorin.core.security import new_opaque_token, token_hash
 from melorin.domain import account_linking as rules
-from melorin.kernel.models.identity import Identity, RefreshToken, User
+from melorin.kernel.models.identity import Identity, IdentityLinkReview, RefreshToken, User
 from melorin.kernel.models.person import AccountLinkEvidence, AccountLinkOperation, Person
 from melorin.modules.identity.account_linking import audit, persons
 from melorin.modules.identity.lookup import find_identity_any
@@ -329,6 +329,7 @@ async def link_persons(
     if target.central_user_id is None and source.central_user_id is not None:
         target.central_user_id = source.central_user_id
     await session.flush()
+    await _settle_reviews(session, moved_accounts, [str(u.id) for u in await persons.accounts_of(session, target.id)], actor_type)
     audit.log(
         session,
         "persons_linked",
@@ -340,6 +341,19 @@ async def link_persons(
         after={"moved_accounts": moved_accounts, "wallets_moved": False},
     )
     return {"status": "confirmed", "person_id": str(target.id), "moved_accounts": moved_accounts, "consolidation_required": True}
+
+
+async def _settle_reviews(session: AsyncSession, moved: list[str], target_accounts: list[str], actor_type: str) -> None:
+    """Once two persons are one, an open «نیاز به بررسی» review between their accounts has nothing left to decide (the customer proved
+    both sides and confirmed, or an admin linked them): close it, so the admin queue never shows a conflict that is already settled."""
+    if not moved:
+        return
+    moved_set, target_set = set(moved), set(target_accounts)
+    rows = (await session.scalars(select(IdentityLinkReview).where(IdentityLinkReview.status == "open"))).all()
+    for review in rows:
+        source, cands = str(review.source_user_id), {str(c) for c in (review.candidate_user_ids or [])}
+        if (source in moved_set and cands & target_set) or (source in target_set and cands & moved_set):
+            review.status, review.resolution_note = "linked", f"person_link:{actor_type}"[:500]
 
 
 # --------------------------------------------------------------------------------------------------- unlink
