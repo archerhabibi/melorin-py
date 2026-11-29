@@ -1,5 +1,13 @@
 // Dialog bodies shown inside <Modal> by App (split out of App.jsx, T-R11). State stays in App; these only render.
+import { useState } from 'react';
 import { CreditCard, Loader2, Lock, Mail } from 'lucide-react';
+import {
+  confirmGoogleConflict,
+  linkGoogle,
+  rejectGoogleConflict,
+  type GoogleLinkResult,
+  type ConfirmResult,
+} from './googleLink.ts';
 import { fa } from './ui.tsx';
 import { GoogleSignInButton } from './GoogleSignIn.tsx';
 import TelegramLoginButtons from './TelegramLoginButtons.tsx';
@@ -95,13 +103,95 @@ export function LoginDialog({
   );
 }
 
-export function GoogleLinkDialog({ linkGoogleNow, setModal }: { linkGoogleNow?: Json; setModal?: Json }) {
+export function GoogleLinkDialog({
+  coreFetch,
+  setModal,
+  onLinked,
+  onRelogin,
+}: {
+  coreFetch: (path: string, init?: RequestInit) => Promise<Response>;
+  setModal: Json;
+  onLinked: (info: { merged: boolean; consolidation?: 'none' | 'requested' | 'running' }) => void;
+  onRelogin: (idToken: string) => void;
+}) {
+  // ask -> (working) -> done | confirm (the Google account has its own profile: the customer says whether both are theirs) | error
+  const [step, setStep] = useState<'ask' | 'working' | 'confirm'>('ask');
+  const [operationId, setOperationId] = useState('');
+  const [message, setMessage] = useState('');
+
+  async function onCredential(idToken: string) {
+    setStep('working');
+    setMessage('');
+    const res = await linkGoogle(coreFetch, idToken).catch(
+      () => ({ kind: 'error', message: 'ارتباط با سرور برقرار نشد.' }) as GoogleLinkResult,
+    );
+    if (res.kind === 'linked') return onLinked({ merged: res.merged });
+    if (res.kind === 'relogin') return onRelogin(idToken); // the same credential signs the person into the account that was kept
+    if (res.kind === 'confirm') {
+      setOperationId(res.operationId);
+      return setStep('confirm');
+    }
+    setMessage(res.message);
+    setStep('ask');
+  }
+  async function confirm() {
+    setStep('working');
+    const res = await confirmGoogleConflict(coreFetch, operationId).catch(
+      () => ({ kind: 'error', message: 'ارتباط با سرور برقرار نشد.' }) as ConfirmResult,
+    );
+    if (res.kind === 'done') return onLinked({ merged: true, consolidation: res.consolidation });
+    setMessage(
+      res.kind === 'choose-telegram'
+        ? 'هر دو حساب یک تلگرام فعال دارند. از «داشبورد › اتصال حساب‌ها» ادامه دهید تا انتخاب کنید کدام بماند.'
+        : res.message,
+    );
+    setStep('confirm');
+  }
+  async function reject() {
+    setStep('working');
+    await rejectGoogleConflict(coreFetch, operationId).catch(() => false);
+    setModal('');
+  }
+
+  if (step === 'confirm' || (step === 'working' && operationId))
+    return (
+      <div role="alertdialog" aria-label="تأیید اتصال دو حساب">
+        <p className="mt-2 text-sm font-bold leading-7">این حساب Google قبلاً در فروشگاه حساب دیگری داشته است.</p>
+        <p className="mt-1 text-sm leading-7 text-muted">
+          اگر هر دو حساب مال خود شماست، تأیید کنید تا یکی شوند و سفارش‌ها و اکانت‌های قبلی‌تان هم اینجا بیاید. اگر مال
+          شما نیست، رد کنید.
+        </p>
+        {message && (
+          <p role="alert" className="mt-3 text-sm text-coral">
+            {message}
+          </p>
+        )}
+        <button onClick={confirm} disabled={step === 'working'} className="btn-primary mt-4 w-full">
+          بله، هر دو حساب مال من است
+        </button>
+        <button onClick={reject} disabled={step === 'working'} className="btn-soft mt-3 w-full">
+          نه، مال من نیست
+        </button>
+      </div>
+    );
   return (
     <div>
       <p className="mt-2 text-sm leading-7 text-muted">
-        با ورود شما از تلگرام وارد شدید. برای اینکه با گوگل هم به همین حساب برسید، یک‌بار حساب گوگل‌تان را تأیید کنید.
+        از تلگرام وارد شدید. یک‌بار Google را تأیید کنید تا با همان Google هم به همین حساب برسید؛ اگر قبلاً در سایت با
+        همین Google خرید کرده‌اید، سفارش‌ها و موجودی‌تان هم یکی می‌شود.
       </p>
-      <GoogleSignInButton onCredential={linkGoogleNow} text="continue_with" className="mt-4" />
+      {message && (
+        <p role="alert" className="mt-3 text-sm text-coral">
+          {message}
+        </p>
+      )}
+      {step === 'working' ? (
+        <p role="status" className="mt-4 flex items-center justify-center gap-2 text-sm text-muted">
+          <Loader2 size={16} className="animate-spin" /> در حال اتصال…
+        </p>
+      ) : (
+        <GoogleSignInButton onCredential={onCredential} text="continue_with" className="mt-4" />
+      )}
       <button onClick={() => setModal('')} className="btn-soft mt-4 w-full">
         بعداً
       </button>

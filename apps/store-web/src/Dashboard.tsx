@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
+import { linkGoogle as linkGoogleAccount } from './googleLink.ts';
 import { Bell, LogOut, Package, Store, Wallet as WalletIcon, ArrowRight } from 'lucide-react';
 import { GoogleSignInButton } from './GoogleSignIn.tsx';
 import { Empty, Loading, PageTitle, PasswordInput, fa, fd } from './ui.tsx';
@@ -123,11 +124,14 @@ function Profile({
     r.ok ? setLink(await r.json()) : notify('ساخت کد ناموفق بود');
   }
   async function linkGoogle(idToken: Json) {
-    const r = await post('/api/v1/me/identities/google', { id_token: idToken });
-    if (r.ok) {
-      notify('حساب گوگل متصل شد');
+    const res = await linkGoogleAccount(coreFetch, idToken).catch(() => null);
+    if (res?.kind === 'linked') {
+      notify(res.merged ? 'حساب Google متصل شد و حساب قبلی‌تان یکی شد' : 'حساب گوگل متصل شد');
       reload();
-    } else notify(r.status === 409 ? 'این حساب گوگل به حساب دیگری متصل است' : 'اتصال گوگل ناموفق بود');
+    } else if (res?.kind === 'confirm')
+      notify('این Google حساب دیگری دارد؛ در «اتصال حساب‌ها» تأیید کنید که هر دو مال شماست.');
+    else if (res?.kind === 'relogin') notify('حساب‌ها یکی شدند؛ دوباره وارد شوید.');
+    else notify(res?.kind === 'error' ? res.message : 'اتصال گوگل ناموفق بود');
   }
   const googleLinked = (account?.identities || []).some((i: Json) => i.provider === 'google');
   async function setPass() {

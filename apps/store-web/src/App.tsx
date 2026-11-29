@@ -244,17 +244,21 @@ export default function App() {
       if (!(account.identities || []).some((i: Json) => i.provider === 'google')) setModal('googlelink');
     }
   }, [askGoogle, account]);
-  async function linkGoogleNow(idToken: Json) {
-    const r = await coreFetch('/api/v1/me/identities/google', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id_token: idToken }),
-    });
-    if (r.ok) {
-      setModal('');
-      notify('حساب گوگل متصل شد');
-      loadAccount();
-    } else notify(r.status === 409 ? 'این حساب گوگل به حساب دیگری متصل است' : 'اتصال گوگل ناموفق بود');
+  function onGoogleLinked(info: { merged: boolean; consolidation?: string }) {
+    setModal('');
+    notify(
+      info.consolidation === 'requested'
+        ? 'حساب‌ها یکی شدند؛ برای یکی‌شدن موجودی‌ها در «اتصال حساب‌ها» درخواست یکپارچه‌سازی بدهید.'
+        : info.merged
+          ? 'حساب Google متصل شد و حساب قبلی‌تان با این حساب یکی شد.'
+          : 'حساب Google متصل شد.',
+    );
+    loadAccount();
+  }
+  async function onGoogleRelogin(idToken: string) {
+    setModal('');
+    notify('حساب‌ها یکی شدند؛ در حال ورود به حساب اصلی…');
+    await handleGoogleCredential(idToken);
   }
   useEffect(() => {
     if (accessToken || /^#\/auth\/handoff/.test(window.location.hash)) return;
@@ -462,7 +466,14 @@ export default function App() {
               handleGoogleCredential={handleGoogleCredential}
             />
           )}
-          {modal === 'googlelink' && <GoogleLinkDialog linkGoogleNow={linkGoogleNow} setModal={setModal} />}
+          {modal === 'googlelink' && (
+            <GoogleLinkDialog
+              coreFetch={coreFetch}
+              setModal={setModal}
+              onLinked={onGoogleLinked}
+              onRelogin={onGoogleRelogin}
+            />
+          )}
           {modal === 'delivery' && purchasedOrder && (
             <PurchaseResult orderId={purchasedOrder} storeId={storeId} coreFetch={coreFetch} notify={notify} />
           )}
