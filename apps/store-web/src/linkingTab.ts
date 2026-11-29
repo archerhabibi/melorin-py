@@ -2,9 +2,9 @@
 export const LINKING_TAB_KEY = 'melorin.dashboard.tab';
 
 /**
- * The Telegram bot's account hub opens the site with `#/auth/handoff?t=<single-use token>` and, when the person tapped
- * "link Google / e-mail", `&n=linking`; the account pop-up (Telegram Mini App) sends `&n=google` to land straight on the
- * "connect Google" card in the system browser. Returns null for any other hash. The destination is a closed set (never a free
+ * The Telegram bot's «🌐 حساب من در سایت» button opens the site with `#/auth/handoff?t=<single-use token>`: plain for the dashboard,
+ * `&n=google` while Google is not linked yet (lands straight on the one-tap "connect Google" dialog), `&n=linking` for «✉️ افزودن ایمیل»
+ * (the linked-accounts tab). Returns null for any other hash. The destination is a closed set (never a free
  * path): anything but `n=linking|google` does not match, so a crafted link cannot steer the dashboard anywhere else.
  */
 export type HandoffDest = 'dashboard' | 'linking' | 'google';
