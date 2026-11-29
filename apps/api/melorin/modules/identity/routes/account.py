@@ -111,8 +111,7 @@ async def _site_base(session, store_id) -> str:
 
 
 def _bot_customer_claims(auth) -> tuple[channel.SessionClaims, uuid.UUID]:
-    """The bot/Mini App session of an ordinary customer and the store it is bound to. Admin-panel sessions and site sessions never
-    get a hand-off or a pop-up URL."""
+    """The bot session of an ordinary customer and the store it is bound to. Admin-panel sessions and site sessions never get a hand-off."""
     claims = auth.claims
     if claims.is_admin or claims.channel != channel.BOT:
         raise AppError("ADMIN_USE_PANEL", "ورود مدیران فقط از پنل مدیریت انجام می‌شود.", 403)
@@ -124,9 +123,9 @@ def _bot_customer_claims(auth) -> tuple[channel.SessionClaims, uuid.UUID]:
 
 @me.post("/web-handoff", response_model=WebHandoffOut)
 async def create_web_handoff(body: WebHandoffIn, auth: CurrentAuth, session: Session):
-    """Called by the Telegram bots (with the user's own bot session) and by the account pop-up (Mini App, same bot-channel session):
-    returns the store-website URL that opens this user's account already signed in. The URL is built here, from the store's domain
-    (or the main store web URL)."""
+    """Called by the Telegram bots (with the user's own bot session): returns the store-website URL that opens this user's account
+    already signed in, on ``next`` = dashboard | linking | google (``google`` opens the one-tap Google dialog). The URL is built here,
+    from the store's domain (or the main store web URL)."""
     user = auth.user
     claims, store_id = _bot_customer_claims(auth)
     if not await hit(f"web-handoff:{user.id}", 10, 60):
