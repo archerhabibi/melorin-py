@@ -89,6 +89,8 @@ const VERBS: Rec = {
   linked: 'متصل شد',
   renewed_by_owner: 'تمدید توسط مالک',
   provisioning_failed: 'ساخت ناموفق',
+  reconcile_needs_review: 'نیازمند بررسی پس از استعلام درگاه',
+  refund_needs_review: 'استرداد نیازمند بررسی دستی',
 };
 // Never echo credentials that an event may have captured (tokens, passwords, API keys, secrets).
 const SECRET_KEY = /(token|secret|password|passwd|api_?key|authorization)/i;
@@ -107,7 +109,7 @@ const actionLabel = (a: Json) => {
   return v ? `${domainLabel(d)} · ${VERBS[v] || `\u2066${v.replace(/_/g, ' ')}\u2069`}` : domainLabel(d);
 };
 // Events that deserve a second look: money going back, failures, credentials and access changes.
-const SENSITIVE = /(refund|failed|deleted|removed|rotated|password|api_credential|admin_access|token)/;
+const SENSITIVE = /(refund|failed|deleted|removed|rotated|password|api_credential|admin_access|token|needs_review)/;
 const isSensitive = (e: Json) => SENSITIVE.test(e.action || '');
 
 const PERIODS = [

@@ -311,6 +311,26 @@ describe('audit screen', () => {
     expect(dlg.textContent).not.toContain('SECRET123');
     expect(dlg.textContent).toContain('••••••');
   });
+  it('shows the gateway reconciliation flag in Persian and counts it as sensitive', async () => {
+    // payment.reconcile_needs_review is written by the system (no actor) when an inquiry cannot settle a pending gateway payment
+    const FLAGGED = {
+      id: 'e3',
+      actor_id: null,
+      action: 'payment.reconcile_needs_review',
+      entity_type: 'payment',
+      entity_id: 'pay1',
+      store_id: 's1',
+      data: { reason: 'provider_status=REVERSED' },
+      ip: null,
+      created_at: new Date().toISOString(),
+    };
+    mockFetch({ '/api/v1/admin/audit': () => json([...EV, FLAGGED]) });
+    render(<AuditView api={api} />);
+    expect(await screen.findByText('پرداخت · نیازمند بررسی پس از استعلام درگاه')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /عملیات حساس/ }));
+    expect(screen.queryByText('پنل · ایجاد شد')).not.toBeInTheDocument();
+    expect(screen.getByText('پرداخت · نیازمند بررسی پس از استعلام درگاه')).toBeInTheDocument();
+  });
   it('filters to sensitive operations only', async () => {
     mockFetch({ '/api/v1/admin/audit': () => json(EV) });
     render(<AuditView api={api} />);
