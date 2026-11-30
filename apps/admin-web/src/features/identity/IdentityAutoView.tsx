@@ -68,7 +68,7 @@ function DevicesTab({ call, base, toast, onChanged }: { call: CallFn; base: stri
     if (
       !(await confirmDialog(
         `اعتماد به «${d.label || 'دستگاه ناشناس'}» لغو شود؟ ورود بعدی از این مرورگر دوباره تأیید دستی می‌خواهد.`,
-        { title: 'لغو اعتماد', danger: true, ok: 'لغو اعتماد' },
+        { help: { slug: 'identity', anchor: 'revoke-device' }, title: 'لغو اعتماد', danger: true, ok: 'لغو اعتماد' },
       ))
     )
       return;
@@ -84,6 +84,7 @@ function DevicesTab({ call, base, toast, onChanged }: { call: CallFn; base: stri
   const revokeAccount = async (d: Json) => {
     if (
       !(await confirmDialog(`همهٔ دستگاه‌های مورداعتماد «${who(d.user)}» لغو شود؟`, {
+        help: { slug: 'identity', anchor: 'revoke-all-devices' },
         title: 'لغو همهٔ دستگاه‌ها',
         danger: true,
         ok: 'لغو همه',

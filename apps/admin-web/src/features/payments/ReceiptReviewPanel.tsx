@@ -113,6 +113,7 @@ export default function ReceiptReviewPanel({
             : 'این رسید رد شود؟',
         {
           title: approve ? 'تأیید رسید' : provisional ? 'لغو شارژ موقت' : 'رد رسید',
+          help: { slug: 'payments', anchor: 'receipts' },
           ok: approve ? 'تأیید' : provisional ? 'لغو و برگشت اعتبار' : 'رد رسید',
           danger: !approve,
         },

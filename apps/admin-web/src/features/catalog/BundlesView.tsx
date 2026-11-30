@@ -128,6 +128,7 @@ export default function BundlesView({ api, toast }: { api?: Json; toast: Toast }
     const ok = await removeEntity(call, `${API}/${g.id}`, {
       toast,
       title: 'حذف بسته فروش',
+      help: { slug: 'bundles', anchor: 'delete-bundle' },
       done: `«${g.name}» حذف شد`,
       message: `«${g.name}» برای همیشه حذف شود؟ فقط خودِ بسته و اتصالش به فروشگاه‌ها پاک می‌شود؛ پنل‌های عضو دست‌نخورده می‌مانند. اگر بستهِ پیش‌فرضِ یک محصول باشد یا سفارشی از آن ساخته شده باشد، حذف انجام نمی‌شود.`,
     });
@@ -170,7 +171,12 @@ export default function BundlesView({ api, toast }: { api?: Json; toast: Toast }
       !next &&
       !(await confirmDialog(
         `«${g.name}» غیرفعال شود؟ تا فعال‌سازی مجدد برای فروش جدید استفاده نمی‌شود${hasResellers ? ' و برای نمایندگان هم غیرفعال می‌شود' : ''}.`,
-        { title: 'غیرفعال‌سازی بسته', danger: true, ok: 'غیرفعال‌سازی' },
+        {
+          help: { slug: 'bundles', anchor: 'pause-bundle' },
+          title: 'غیرفعال‌سازی بسته',
+          danger: true,
+          ok: 'غیرفعال‌سازی',
+        },
       ))
     )
       return;

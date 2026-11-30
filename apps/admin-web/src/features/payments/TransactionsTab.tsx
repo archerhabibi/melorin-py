@@ -105,19 +105,23 @@ export default function TransactionsTab({
       if (
         await confirmDialog(
           `پرداخت ${num(p.amount)} ${cur(p.currency)} تأیید شود؟ اعتبار یا سفارش مرتبط فعال خواهد شد.`,
-          { title: 'تأیید پرداخت', ok: 'تأیید پرداخت' },
+          { help: { slug: 'payments', anchor: 'approve-payment' }, title: 'تأیید پرداخت', ok: 'تأیید پرداخت' },
         )
       )
         run(p, review(true, ''), 'پرداخت تأیید شد', 'تأیید ناموفق بود');
     },
     reject: async (p: PaymentRow) => {
-      const reason = await promptDialog('دلیل رد این پرداخت را بنویسید.', { title: 'رد پرداخت', ok: 'رد پرداخت' });
+      const reason = await promptDialog('دلیل رد این پرداخت را بنویسید.', {
+        help: { slug: 'payments', anchor: 'transactions' },
+        title: 'رد پرداخت',
+        ok: 'رد پرداخت',
+      });
       if (reason !== null) run(p, review(false, reason), 'پرداخت رد شد', 'رد پرداخت ناموفق بود');
     },
     refund: async (p: PaymentRow) => {
       const reason = await promptDialog(
         `استرداد واقعی ${num(p.amount)} ${cur(p.currency)} انجام می‌شود. دلیل را بنویسید.`,
-        { title: 'استرداد پرداخت', ok: 'استرداد' },
+        { help: { slug: 'payments', anchor: 'refund-payment' }, title: 'استرداد پرداخت', ok: 'استرداد' },
       );
       if (reason !== null)
         run(p, refund(reason || 'درخواست استرداد توسط Admin'), 'استرداد ثبت شد', 'استرداد ناموفق بود');

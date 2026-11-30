@@ -359,7 +359,14 @@ export default function Settings({ api, toast }: { api?: Json; toast: Toast }) {
     } catch {
       return toast('مقدار باید JSON معتبر باشد');
     }
-    if (!(await confirmDialog(`مقدار «${key}» تغییر کند؟`, { title: 'تغییر تنظیم سیستم', ok: 'ذخیره' }))) return;
+    if (
+      !(await confirmDialog(`مقدار «${key}» تغییر کند؟`, {
+        help: { slug: 'settings', anchor: 'edit-raw-setting' },
+        title: 'تغییر تنظیم سیستم',
+        ok: 'ذخیره',
+      }))
+    )
+      return;
     const r = await flags.call(`/api/v1/admin/settings/${key}`, { method: 'PUT', body: JSON.stringify({ value }) });
     if (r.ok) {
       toast('تنظیم ذخیره شد');

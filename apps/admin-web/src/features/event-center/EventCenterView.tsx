@@ -11,7 +11,15 @@ import type { Json, Rec, Toast } from '../../shared/types.ts';
 
 export default function EventCenterView({ api, toast }: { api?: Json; toast: Toast }) {
   const call = useCall(api);
-  const confirm = useCallback((m: string) => confirmDialog(m, { title: 'حذف گروه رویدادها', ok: 'حذف' }), []);
+  const confirm = useCallback(
+    (m: string) =>
+      confirmDialog(m, {
+        help: { slug: 'event-center', anchor: 'remove-connection' },
+        title: 'حذف گروه رویدادها',
+        ok: 'حذف',
+      }),
+    [],
+  );
   const {
     data,
     chat,

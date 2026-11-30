@@ -84,6 +84,7 @@ export default function BroadcastView({ api, toast }: { api?: Json; toast: Toast
       confirmDialog(
         `«${t}» برای ${num(picked?.count)} نفر (${picked?.label}) ارسال شود؟ پس از ارسال قابل بازگرداندن نیست.`,
         {
+          help: { slug: 'broadcasts', anchor: 'send-broadcast' },
           title: 'ارسال پیام همگانی',
           ok: 'ارسال',
         },

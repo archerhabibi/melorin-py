@@ -106,6 +106,7 @@ export default function BankSmsPanel({ toast, payments }: { toast: Toast; paymen
     run('rotate', async () => {
       if (
         !(await confirmDialog('توکن قبلی از کار می‌افتد و باید در برنامه‌ی ارسال پیامک تعویض شود.', {
+          help: { slug: 'payments', anchor: 'sms' },
           title: 'توکن جدید',
           ok: 'ساخت توکن جدید',
           danger: true,
@@ -140,6 +141,7 @@ export default function BankSmsPanel({ toast, payments }: { toast: Toast; paymen
         !(await confirmDialog(
           `این پیامک (${num(m.amount_rial)} ریال) به پرداخت انتخابی وصل و کیف پول مشتری شارژ شود؟`,
           {
+            help: { slug: 'payments', anchor: 'attach-sms' },
             title: 'اتصال پیامک به پرداخت',
             ok: 'اتصال و شارژ',
           },

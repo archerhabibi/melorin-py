@@ -125,7 +125,12 @@ export default function ProductsView({ api, toast }: { api?: Json; toast: Toast 
       !next &&
       !(await confirmDialog(
         `«${p.name}» غیرفعال شود؟ دیگر برای خرید جدید نمایش داده نمی‌شود${hasResellers ? ' و برای نمایندگان هم غیرفعال می‌شود' : ''}.`,
-        { title: 'غیرفعال‌سازی محصول', danger: true, ok: 'غیرفعال‌سازی' },
+        {
+          help: { slug: 'products', anchor: 'disable-product' },
+          title: 'غیرفعال‌سازی محصول',
+          danger: true,
+          ok: 'غیرفعال‌سازی',
+        },
       ))
     )
       return;
@@ -173,6 +178,7 @@ export default function ProductsView({ api, toast }: { api?: Json; toast: Toast 
     const ok = await removeEntity(call, `${API}/${p.id}`, {
       toast,
       title: 'حذف محصول',
+      help: { slug: 'products', anchor: 'delete-product' },
       done: `«${p.name}» حذف شد`,
       message: `«${p.name}» برای همیشه حذف شود؟ این کار قابل بازگشت نیست. اگر برای این محصول سفارش یا اکانتی ثبت شده باشد حذف انجام نمی‌شود و باید آن را غیرفعال کنید.`,
     });
@@ -196,6 +202,7 @@ export default function ProductsView({ api, toast }: { api?: Json; toast: Toast 
     if (
       changes.length &&
       !(await confirmDialog('تغییرات قیمت ذخیره‌نشده از بین می‌رود. خارج می‌شوید؟', {
+        help: { slug: 'products', anchor: 'quick-price-edit' },
         title: 'خروج از ویرایش سریع',
         danger: true,
         ok: 'خروج',
@@ -209,7 +216,7 @@ export default function ProductsView({ api, toast }: { api?: Json; toast: Toast 
     if (
       !(await confirmDialog(
         `قیمت ${num(changes.length)} محصول به‌روزرسانی شود؟ قیمت جدید فوراً در فروشگاه اعمال می‌شود.`,
-        { title: 'ذخیره‌ی قیمت‌ها', ok: 'ذخیره' },
+        { help: { slug: 'products', anchor: 'quick-price-edit' }, title: 'ذخیره‌ی قیمت‌ها', ok: 'ذخیره' },
       ))
     )
       return;

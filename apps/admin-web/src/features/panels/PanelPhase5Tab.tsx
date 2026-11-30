@@ -119,6 +119,7 @@ function Drift({ api, panelId, toast }: { api: { base: string }; panelId?: Json;
   const setPolicy = async (policy: Json) => {
     if (policy === d.policy) return;
     const reason = await promptDialog('دلیل تغییر سیاست حذف کاربران منقضی (برای ثبت در لاگ):', {
+      help: { slug: 'panels', anchor: 'ops-observe' },
       title: 'سیاست پاک‌سازی کاربران منقضی',
     });
     if (reason === null) return;

@@ -72,13 +72,13 @@ export function DeleteButton({
 }
 
 /** Confirm → DELETE → report. The Core answers 409 with a plain reason when the item has history; that reason is shown in a dialog. Resolves true only when deleted. */
-export async function removeEntity(call: CallFn, path: string, { title, message, done, toast }: Json) {
-  if (!(await confirmDialog(message, { title, danger: true, ok: 'حذف دائمی' }))) return false;
+export async function removeEntity(call: CallFn, path: string, { title, message, done, toast, help }: Json) {
+  if (!(await confirmDialog(message, { title, danger: true, ok: 'حذف دائمی', help }))) return false;
   try {
     const r = await call(path, { method: 'DELETE' });
     if (!r.ok) {
       const why = await errText(r, 'حذف ناموفق بود');
-      if (r.status === 409) await noticeDialog(why, { title: 'حذف ممکن نیست' });
+      if (r.status === 409) await noticeDialog(why, { title: 'حذف ممکن نیست', help });
       else toast(why);
       return false;
     }
