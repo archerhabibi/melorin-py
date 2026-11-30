@@ -9,4 +9,6 @@ Execution of `melorin_py_8_team_audit_execution_plan.md` (v1.0, 2026-11-22). Orc
 Index: `BASELINE-REPORT.md`, `GIT-STATE-REPORT.md`, `ARCHITECTURE-MAP.md`, `DEPENDENCY-MAP.md`, `OWNERSHIP-MATRIX.md`, `TEST-BASELINE.md`, `FINAL-BRANCH-PLAN.md`, `AUDIT-TRACKER.md`, `BUG-REGISTRY.md`.
 Team reports: `audit/reports/<team>/REPORT.md`.
 
+Pre-release reassessment (2026-11-29): [`PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`](PRELAUNCH-ARCHITECTURE-REVIEW.fa.md) — architecture, residual risks, release blockers and priority plan.
+
 Rule of this program: nothing is recorded as a finding without reproducible evidence, and nothing is recorded as passing unless it was actually run.

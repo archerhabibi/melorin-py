@@ -10,8 +10,13 @@ Prerequisites: Docker with Compose v2 (production) or Python 3.12 + Node 22 + Po
 
 Production (a fresh Ubuntu 22.04+/Debian 12+ server, as root; 4 GB RAM): one line, see docs/18 for flags (`install --yes`, `doctor`, `--external-proxy`).
 
+Reproducible install: use a release tag, never the moving `main`. Download the installer and `SHA256SUMS` from the GitHub release, verify, then run it pinned to that tag (replace `vX.Y.Z`; before the first release exists, use `--commit <40-char SHA>` instead):
+
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/archerhabibi/melorin-py/main/get.sh)
+TAG=vX.Y.Z
+BASE=https://github.com/archerhabibi/melorin-py/releases/download/$TAG
+curl -fsSLO $BASE/get.sh && curl -fsSLO $BASE/SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS && sudo bash get.sh --ref $TAG
 ```
 
 Development / from a clone:

@@ -4,7 +4,7 @@ on:
   pull_request:
   workflow_dispatch:   # lets the Pin images workflow start CI for the pull request it opens
 jobs:
-  quality:
+  quality-suite:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -248,3 +248,22 @@ jobs:
       - run: pip install --require-hashes -r requirements-dev.txt
       - run: pytest -q -n auto -m "not integration"
         env: {TEST_PG_URL: 'postgresql+asyncpg://melorin:test@localhost:5432/melorin'}
+
+  # Keep the existing required branch-protection context (`quality`) as the final release gate.
+  # A green backend job must not hide a failed PostgreSQL or browser lane.
+  quality:
+    name: quality
+    if: ${{ always() }}
+    needs: [quality-suite, web-e2e, postgres-lane]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every CI lane to pass
+        env:
+          QUALITY_SUITE: ${{ needs['quality-suite'].result }}
+          WEB_E2E: ${{ needs['web-e2e'].result }}
+          POSTGRES_LANE: ${{ needs['postgres-lane'].result }}
+        run: |
+          printf 'quality-suite=%s\nweb-e2e=%s\npostgres-lane=%s\n' "$QUALITY_SUITE" "$WEB_E2E" "$POSTGRES_LANE"
+          test "$QUALITY_SUITE" = success
+          test "$WEB_E2E" = success
+          test "$POSTGRES_LANE" = success

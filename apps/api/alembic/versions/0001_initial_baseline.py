@@ -58,6 +58,31 @@ def _drop_append_only(table: str) -> None:
             op.execute(f"DROP TRIGGER IF EXISTS {table}_no_{verb}")
 
 
+def _ledger_balance_guard(create: bool) -> None:
+    """PRE-007: every ledger transaction must sum to zero, enforced by the database and not only by application code.
+
+    PostgreSQL only: a DEFERRABLE INITIALLY DEFERRED constraint trigger checks the transaction's entries at COMMIT, so
+    a writer that bypasses ``wallet.post`` (a script, a console, a future bug) cannot commit an unbalanced transaction.
+    SQLite (unit tests) has no deferred triggers; ``domain.ledger.validate_balanced`` covers it there.
+    """
+    if op.get_bind().dialect.name != "postgresql":
+        return
+    if create:
+        op.execute(
+            "CREATE FUNCTION ledger_entries_balanced() RETURNS trigger AS $$ BEGIN "
+            "IF (SELECT COALESCE(SUM(amount), 0) FROM ledger_entries WHERE transaction_id = NEW.transaction_id) <> 0 THEN "
+            "RAISE EXCEPTION 'ledger transaction % is not balanced', NEW.transaction_id USING ERRCODE = '23514'; END IF; "
+            "RETURN NULL; END; $$ LANGUAGE plpgsql"
+        )
+        op.execute(
+            "CREATE CONSTRAINT TRIGGER ledger_entries_balanced AFTER INSERT ON ledger_entries "
+            "DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_entries_balanced()"
+        )
+    else:
+        op.execute("DROP TRIGGER IF EXISTS ledger_entries_balanced ON ledger_entries")
+        op.execute("DROP FUNCTION IF EXISTS ledger_entries_balanced()")
+
+
 def upgrade() -> None:
     if op.get_bind().dialect.name == "postgresql":
         for seq in _SEQUENCES:
@@ -788,6 +813,7 @@ def upgrade() -> None:
             ["reverses_id"], ["ledger_transactions.id"], name=op.f("fk_ledger_transactions_reverses_id_ledger_transactions")
         ),
         sa.ForeignKeyConstraint(["store_id"], ["stores.id"], name=op.f("fk_ledger_transactions_store_id_stores")),
+        sa.CheckConstraint("reverses_id IS NULL OR reverses_id <> id", name=op.f("ck_ledger_transactions_not_self_reversal")),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_ledger_transactions")),
         sa.UniqueConstraint("idempotency_key", name=op.f("uq_ledger_transactions_idempotency_key")),
     )
@@ -1318,6 +1344,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["consolidated_into_id"], ["wallets.id"], name=op.f("fk_wallets_consolidated_into_id_wallets")),
         sa.ForeignKeyConstraint(["store_id"], ["stores.id"], name=op.f("fk_wallets_store_id_stores")),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], name=op.f("fk_wallets_user_id_users")),
+        sa.CheckConstraint("status IN ('active', 'consolidated')", name=op.f("ck_wallets_status_valid")),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_wallets")),
         sa.UniqueConstraint("user_id", "store_id", "kind", "currency", name=op.f("uq_wallets_user_id_store_id_kind_currency")),
     )
@@ -1450,6 +1477,7 @@ def upgrade() -> None:
             ["transaction_id"], ["ledger_transactions.id"], name=op.f("fk_ledger_entries_transaction_id_ledger_transactions")
         ),
         sa.ForeignKeyConstraint(["wallet_id"], ["wallets.id"], name=op.f("fk_ledger_entries_wallet_id_wallets")),
+        sa.CheckConstraint("amount <> 0", name=op.f("ck_ledger_entries_amount_nonzero")),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_ledger_entries")),
     )
     op.create_index(op.f("ix_ledger_entries_account"), "ledger_entries", ["account"], unique=False)
@@ -1550,6 +1578,11 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["receipt_file_id"], ["file_objects.id"], name=op.f("fk_payments_receipt_file_id_file_objects")),
         sa.ForeignKeyConstraint(["store_id"], ["stores.id"], name=op.f("fk_payments_store_id_stores")),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], name=op.f("fk_payments_user_id_users")),
+        sa.CheckConstraint("amount > 0", name=op.f("ck_payments_amount_positive")),
+        sa.CheckConstraint(
+            "status IN ('pending', 'awaiting_review', 'succeeded', 'failed', 'cancelled', 'refunded')",
+            name=op.f("ck_payments_status_valid"),
+        ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_payments")),
         sa.UniqueConstraint("provider", "external_ref", name=op.f("uq_payments_provider_external_ref")),
         sa.UniqueConstraint("user_id", "store_id", "idempotency_key", name=op.f("uq_payments_user_id_store_id_idempotency_key")),
@@ -1898,11 +1931,13 @@ def upgrade() -> None:
         op.create_foreign_key(op.f("fk_orders_vpn_account_id_vpn_accounts"), "orders", "vpn_accounts", ["vpn_account_id"], ["id"])
     for table in _APPEND_ONLY_TABLES:
         _append_only(table)
+    _ledger_balance_guard(True)
     settings = sa.table("system_settings", sa.column("id", sa.Uuid()), sa.column("key", sa.String()), sa.column("value", sa.JSON()))
     op.bulk_insert(settings, [{"id": uuid.uuid4(), "key": k, "value": v} for k, v in _SETTINGS])
 
 
 def downgrade() -> None:
+    _ledger_balance_guard(False)
     for table in _APPEND_ONLY_TABLES:
         _drop_append_only(table)
     if op.get_bind().dialect.name == "postgresql":

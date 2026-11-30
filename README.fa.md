@@ -10,8 +10,13 @@
 
 پروداکشن (سرور تازهٔ Ubuntu 22.04+ / Debian 12+ با root و ۴ گیگ رم): یک خط؛ پرچم‌ها (`install --yes`، `doctor`، `--external-proxy`) در docs/18.
 
+نصب تکرارپذیر: از tag انتشار استفاده کنید، نه از `main` متحرک. نصب‌کننده و `SHA256SUMS` را از release گیت‌هاب بگیرید، تأیید کنید و سپس با همان tag اجرا کنید (`vX.Y.Z` را جایگزین کنید؛ تا قبل از اولین release از `--commit <SHA ۴۰ کاراکتری>` استفاده کنید):
+
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/archerhabibi/melorin-py/main/get.sh)
+TAG=vX.Y.Z
+BASE=https://github.com/archerhabibi/melorin-py/releases/download/$TAG
+curl -fsSLO $BASE/get.sh && curl -fsSLO $BASE/SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS && sudo bash get.sh --ref $TAG
 ```
 
 توسعه / از روی clone:

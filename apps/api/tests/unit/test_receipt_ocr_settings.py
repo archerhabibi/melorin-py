@@ -1,7 +1,9 @@
 """Receipt OCR is configured from the admin panel: encrypted key, validation, live test, and the reader obeys it."""
 
+import struct
 import types
 import uuid
+import zlib
 
 import httpx
 import pytest
@@ -17,7 +19,19 @@ from melorin.modules.admin.integrations.schemas import ReceiptOcrIn
 from melorin.modules.payments import receipt_ocr
 
 ADMIN = types.SimpleNamespace(id=uuid.UUID("00000000-0000-0000-0000-000000000001"))
-PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+
+
+def _png(width: int = 640, height: int = 480) -> bytes:
+    """A structurally valid PNG header: OCR now refuses images whose dimensions it cannot read (PRE-009)."""
+
+    def chunk(kind: bytes, payload: bytes) -> bytes:
+        return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">II", width, height) + bytes((8, 2, 0, 0, 0))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", b"x") + chunk(b"IEND", b"")
+
+
+PNG = _png()
 
 
 @pytest.fixture

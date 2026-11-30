@@ -1,4 +1,4 @@
-"""All 23 worker jobs go through the one shared ``tracked_job`` wrapper (audit P5); it never alters results or errors."""
+"""All 25 worker jobs go through the one shared ``tracked_job`` wrapper (audit P5); it never alters results or errors."""
 
 import asyncio
 import inspect
@@ -40,9 +40,11 @@ def _all_jobs():
 
 def test_every_job_and_poll_tick_is_wrapped():
     names = _all_jobs()
-    assert len(names) == 23
+    assert len(names) == 25
     assert all(hasattr(getattr(jobs, n), "__wrapped__") for n in names), names
-    assert hasattr(arq_app.poll_tick, "__wrapped__")  # 23 jobs + poll_tick (refund_recovery_job added by the durable refund workflow)
+    assert hasattr(
+        arq_app.poll_tick, "__wrapped__"
+    )  # 25 jobs + poll_tick (refund_recovery_job: durable refunds; payment_inquiry_reconcile_job: PRE-006; ledger_audit_job: PRE-007)
 
 
 @pytest.mark.asyncio

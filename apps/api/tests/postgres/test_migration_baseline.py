@@ -60,11 +60,11 @@ async def _admin(sql: str) -> None:
 
 async def _ledger_attacks(url: str) -> list[str]:
     """Seed one reversed ledger transaction, then try to rewrite history: the database error text of every attempt."""
-    tx, rev, entry = (f"00000000-0000-0000-0000-00000000000{n}" for n in (1, 2, 3))
+    tx, rev, entry, entry2 = (f"00000000-0000-0000-0000-00000000000{n}" for n in (1, 2, 3, 5))
     insert_tx = "INSERT INTO ledger_transactions (id, created_at, kind, idempotency_key, currency, reverses_id) VALUES ('{}', now(), 'k', '{}', 'IRT', {})"
     seed = [
         insert_tx.format(tx, "k1", "NULL"),
-        f"INSERT INTO ledger_entries (id, created_at, transaction_id, account, amount) VALUES ('{entry}', now(), '{tx}', 'x', 5)",
+        f"INSERT INTO ledger_entries (id, created_at, transaction_id, account, amount) VALUES ('{entry}', now(), '{tx}', 'x', 5), ('{entry2}', now(), '{tx}', 'y', -5)",
         insert_tx.format(rev, "k2", f"'{tx}'"),
     ]
     attacks = [

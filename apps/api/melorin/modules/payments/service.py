@@ -636,6 +636,141 @@ async def recover_refunds(session: AsyncSession, *, limit: int = 50) -> dict:
     return out
 
 
+RECON_MIN_AGE = dt.timedelta(minutes=15)  # give the customer's own callback time to arrive first
+RECON_BACKOFF_BASE = dt.timedelta(minutes=10)
+RECON_BACKOFF_MAX = dt.timedelta(hours=6)
+RECON_STALE_AFTER = dt.timedelta(hours=24)  # still pending after this long -> needs human review (alert)
+_RECON_NOT_BOUND = ("creating", "create_unknown", "unknown", "create_abandoned")
+
+
+def _recon_state(p: Payment) -> dict:
+    return dict((p.meta or {}).get("reconciliation") or {})
+
+
+def _recon_due(p: Payment, now: dt.datetime) -> bool:
+    st = _recon_state(p)
+    last = st.get("last_at")
+    if not last:
+        return True
+    try:
+        last_at = dt.datetime.fromisoformat(last)
+    except ValueError:
+        return True
+    if last_at.tzinfo is None:
+        last_at = last_at.replace(tzinfo=dt.UTC)
+    wait = min(RECON_BACKOFF_BASE * (2 ** min(int(st.get("count", 0)), 10)), RECON_BACKOFF_MAX)
+    return now - last_at >= wait
+
+
+async def reconcile_pending_gateway_payments(session: AsyncSession, *, limit: int = 25) -> dict:
+    """Worker sweep for gateway payments whose callback never arrived (PRE-006).
+
+    Asks the provider (read-only inquiry) about old pending payments. Inquiry NEVER credits anything: the only path that
+    can credit is the same verify used by the customer callback (``handle_callback``), which re-checks authority and
+    amount and is idempotent through the payment row lock + the ledger key. Outcomes: PAID/VERIFIED -> verify once;
+    FAILED -> mark failed; REVERSED / unrecognised / stale -> flagged ``needs_review``; IN_BANK / provider error -> retry
+    later with exponential backoff. The provider is called with no DB lock held.
+    """
+    now = utcnow()
+    out = {"checked": 0, "verified": 0, "failed": 0, "needs_review": 0, "pending": 0, "errors": 0}
+    ids = (
+        await session.scalars(
+            select(Payment.id)
+            .where(Payment.status == P.PENDING, Payment.external_ref.is_not(None), Payment.created_at < now - RECON_MIN_AGE)
+            .order_by(Payment.created_at)
+            .limit(limit * 4)
+        )
+    ).all()
+    for pid in ids:
+        if out["checked"] >= limit:
+            break
+        # Claim: stamp the attempt under a short row lock so concurrent workers skip this payment, then release the lock.
+        p = await session.get(Payment, pid, with_for_update=True, populate_existing=True)
+        if p is None or p.status != P.PENDING or not p.external_ref:
+            await session.rollback()
+            continue
+        meta = p.meta or {}
+        adapter = None
+        try:
+            adapter = get_adapter(p.provider)
+        except AppError:
+            pass
+        if (
+            adapter is None
+            or not _has_external_side_effect(adapter)
+            or meta.get("external_operation") in _RECON_NOT_BOUND
+            or not _recon_due(p, now)
+        ):
+            await session.rollback()
+            continue
+        st = _recon_state(p)
+        st.update(last_at=now.isoformat(), count=int(st.get("count", 0)) + 1)
+        p.meta = {**meta, "reconciliation": st}
+        provider, store_id, ref, age = (
+            p.provider,
+            p.store_id,
+            p.external_ref,
+            now - (p.created_at if p.created_at.tzinfo else p.created_at.replace(tzinfo=dt.UTC)),
+        )
+        await session.commit()
+        out["checked"] += 1
+        status: str | None = None
+        try:
+            store = await session.get(Store, store_id)
+            if store is None:
+                raise AppError("STORE_NOT_FOUND", "فروشگاه یافت نشد.", 404)
+            cfg = await store_payment_settings(session, store, provider, require_enabled=False)
+            snapshot = await session.get(Payment, pid)
+            await session.commit()  # read-only: release the pooled connection before the outbound call (objects stay loaded)
+            status = await adapter.query_payment_status(snapshot, settings=cfg)
+        except Exception as exc:  # noqa: BLE001 - any provider/config failure must leave the payment pending and retryable
+            await session.rollback()
+            session.add(PaymentAttempt(payment_id=pid, action="inquiry", result="error", data={"error": type(exc).__name__}))
+            await session.commit()
+            out["errors"] += 1
+            log.warning("payment inquiry failed payment=%s provider=%s", pid, provider, exc_info=True)
+            continue
+        session.add(PaymentAttempt(payment_id=pid, action="inquiry", result=str(status)[:30], data={"status": status}))
+        await session.commit()
+        if status in ("PAID", "VERIFIED"):
+            res = await handle_callback(session, provider, {"pid": str(pid), "Authority": ref, "Status": "OK"})
+            if res.status == P.SUCCEEDED:
+                out["verified"] += 1
+            else:
+                out["pending"] += 1
+        elif status == "FAILED":
+            await mark_failed(session, pid, reason="پرداخت در درگاه ناموفق ثبت شده است.")
+            out["failed"] += 1
+        elif status == "IN_BANK" and age < RECON_STALE_AFTER:
+            out["pending"] += 1
+        else:
+            await _flag_needs_review(session, pid, reason=f"provider_status={status}" if status != "IN_BANK" else "stale_in_bank")
+            out["needs_review"] += 1
+    return out
+
+
+async def _flag_needs_review(session: AsyncSession, payment_id: uuid.UUID, *, reason: str) -> None:
+    p = await session.get(Payment, payment_id, with_for_update=True, populate_existing=True)
+    if p is None or p.status != P.PENDING or _recon_state(p).get("needs_review"):
+        await session.rollback()
+        return
+    st = _recon_state(p)
+    st.update(needs_review=True, reason=reason)
+    p.meta = {**(p.meta or {}), "reconciliation": st}
+    audit.record(
+        session,
+        "payment.reconcile_needs_review",
+        actor_id=None,
+        actor_type="system",
+        entity_type="payment",
+        entity_id=p.id,
+        store_id=p.store_id,
+        data={"reason": reason},
+    )
+    await session.commit()
+    log.warning("payment needs review payment=%s reason=%s", payment_id, reason)
+
+
 async def reconcile_unknown_create(
     session: AsyncSession,
     payment_id: uuid.UUID,
