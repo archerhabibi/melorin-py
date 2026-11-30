@@ -118,6 +118,7 @@ export function ReviewDrawer({
 
   return (
     <Drawer
+      help={{ slug: 'reseller-applications', anchor: 'application-drawer' }}
       title={a.store_name}
       subtitle={`درخواست نمایندگی · ${dt(a.created_at)}`}
       icon={

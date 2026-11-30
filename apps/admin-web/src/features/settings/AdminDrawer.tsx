@@ -116,6 +116,7 @@ export function AdminDrawer({
     const link = inviteLink(fresh);
     return (
       <Drawer
+        help={{ slug: 'admin-team', anchor: 'admin-drawer' }}
         title="لینک دعوت تازه"
         subtitle={admin.email}
         icon={<Mail size={20} className="text-[var(--ac)]" />}
@@ -146,8 +147,8 @@ export function AdminDrawer({
 
   return (
     <Drawer
-      title={admin.display_name || admin.email}
       help={{ slug: 'admin-team', anchor: 'admin-drawer' }}
+      title={admin.display_name || admin.email}
       subtitle={admin.email}
       icon={<Avatar name={admin.display_name || admin.email} tone={ROLE_TONE[admin.role ?? ''] || 'mu'} size={40} />}
       dirty={dirty}

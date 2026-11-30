@@ -8,6 +8,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { flat } from '../src/app/adminNav.ts';
 import { SCREEN_TABS } from '../src/app/screenTabs.ts';
+import { DETAIL_TABS } from '../src/features/panels/PanelDetailDrawer.tsx';
 import { areaOfSection } from '../src/help/roles.ts';
 import { buildRegistry, entityTexts } from '../src/help/build.ts';
 import { parseInline } from '../src/help/inline.ts';
@@ -97,10 +98,35 @@ describe(`help content${only.length ? ` (${only.join(', ')})` : ''}`, () => {
     for (const g of registry.guides) expect(Object.keys(GUIDE_ICONS), g.slug).toContain(g.icon);
   });
 
-  it('has help for every drawer that offers it', () => {
+  it('has help for every drawer: none ships without it, and every target resolves', () => {
     if (only.length) return;
-    const src = walk(join(REPO, 'apps/admin-web/src')).map((f) => readFileSync(f, 'utf8'));
-    const offered = src.flatMap((code) => [...code.matchAll(/help=\{\{ slug: '([^']+)', anchor: '([^']+)' \}\}/g)]);
-    for (const [, slug, anchor] of offered) expect(registry.anchor(slug, anchor), `${slug}#${anchor}`).toBeTruthy();
+    const missing = [];
+    let targets = 0;
+    for (const file of walk(join(REPO, 'apps/admin-web/src'))) {
+      const code = readFileSync(file, 'utf8');
+      for (const opening of code.matchAll(/<Drawer(?=[\s>])/g)) {
+        // the help prop is written first, so it is always within the opening tag's first lines
+        const head = code.slice(opening.index, opening.index + 200);
+        const help = head.match(/^<Drawer\s+help=\{\{ slug: '([^']+)', anchor: (?:'([^']+)'|`ops-\$\{\w+\}`) \}\}/);
+        if (!help) {
+          missing.push(`${file.slice(REPO.length + 1)}: ${head.split('\n').slice(0, 2).join(' ')}`);
+          continue;
+        }
+        targets += 1;
+        const [, slug, anchor] = help;
+        // a computed `ops-<tab>` anchor is checked against the panel drawer's tab list below
+        if (anchor) expect(registry.anchor(slug, anchor), `${slug}#${anchor}`).toBeTruthy();
+      }
+    }
+    expect(missing).toEqual([]);
+    expect(targets).toBeGreaterThan(0);
+  });
+
+  it('has help for every tab of the panel drawer', () => {
+    if (only.length) return;
+    for (const [tab, label] of DETAIL_TABS) {
+      expect(registry.anchor('panels', `ops-${tab}`), `panels#ops-${tab}`).toBeTruthy();
+      expect(registry.titleOf('panels', `ops-${tab}`), tab).toContain(label);
+    }
   });
 });

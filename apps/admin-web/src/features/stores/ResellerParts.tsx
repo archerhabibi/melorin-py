@@ -81,10 +81,24 @@ export function Loader({
       .then(async (x: Json) => (x.ok ? setR(await x.json()) : setFailed(true)))
       .catch(() => setFailed(true));
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (failed) return <Drawer title="خطا" onClose={onClose} footer={null} error="دریافت اطلاعات نماینده ناموفق بود." />;
+  if (failed)
+    return (
+      <Drawer
+        help={{ slug: 'stores', anchor: 'reseller-drawer' }}
+        title="خطا"
+        onClose={onClose}
+        footer={null}
+        error="دریافت اطلاعات نماینده ناموفق بود."
+      />
+    );
   if (!r)
     return (
-      <Drawer title="در حال بارگذاری…" onClose={onClose} footer={null}>
+      <Drawer
+        help={{ slug: 'stores', anchor: 'reseller-drawer' }}
+        title="در حال بارگذاری…"
+        onClose={onClose}
+        footer={null}
+      >
         <div className="skel h-24 w-full" />
       </Drawer>
     );
@@ -242,6 +256,7 @@ export function Editor({
 
   return (
     <Drawer
+      help={{ slug: 'stores', anchor: 'reseller-drawer' }}
       title={r.name}
       subtitle={`نماینده · ${r.slug} · ثبت ${dt(r.created_at)}`}
       dirty={dirty}

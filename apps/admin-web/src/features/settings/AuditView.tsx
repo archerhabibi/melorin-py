@@ -341,6 +341,7 @@ function EventDrawer({ e, actor, store, onClose }: { e?: Json; actor?: Json; sto
   const payload = e.data && Object.keys(e.data).length ? JSON.stringify(redact(e.data), null, 2) : '';
   return (
     <Drawer
+      help={{ slug: 'audit', anchor: 'event-drawer' }}
       title={actionLabel(e.action)}
       subtitle={dt(e.created_at)}
       icon={

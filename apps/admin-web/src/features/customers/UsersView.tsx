@@ -249,6 +249,7 @@ export default function UsersView({ api }: { api?: Json }) {
 function UserDrawer({ u, stores, onClose }: { u?: Json; stores?: Json; onClose?: Json }) {
   return (
     <Drawer
+      help={{ slug: 'users', anchor: 'user-drawer' }}
       title={title(u)}
       subtitle={u.display_name ? u.email : undefined}
       icon={<Avatar name={title(u)} tone={u.is_super_admin ? 'ac' : 'in'} size={40} />}

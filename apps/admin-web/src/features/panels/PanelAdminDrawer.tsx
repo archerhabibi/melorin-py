@@ -80,6 +80,7 @@ export function AdminDrawer({
 
   return (
     <Drawer
+      help={{ slug: 'stores', anchor: 'panel-admin-drawer' }}
       title={row.username}
       subtitle={`${row.store_name || '—'} · ${row.panel_name || '—'}`}
       icon={

@@ -71,6 +71,7 @@ export function RequestDrawer({
 
   return (
     <Drawer
+      help={{ slug: 'stores', anchor: 'panel-request-drawer' }}
       title={req.store_name || 'درخواست تغییر'}
       subtitle={`درخواست تغییر پروفایل ادمین پنل · ${dt(req.created_at)}`}
       icon={
