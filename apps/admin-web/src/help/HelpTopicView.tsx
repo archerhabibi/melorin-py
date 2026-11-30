@@ -269,7 +269,7 @@ function TopicView({ topic, target, perms, role, onOpenScreen, onNavigate, idPre
           </section>
           {topic.parts?.length ? (
             <section>
-              <h3 className="help-h3">پنجره‌ها و فرم‌ها</h3>
+              <h3 className="help-h3">بخش‌ها، پنجره‌ها و فرم‌ها</h3>
               <div className="help-stack">
                 {topic.parts.map((p) => (
                   <PartFold key={p.id} part={p} folds={folds} idPrefix={idPrefix} />
