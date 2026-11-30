@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import BigInteger, ForeignKey, Index, String, UniqueConstraint, Uuid, text
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, String, UniqueConstraint, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from melorin.kernel.base import Base, CreatedMixin, IdMixin, TimestampMixin
@@ -16,7 +16,10 @@ class Wallet(IdMixin, TimestampMixin, Base):
     """
 
     __tablename__ = "wallets"
-    __table_args__ = (UniqueConstraint("user_id", "store_id", "kind", "currency"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "store_id", "kind", "currency"),
+        CheckConstraint("status IN ('active', 'consolidated')", name="status_valid"),
+    )
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), index=True)
     store_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("stores.id"), index=True)
     kind: Mapped[str] = mapped_column(
@@ -40,6 +43,7 @@ class LedgerTransaction(IdMixin, CreatedMixin, Base):
             postgresql_where=text("reverses_id IS NOT NULL"),
             sqlite_where=text("reverses_id IS NOT NULL"),
         ),
+        CheckConstraint("reverses_id IS NULL OR reverses_id <> id", name="not_self_reversal"),
     )
     kind: Mapped[str] = mapped_column(String(40), index=True)
     idempotency_key: Mapped[str] = mapped_column(String(200), unique=True)
@@ -54,6 +58,8 @@ class LedgerTransaction(IdMixin, CreatedMixin, Base):
 
 class LedgerEntry(IdMixin, CreatedMixin, Base):
     __tablename__ = "ledger_entries"
+    # PRE-007: a zero line is meaningless; per-transaction balance is enforced by the deferred PostgreSQL trigger in the baseline.
+    __table_args__ = (CheckConstraint("amount <> 0", name="amount_nonzero"),)
     transaction_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("ledger_transactions.id"), index=True)
     account: Mapped[str] = mapped_column(String(120), index=True)
     wallet_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("wallets.id"), index=True)

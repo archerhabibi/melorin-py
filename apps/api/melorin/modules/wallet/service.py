@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -281,3 +281,63 @@ async def reverse(
             raise
         return done
     return new
+
+
+async def ledger_audit(session: AsyncSession, *, limit: int = 100) -> dict:
+    """Read-only reconciliation of the ledger (PRE-007). Never writes; safe to run any time.
+
+    * ``unbalanced_transactions``: transactions whose entries do not sum to zero.
+    * ``wallet_drift``: wallets whose projected ``balance`` differs from the sum of their ledger entries.
+    * ``reversal_mismatch``: reversals whose per-wallet totals are not the exact negation of the reversed transaction.
+
+    Each list is capped at ``limit`` rows; ``ok`` is true only when all three are empty. The DB trigger makes the first
+    list empty by construction on PostgreSQL; it stays here to catch history written before the guard or by raw SQL.
+    """
+    unbalanced = (
+        await session.execute(
+            select(LedgerEntry.transaction_id, func.sum(LedgerEntry.amount))
+            .group_by(LedgerEntry.transaction_id)
+            .having(func.sum(LedgerEntry.amount) != 0)
+            .limit(limit)
+        )
+    ).all()
+    sums = (
+        select(LedgerEntry.wallet_id.label("wallet_id"), func.sum(LedgerEntry.amount).label("total"))
+        .where(LedgerEntry.wallet_id.is_not(None))
+        .group_by(LedgerEntry.wallet_id)
+        .subquery()
+    )
+    drift = (
+        await session.execute(
+            select(Wallet.id, Wallet.balance, func.coalesce(sums.c.total, 0))
+            .outerjoin(sums, sums.c.wallet_id == Wallet.id)
+            .where(Wallet.balance != func.coalesce(sums.c.total, 0))
+            .limit(limit)
+        )
+    ).all()
+    mismatch: list[uuid.UUID] = []
+    reversals = (
+        await session.execute(
+            select(LedgerTransaction.id, LedgerTransaction.reverses_id).where(LedgerTransaction.reverses_id.is_not(None)).limit(limit)
+        )
+    ).all()
+    for rev_id, orig_id in reversals:
+
+        async def per_wallet(tx_id):
+            rows = await session.execute(
+                select(LedgerEntry.account, LedgerEntry.wallet_id, func.sum(LedgerEntry.amount))
+                .where(LedgerEntry.transaction_id == tx_id)
+                .group_by(LedgerEntry.account, LedgerEntry.wallet_id)
+            )
+            return {(a, w): s for a, w, s in rows.all()}
+
+        orig, rev = await per_wallet(orig_id), await per_wallet(rev_id)
+        if rev != {k: -v for k, v in orig.items()}:
+            mismatch.append(rev_id)
+    out = {
+        "unbalanced_transactions": [(str(tx), int(total)) for tx, total in unbalanced],
+        "wallet_drift": [(str(wid), int(bal), int(total)) for wid, bal, total in drift],
+        "reversal_mismatch": [str(i) for i in mismatch],
+    }
+    out["ok"] = not (out["unbalanced_transactions"] or out["wallet_drift"] or out["reversal_mismatch"])
+    return out

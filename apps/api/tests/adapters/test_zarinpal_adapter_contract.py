@@ -241,8 +241,82 @@ async def test_refund_requires_the_original_authority_and_a_supported_currency(g
     assert fake.calls == []
 
 
+@pytest.mark.parametrize("status", ["VERIFIED", "PAID", "IN_BANK", "FAILED", "REVERSED"])
+async def test_query_payment_status_uses_read_only_inquiry_and_returns_provider_state(gateway, status):
+    fake = gateway(**{"inquiry.json": (200, {"data": {"status": status, "code": 100, "message": "Success"}})})
+    result = await adapter.query_payment_status(payment(external_ref="A9"), settings=SETTINGS)
+
+    assert result == status
+    endpoint, host, body, _ = fake.calls[0]
+    assert (endpoint, host) == ("inquiry.json", "payment.zarinpal.com")
+    assert body == {"merchant_id": SETTINGS["gateway.zarinpal"]["merchant_id"], "authority": "A9"}
+
+
+async def test_query_payment_status_uses_the_sandbox_inquiry_endpoint(gateway):
+    fake = gateway(**{"inquiry.json": (200, {"data": {"status": "IN_BANK", "code": 100, "message": "Success"}})})
+    result = await adapter.query_payment_status(payment(), settings=SANDBOX)
+
+    assert result == "IN_BANK"
+    assert fake.calls[0][1] == "sandbox.zarinpal.com"
+
+
+async def test_query_payment_status_refuses_missing_authority_and_unsupported_currency(gateway):
+    fake = gateway()
+    with pytest.raises(PanelError) as missing:
+        await adapter.query_payment_status(payment(external_ref=None), settings=SETTINGS)
+    with pytest.raises(PanelError) as currency:
+        await adapter.query_payment_status(payment(currency="USD"), settings=SETTINGS)
+
+    assert missing.value.kind == ErrorKind.PERMANENT
+    assert currency.value.kind == ErrorKind.PERMANENT
+    assert fake.calls == []
+
+
+async def test_query_payment_status_fails_closed_on_missing_or_unknown_provider_state(gateway):
+    for payload in (
+        {"data": {"code": 100, "message": "Success"}},
+        {"data": {"status": "SUCCESS", "code": 100}},
+        {"errors": {"code": -54, "message": "Invalid authority"}},
+    ):
+        gateway(**{"inquiry.json": (200, payload)})
+        with pytest.raises(PanelError):
+            await adapter.query_payment_status(payment(), settings=SETTINGS)
+
+
+@pytest.mark.parametrize(
+    ("code", "kind"),
+    [(None, ErrorKind.UNKNOWN), (-54, ErrorKind.PERMANENT), (-12, ErrorKind.TRANSIENT), (101, ErrorKind.PERMANENT)],
+)
+async def test_query_payment_status_requires_a_successful_provider_response_code(gateway, code, kind):
+    data = {"status": "VERIFIED"}
+    if code is not None:
+        data["code"] = code
+    gateway(**{"inquiry.json": (200, {"data": data})})
+
+    with pytest.raises(PanelError) as exc:
+        await adapter.query_payment_status(payment(), settings=SETTINGS)
+    assert exc.value.kind == kind
+
+
+async def test_query_payment_status_rejects_an_authority_mismatch(gateway):
+    gateway(**{"inquiry.json": (200, {"data": {"status": "VERIFIED", "authority": "OTHER"}})})
+    with pytest.raises(PanelError) as exc:
+        await adapter.query_payment_status(payment(), settings=SETTINGS)
+    assert exc.value.kind == ErrorKind.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    ("http_status", "kind"),
+    [(400, ErrorKind.PERMANENT), (429, ErrorKind.TRANSIENT), (502, ErrorKind.TRANSIENT)],
+)
+async def test_query_payment_status_classifies_http_errors(gateway, http_status, kind):
+    gateway(**{"inquiry.json": (http_status, {"errors": {"code": -12}})})
+    with pytest.raises(PanelError) as exc:
+        await adapter.query_payment_status(payment(), settings=SETTINGS)
+    assert exc.value.kind == kind
+
+
 async def test_status_helpers_are_passthrough():
-    assert await adapter.query_payment_status(payment(status="pending"), settings={}) == "pending"
     assert adapter.normalize_status("x") == "x"
     assert adapter.name == "zarinpal" and adapter.requires_review is False
 

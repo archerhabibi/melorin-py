@@ -92,6 +92,7 @@ async def run(session: AsyncSession, payload: dict) -> str:
     payment = await session.get(Payment, payment_id)
     if payment is None or str(payment.receipt_file_id) != file_id or not is_pending(payment):
         return STALE  # the receipt was replaced, the payment is gone, or an earlier delivery already did the work
+    store_id = payment.store_id  # plain value: rollback below expires ORM instances in an AsyncSession
     fo = await session.get(FileObject, payment.receipt_file_id)
     if fo is None:
         await _finish(session, payment, {"state": SKIPPED, "reason": "file_missing"})
@@ -102,14 +103,31 @@ async def run(session: AsyncSession, payload: dict) -> str:
     if engine is None:
         await _finish(session, payment, {"state": SKIPPED, "reason": "engine_off"})
         return SKIPPED
-    if not await _budget_left(payment.store_id, engine):
-        inc("melorin_receipt_ocr_total", result="budget")
-        await _finish(session, payment, {"state": SKIPPED, "reason": "daily_budget"})
+    storage_key, content_type = fo.storage_key, fo.content_type or ""
+    await session.rollback()  # no transaction, no row lock across storage I/O or OCR work
+    data = await get_storage().get(storage_key)
+    safe, unsafe_reason = receipt_ocr.image_ocr_safety(data, content_type)
+    if not safe:
+        # The receipt remains available to a human reviewer. Re-lock and re-check the file identity so an
+        # older outbox delivery cannot overwrite the state of a replacement receipt.
+        payment = await session.get(Payment, payment_id, with_for_update=True, populate_existing=True)
+        if payment is None or str(payment.receipt_file_id) != file_id or not is_pending(payment):
+            await session.rollback()
+            return STALE
+        await _finish(session, payment, {"state": SKIPPED, "reason": unsafe_reason, "engine": engine})
+        inc("melorin_receipt_ocr_total", result="image_rejected")
         return SKIPPED
 
-    storage_key, content_type = fo.storage_key, fo.content_type or ""
-    await session.rollback()  # no transaction, no row lock across the OCR call (it may take 25 s)
-    data = await get_storage().get(storage_key)
+    # Do not consume the per-store paid-vision budget for an image that is unsafe to decode.
+    if not await _budget_left(store_id, engine):
+        payment = await session.get(Payment, payment_id, with_for_update=True, populate_existing=True)
+        if payment is None or str(payment.receipt_file_id) != file_id or not is_pending(payment):
+            await session.rollback()
+            return STALE
+        inc("melorin_receipt_ocr_total", result="budget")
+        await _finish(session, payment, {"state": SKIPPED, "reason": "daily_budget", "engine": engine})
+        return SKIPPED
+
     facts, used = await receipt_ocr.read_receipt(data, content_type, cfg)
 
     payment = await session.get(Payment, payment_id, with_for_update=True, populate_existing=True)

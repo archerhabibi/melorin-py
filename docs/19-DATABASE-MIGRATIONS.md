@@ -23,3 +23,8 @@ The project is unreleased, so migrations 0001-0057 were replaced by one baseline
 ## منابع و ارجاع‌ها / References
 
 - کد و تست‌های مرتبط در `apps/` و `scripts/`؛ سند فهرست: [00](00-DOCUMENTATION-INDEX.md).
+
+
+## Money invariants enforced by the database (PRE-007)
+
+The baseline carries, besides the append-only triggers on `ledger_entries` / `ledger_transactions`: CHECKs `ck_ledger_entries_amount_nonzero`, `ck_ledger_transactions_not_self_reversal`, `ck_payments_amount_positive`, `ck_payments_status_valid` (the `PaymentStatus` values), `ck_wallets_status_valid`; and, on PostgreSQL only, the `DEFERRABLE INITIALLY DEFERRED` constraint trigger `ledger_entries_balanced` that checks at COMMIT that a transaction's entries sum to zero (SQLite unit tests rely on `domain.ledger.validate_balanced`). A new payment status or wallet status therefore needs a baseline edit (pre-release) or a forward migration (after the first real database). Tests: `tests/postgres/test_ledger_db_constraints.py`.

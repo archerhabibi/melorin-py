@@ -38,6 +38,27 @@ for name in (
         if name not in text:
             raise SystemExit(f"guard {name} is not wired into {label}")
 # Phase 6: frontend lint/format/budget must stay wired into CI, and each web app must ship its configs.
+# The stable branch-protection check must aggregate every blocking lane. Otherwise a green
+# backend job could mask a failed PostgreSQL or browser suite while main remains mergeable.
+required_ci_gate = (
+    "  quality-suite:",
+    "  web-e2e:",
+    "  postgres-lane:",
+    "  quality:",
+    "    name: quality",
+    "    if: ${{ always() }}",
+    "    needs: [quality-suite, web-e2e, postgres-lane]",
+    "QUALITY_SUITE: ${{ needs['quality-suite'].result }}",
+    "WEB_E2E: ${{ needs['web-e2e'].result }}",
+    "POSTGRES_LANE: ${{ needs['postgres-lane'].result }}",
+    'test "$QUALITY_SUITE" = success',
+    'test "$WEB_E2E" = success',
+    'test "$POSTGRES_LANE" = success',
+)
+missing_ci_gate = [item for item in required_ci_gate if item not in ci]
+if missing_ci_gate:
+    raise SystemExit(f"required quality aggregate is incomplete: {missing_ci_gate}")
+
 for needle in ("npm run lint", "npm run format:check", "check_bundle_budget.py"):
     if needle not in ci:
         raise SystemExit(f"CI is missing the frontend step: {needle}")

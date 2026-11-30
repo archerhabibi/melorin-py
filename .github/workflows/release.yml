@@ -1,0 +1,33 @@
+name: Release
+# Publishes an immutable, verifiable release when a plain vX.Y.Z tag is pushed (PRE-011). The tag must equal the canonical
+# API version (apps/api/pyproject.toml), so the tag, package, OpenAPI and the installer all name the same build.
+# The release carries get.sh, melorin.sh and SHA256SUMS: users download, verify the checksum and only then run.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Tag must equal the canonical version
+        run: python3 scripts/check_release_version.py "$GITHUB_REF_NAME"
+      - name: Build checksums
+        run: |
+          set -euo pipefail
+          mkdir dist
+          cp get.sh melorin.sh dist/
+          (cd dist && sha256sum get.sh melorin.sh > SHA256SUMS && cat SHA256SUMS)
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" dist/get.sh dist/melorin.sh dist/SHA256SUMS \
+            --title "Melorin $GITHUB_REF_NAME" --verify-tag \
+            --notes "Install: download get.sh and SHA256SUMS from this release, run \`sha256sum -c --ignore-missing SHA256SUMS\`, then \`sudo bash get.sh --ref $GITHUB_REF_NAME\`. See README."
