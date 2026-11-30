@@ -23,11 +23,21 @@ describe('help registry', () => {
     const ids = build()
       .anchors('payments')
       .map((a) => a.id);
-    expect(ids).toEqual(['intro', 'transactions', 'receipts', 'approve-receipt', 'tasks', 'refund']);
+    expect(ids).toEqual(['intro', 'transactions', 'receipts', 'approve-receipt', 'common-tasks', 'refund']);
     expect(build().anchor('payments', 'receipts')?.kind).toBe('tab');
     expect(build().anchor('payments', 'approve-receipt')).toMatchObject({ kind: 'task', parent: 'receipts' });
     expect(build().anchor('orders', 'faq')?.kind).toBe('section');
     expect(build().anchor('payments', 'faq')).toBeUndefined(); // no faq, no anchor
+  });
+
+  it('lets a tab be called `tasks` without clashing with the «common tasks» section', () => {
+    const part = (id, title) => ({ id, title, summary: title, blocks: [{ kind: 'p', text: title }] });
+    const withTabs = { ...orders, tabs: [part('applications', 'درخواست‌ها'), part('tasks', 'اقدامات تکمیلی')] };
+    const r = build([{ topics: [withTabs, payments] }]);
+    expect(r.problems).toEqual([]);
+    expect(r.anchor('orders', 'tasks')?.kind).toBe('tab');
+    expect(r.anchor('orders', 'common-tasks')?.kind).toBe('section');
+    expect(r.titleOf('orders', 'tasks')).toContain('اقدامات تکمیلی');
   });
 
   it('spells link targets', () => {

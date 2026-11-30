@@ -26,12 +26,13 @@ export interface AnchorInfo {
 }
 
 /** Section anchors every topic can be linked by. */
-export const SECTION_ANCHORS = ['intro', 'tasks', 'faq', 'pitfalls'] as const;
+// `common-tasks` (not `tasks`): a screen may have a tab called `tasks` (reseller-applications), and tab ids share the anchor space.
+export const SECTION_ANCHORS = ['intro', 'common-tasks', 'faq', 'pitfalls'] as const;
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export const SECTION_TITLE: Record<(typeof SECTION_ANCHORS)[number], string> = {
   intro: 'معرفی',
-  tasks: 'کارهای رایج',
+  'common-tasks': 'کارهای رایج',
   faq: 'پرسش‌های پرتکرار',
   pitfalls: 'اشتباهات رایج',
 };
@@ -108,7 +109,7 @@ export function anchorsOf(e: Entity): AnchorInfo[] {
     out.push({ id: p.id, kind: 'part', title: p.title, part: p });
     tasks(p.tasks, p.id, 'part');
   });
-  out.push({ id: 'tasks', kind: 'section', title: SECTION_TITLE.tasks });
+  out.push({ id: 'common-tasks', kind: 'section', title: SECTION_TITLE['common-tasks'] });
   tasks(t.tasks);
   if (t.faq?.length) out.push({ id: 'faq', kind: 'section', title: SECTION_TITLE.faq });
   if (t.pitfalls?.length) out.push({ id: 'pitfalls', kind: 'section', title: SECTION_TITLE.pitfalls });

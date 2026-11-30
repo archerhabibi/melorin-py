@@ -263,8 +263,8 @@ function TopicView({ topic, target, perms, role, onOpenScreen, onNavigate, idPre
               </div>
             </section>
           )}
-          <section id={`${idPrefix}-tasks`}>
-            <h3 className="help-h3">{SECTION_TITLE.tasks}</h3>
+          <section id={`${idPrefix}-common-tasks`}>
+            <h3 className="help-h3">{SECTION_TITLE['common-tasks']}</h3>
             <Tasks tasks={topic.tasks} folds={folds} idPrefix={idPrefix} />
           </section>
           {topic.parts?.length ? (
@@ -335,7 +335,7 @@ function GuideView({ guide, target, onNavigate, idPrefix }: ViewerProps & { guid
         <Blocks blocks={guide.blocks} />
         {guide.tasks?.length ? (
           <section>
-            <h3 className="help-h3">{SECTION_TITLE.tasks}</h3>
+            <h3 className="help-h3">{SECTION_TITLE['common-tasks']}</h3>
             <Tasks tasks={guide.tasks} folds={folds} idPrefix={idPrefix} />
           </section>
         ) : null}
