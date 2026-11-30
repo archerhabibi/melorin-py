@@ -130,7 +130,8 @@ describe('ReportsView', () => {
   it('shows the SOLD traffic volume honestly: never a usage figure that Melorin does not have', async () => {
     mockApi();
     render(<ReportsView api={{ base: '' }} toast={vi.fn()} />);
-    const card = (await screen.findByText('وضعیت عملیاتی اکنون')).closest('section,div[class*="card"],article') ?? document.body;
+    const card =
+      (await screen.findByText('وضعیت عملیاتی اکنون')).closest('section,div[class*="card"],article') ?? document.body;
     expect(within(card).getByText('حجم فروخته‌شده (اکانت‌های فعال)')).toBeTruthy();
     expect(within(card).getByText(/۵ GB/)).toBeTruthy();
     expect(screen.queryByText('مصرف ترافیک فعال‌ها')).toBeNull();
