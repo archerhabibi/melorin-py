@@ -48,7 +48,15 @@ const payload = (over = {}) => ({
   ],
   heatmap: { weekday_hour: heat, peak: { weekday: 1, hour: 21, count: 4 }, week_starts: 'monday' },
   attention_orders: 1,
-  vpn: { by_status: [], active: 9, expiring_7d: 2, traffic_used_bytes: 1024, traffic_limit_bytes: 4096 },
+  // Melorin owns no usage: the API returns the SOLD volume of active accounts and null for usage (traffic_source: 'sold').
+  vpn: {
+    by_status: [],
+    active: 9,
+    expiring_7d: 2,
+    traffic_used_bytes: null,
+    traffic_limit_bytes: 5 * 1024 ** 3,
+    traffic_source: 'sold',
+  },
   tickets: { by_status: [], open: 3 },
   users_total: 40,
   truncated: false,
@@ -117,6 +125,17 @@ describe('ReportsView', () => {
     render(<ReportsView api={{ base: '' }} toast={vi.fn()} />);
     expect((await screen.findAllByText('فروشی ثبت نشده')).length).toBeGreaterThan(0);
     expect(screen.getByText('سفارشی در این بازه ثبت نشده.')).toBeTruthy();
+  });
+
+  it('shows the SOLD traffic volume honestly: never a usage figure that Melorin does not have', async () => {
+    mockApi();
+    render(<ReportsView api={{ base: '' }} toast={vi.fn()} />);
+    const card = (await screen.findByText('وضعیت عملیاتی اکنون')).closest('section,div[class*="card"],article') ?? document.body;
+    expect(within(card).getByText('حجم فروخته‌شده (اکانت‌های فعال)')).toBeTruthy();
+    expect(within(card).getByText(/۵ GB/)).toBeTruthy();
+    expect(screen.queryByText('مصرف ترافیک فعال‌ها')).toBeNull();
+    // a unit-less "۰ B از ..." would claim zero usage
+    expect(document.body.textContent).not.toMatch(/۰ B از/);
   });
 
   it('reports a failed load without crashing', async () => {

@@ -146,10 +146,9 @@ export function ReportsTables({ data, cur, dim }: Pick<ReportModel, 'data' | 'cu
               {[
                 ['اکانت فعال', fmt(data.vpn.active)],
                 ['انقضا تا ۷ روز', fmt(data.vpn.expiring_7d)],
-                [
-                  'مصرف ترافیک فعال‌ها',
-                  `${fmtBytes(data.vpn.traffic_used_bytes)}${data.vpn.traffic_limit_bytes ? ` از ${fmtBytes(data.vpn.traffic_limit_bytes)}` : ''}`,
-                ],
+                // Melorin owns no usage (the panel does): what it knows is the volume SOLD to active accounts, so that is
+                // what the card says. A "usage" figure here would read as a real "0 B of ..." (the API returns null).
+                ['حجم فروخته‌شده (اکانت‌های فعال)', fmtBytes(data.vpn.traffic_limit_bytes)],
                 ['تیکت باز', fmt(data.tickets.open)],
                 ['سفارش نیازمند توجه', fmt(data.attention_orders)],
                 ['کاربر فعال', fmt(data.users_total)],
