@@ -184,18 +184,6 @@ export function UpstreamSettings({ ub, setUb, err, show }: { ub?: Json; setUb?: 
                 placeholder={UB_RENEW.success_words[0]}
               />
             </Field>
-            <Field
-              label="بازه‌ی انتظار پس از تایید"
-              error={show('settle_window') || undefined}
-              hint="اگر بعد از زدن تایید پاسخی نیامد، تا این مدت دوباره پرداخت نمی‌شود (به‌جای آن وضعیت اکانت خوانده می‌شود)"
-            >
-              <NumInput
-                value={ub.r.settle_window ?? ''}
-                onChange={r('settle_window')}
-                suffix="ثانیه"
-                placeholder={String(UB_RENEW.settle_window)}
-              />
-            </Field>
           </>
         )}
       </Fold>

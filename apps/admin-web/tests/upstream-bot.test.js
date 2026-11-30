@@ -40,7 +40,7 @@ describe('config round trip', () => {
         t: { service_button: 'سرویس ویژه', menu_buy: UB_TEXT.menu_buy, link_button: '  ' },
         n: { status_ttl: '120', step_timeout: String(UB_NUM.step_timeout) },
         renewOn: false,
-        r: { renew_button: 'تمدید', settle_window: '900' },
+        r: { renew_button: 'تمدید' },
         rWords: ['انجام شد', ' '],
       }),
     );
@@ -48,7 +48,7 @@ describe('config round trip', () => {
       max_price: 100000,
       service_button: 'سرویس ویژه',
       status_ttl: 120,
-      renew: { enabled: false, renew_button: 'تمدید', settle_window: 900, success_words: ['انجام شد'] },
+      renew: { enabled: false, renew_button: 'تمدید', success_words: ['انجام شد'] },
     });
   });
 
@@ -120,9 +120,9 @@ describe('ubValidate', () => {
     );
     expect(Object.keys(e).sort()).toEqual(['delivery_timeout', 'plans', 'start_command', 'status_ttl']);
   });
-  it('ignores renew settings while renewal is off', () => {
-    expect(ubValidate(ok({ renewOn: false, r: { settle_window: '0' } }), false)).toEqual({});
-    expect(ubValidate(ok({ renewOn: true, r: { settle_window: '0' } }), false).settle_window).toBeTruthy();
+  it('has no settle_window setting: the API stopped reading it, so a stored legacy value is only carried along', () => {
+    expect(ubValidate(ok({ renewOn: true, r: { settle_window: '0' } }), false)).toEqual({});
+    expect('settle_window' in ubBuildConfig(ok({ renewOn: true, r: { settle_window: '900' } })).renew).toBe(false);
   });
 });
 

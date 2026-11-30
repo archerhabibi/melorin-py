@@ -21,16 +21,8 @@ export const UB_RENEW: Rec = {
   confirm_button: 'تایید تمدید',
   cancel_button: 'برگشت',
   success_words: ['با موفقیت تمدید'],
-  settle_window: 600,
 };
-export const UB_RENEW_KEYS = [
-  'enabled',
-  'renew_button',
-  'confirm_button',
-  'cancel_button',
-  'success_words',
-  'settle_window',
-];
+export const UB_RENEW_KEYS = ['enabled', 'renew_button', 'confirm_button', 'cancel_button', 'success_words'];
 // Config keys the form owns. Everything else stays in the advanced JSON box so a save never drops it.
 export const UB_KEYS = [...Object.keys(UB_TEXT), ...Object.keys(UB_NUM), 'max_price', 'plans', 'renew', 'verify_tls'];
 
@@ -46,7 +38,7 @@ export const emptyUb = () => ({
   n: {} as Rec, // numeric overrides by config key
   plans: [] as Rec[], // [{traffic_gb, months, label}] as strings
   renewOn: true,
-  r: {} as Rec, // renew text / settle_window overrides
+  r: {} as Rec, // renew button text overrides
   rWords: [] as string[], // renew.success_words override ([] = default)
   rRest: {} as Rec, // renew keys the form has no field for
 });
@@ -94,8 +86,6 @@ export function ubFromPanel(p: Json) {
   ub.renewOn = r.enabled !== false;
   for (const k of ['renew_button', 'confirm_button', 'cancel_button'])
     if (typeof r[k] === 'string' && r[k] && r[k] !== UB_RENEW[k]) ub.r[k] = r[k];
-  if (r.settle_window != null && Number(r.settle_window) !== UB_RENEW.settle_window)
-    ub.r.settle_window = String(r.settle_window);
   if (
     Array.isArray(r.success_words) &&
     r.success_words.length &&
@@ -130,8 +120,6 @@ export function ubBuildConfig(ub: Json) {
   }
   const words = ub.rWords.map((w: Json) => w.trim()).filter(Boolean);
   if (words.length && words.join('\u0000') !== UB_RENEW.success_words.join('\u0000')) renew.success_words = words;
-  const sw = latin(ub.r.settle_window ?? '').trim();
-  if (sw !== '' && Number(sw) !== UB_RENEW.settle_window) renew.settle_window = Number(sw);
   cfg.renew = renew;
   return cfg;
 }
@@ -166,9 +154,6 @@ export function ubValidate(ub: Json, withCreds: Json) {
     const v = latin(ub.n[k] ?? '').trim();
     if (v !== '' && !(Number(v) >= lo && Number(v) <= hi)) e[k] = `عددی بین ${lo} و ${hi} ثانیه`;
   }
-  const sw = latin(ub.r.settle_window ?? '').trim();
-  if (ub.renewOn && sw !== '' && !(Number(sw) >= 1 && Number(sw) <= 86400))
-    e.settle_window = 'عددی بین ۱ و ۸۶۴۰۰ ثانیه';
   const bad = ub.plans.findIndex((p: Json) => {
     const gb = Number(latin(p.traffic_gb)),
       mo = Number(latin(p.months));
