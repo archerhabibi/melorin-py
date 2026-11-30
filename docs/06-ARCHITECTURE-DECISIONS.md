@@ -499,6 +499,199 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-11-30 03:38 UTC - Claude - other, api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(wallet): read-only ledger audit and daily audit job (PRE-007) - ledger_audit checks balanced transactions, wallet balance == sum(entries) and exact reversal negation; ledger_audit_job logs LEDGER AUDIT FAILED on findings. Covered on SQLite and on real PostgreSQL after concurrent refunds.
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (10):** `CHANGELOG.md`, `apps/api/melorin/modules/wallet/service.py`, `apps/api/melorin/worker/arq_app.py`, `apps/api/melorin/worker/jobs.py`, `apps/api/melorin/worker/jobs_payments.py`, `apps/api/tests/postgres/test_refund_concurrency_postgres.py`, `apps/api/tests/service/test_ledger_audit.py`, `apps/api/tests/unit/test_job_wrapper_uniform.py` (+2 more)
+- **Ref:** `11e857c`
+
+### 2026-11-30 03:36 UTC - Claude - other, db, api  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(db): enforce ledger and payment invariants in PostgreSQL (PRE-007) - CHECKs for non-zero ledger lines, no self-reversal, positive payment amounts and known payment/wallet statuses, plus a deferred constraint trigger that rejects any unbalanced ledger transaction at COMMIT. Verified on real Pos…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (8):** `CHANGELOG.md`, `apps/api/alembic/versions/0001_initial_baseline.py`, `apps/api/melorin/kernel/models/payments.py`, `apps/api/melorin/kernel/models/wallet.py`, `apps/api/tests/postgres/test_ledger_db_constraints.py`, `apps/api/tests/postgres/test_migration_baseline.py`, `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`, `docs/19-DATABASE-MIGRATIONS.md`
+- **Ref:** `7ac3826`
+
+### 2026-11-30 03:25 UTC - Claude - ci-deploy, other, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(release): tag-gated release workflow with checksums and verified install docs (PRE-011) - release.yml publishes get.sh, melorin.sh and SHA256SUMS for plain vX.Y.Z tags after check_release_version.py proves tag == canonical API version. READMEs now document download -> sha256sum -c -> get.sh --…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (7):** `.github/workflows/release.yml`, `CHANGELOG.md`, `README.fa.md`, `README.md`, `apps/api/tests/unit/test_release_version_guard.py`, `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`, `scripts/check_release_version.py`
+- **Ref:** `3969a8f`
+
+### 2026-11-29 19:32 UTC - Claude - other, api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(payments): periodic reconciliation of gateway payments without callback (PRE-006) - payment_inquiry_reconcile_job runs a read-only provider inquiry for old pending gateway payments. Only the shared verify path (handle_callback) can credit, once; FAILED closes the payment; REVERSED/unknown/stal…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (9):** `CHANGELOG.md`, `apps/api/melorin/modules/payments/service.py`, `apps/api/melorin/worker/arq_app.py`, `apps/api/melorin/worker/jobs.py`, `apps/api/melorin/worker/jobs_payments.py`, `apps/api/tests/service/test_payment_inquiry_reconcile.py`, `apps/api/tests/unit/test_job_wrapper_uniform.py`, `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md` (+1 more)
+- **Ref:** `ef10a6b`
+
+### 2026-11-29 19:32 UTC - Claude - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test(payments): use a structurally valid PNG in the OCR settings test - The OCR image-dimension guard (PRE-009) rejects headers whose size it cannot read, so the old 20-byte filler made the vision engine skip and the test fail on the branch.
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/unit/test_receipt_ocr_settings.py`
+- **Ref:** `e0e7a91`
+
+### 2026-11-29 19:16 UTC - Claude - api, tests, shared  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(release): derive API version from pyproject as single source (PRE-010) - app.version and OpenAPI info.version were hardcoded 1.0.0 while the package declared 0.1.0. melorin._version now reads [project].version; a unit test asserts pyproject, app and the committed OpenAPI snapshot agree.
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `apps/api/melorin/_version.py`, `apps/api/melorin/app.py`, `apps/api/tests/unit/test_version_single_source.py`, `packages/api-client/openapi.json`
+- **Ref:** `a268767`
+
+### 2026-11-29 17:49 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): record deferred license decision
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`
+- **Ref:** `e07a759`
+
+### 2026-11-29 17:48 UTC - archerhabibi - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(payments): validate Zarinpal inquiry response code
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/melorin/modules/payments/adapters/zarinpal.py`, `apps/api/tests/adapters/test_zarinpal_adapter_contract.py`
+- **Ref:** `fe00aec`
+
+### 2026-11-29 17:47 UTC - archerhabibi - api  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** style(payments): simplify OCR image parser dispatch
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/melorin/modules/payments/receipt_ocr.py`
+- **Ref:** `43ffce4`
+
+### 2026-11-29 17:46 UTC - archerhabibi - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test(payments): use a valid PNG fixture for receipt OCR
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/http/test_bank_sms_auto_verify.py`
+- **Ref:** `4063f71`
+
+### 2026-11-29 17:44 UTC - archerhabibi - api, other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(payments): allow common 12 MP phone receipt dimensions
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/api/melorin/modules/payments/receipt_ocr.py`, `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`, `audit/reports/integrations/REPORT.md`
+- **Ref:** `8278d85`
+
+### 2026-11-29 17:43 UTC - archerhabibi - api  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(payments): retain store id before OCR rollback
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/melorin/modules/payments/ocr_job.py`
+- **Ref:** `e4f77fb`
+
+### 2026-11-29 17:42 UTC - archerhabibi - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(payments): normalize OCR image header escape sequences
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/melorin/modules/payments/receipt_ocr.py`, `apps/api/tests/unit/test_receipt_ocr_image_limits.py`
+- **Ref:** `a6f307f`
+
+### 2026-11-29 17:42 UTC - archerhabibi - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(payments): correct OCR image signature byte literals
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/melorin/modules/payments/receipt_ocr.py`, `apps/api/tests/unit/test_receipt_ocr_image_limits.py`
+- **Ref:** `c2d0df2`
+
+### 2026-11-29 17:42 UTC - archerhabibi - api, tests, other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(payments): bound receipt OCR image dimensions
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (6):** `apps/api/melorin/modules/payments/ocr_job.py`, `apps/api/melorin/modules/payments/receipt_ocr.py`, `apps/api/tests/unit/test_receipt_ocr_image_limits.py`, `audit/AUDIT-TRACKER.md`, `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`, `audit/reports/integrations/REPORT.md`
+- **Ref:** `4dff0d5`
+
+### 2026-11-29 17:37 UTC - archerhabibi - api, tests, other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(payments): query Zarinpal transaction state via inquiry API
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (5):** `apps/api/melorin/modules/payments/adapters/zarinpal.py`, `apps/api/tests/adapters/test_zarinpal_adapter_contract.py`, `audit/AUDIT-TRACKER.md`, `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`, `audit/reports/integrations/REPORT.md`
+- **Ref:** `06b619c`
+
+### 2026-11-29 16:53 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): record security policy remediation
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`
+- **Ref:** `5b756d4`
+
+### 2026-11-29 16:53 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(security): add private vulnerability reporting policy
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `SECURITY.md`
+- **Ref:** `5cbc4d6`
+
+### 2026-11-29 16:52 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): record prelaunch review and CI gate decision
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `audit/AUDIT-TRACKER.md`
+- **Ref:** `37d34e7`
+
+### 2026-11-29 16:52 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): index the prelaunch architecture review
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `audit/README.md`
+- **Ref:** `1392a9c`
+
+### 2026-11-29 16:52 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): add prelaunch architecture and release readiness review
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`
+- **Ref:** `15bec40`
+
+### 2026-11-29 16:49 UTC - archerhabibi - scripts  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** ci: correct aggregate gate guard matching
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `scripts/check_quality_config.py`
+- **Ref:** `e7ef0b8`
+
+### 2026-11-29 16:48 UTC - archerhabibi - scripts  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** ci: guard the aggregate required quality check
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `scripts/check_quality_config.py`
+- **Ref:** `30e069d`
+
+### 2026-11-29 16:48 UTC - archerhabibi - ci-deploy  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** ci: make quality the aggregate required release gate
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `.github/workflows/ci.yml`
+- **Ref:** `f8c95e1`
+
+
 ### 2026-11-29 15:46 UTC - Claude - bot  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
