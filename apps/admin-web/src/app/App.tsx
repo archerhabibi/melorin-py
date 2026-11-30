@@ -25,8 +25,8 @@ import { Nav } from './AdminNavigation.tsx';
 const HelpPanel = lazy(() => import('../help/HelpPanel.tsx'));
 const HelpCenter = lazy(() => import('../help/HelpCenter.tsx'));
 const searchHelpItems = async (q: string) => {
-  const { searchHelp, targetOf } = await import('../help/search.ts');
-  return searchHelp(q, 6).map((hit) => ({
+  const { searchHelpNear, targetOf } = await import('../help/search.ts');
+  return searchHelpNear(q, 6).map((hit) => ({
     name: hit.entry.title,
     hint: `راهنما · ${hit.entry.crumb}`,
     Icon: BookOpen,

@@ -3,6 +3,8 @@
 //   - Arabic ي ك, آ/أ/إ, ZWNJ, digits (Persian / Arabic-Indic / Latin) and diacritics are folded, so «سفارش‌ها» finds «سفارش ها».
 //   - every query word must match (prefix of a word) somewhere in an entry; titles outweigh keywords outweigh body text.
 //   - when nothing matches, words are corrected against the vocabulary (edit distance) and the search runs once more.
+//   - `nearby()` is the fallback for a longer question that still finds nothing: entries that match SOME of the words,
+//     the ones matching most first (a person typing «کوپن چندبار» should still land on the coupons screen).
 import { plainText } from './inline.ts';
 import { registry as defaultRegistry } from './registry.ts';
 import type { Registry } from './registry.ts';
@@ -49,6 +51,8 @@ export interface SearchHit {
   entry: SearchEntry;
   score: number;
   snippet: string;
+  /** true for a fallback hit that matches only some of the query's words (see `nearby`) */
+  near?: boolean;
 }
 
 const KIND_BOOST: Record<EntryKind, number> = {
@@ -101,7 +105,10 @@ export const targetOf = ({ entry }: SearchHit): { slug: string; anchor?: string 
 export interface SearchIndex {
   entries: SearchEntry[];
   vocab: Set<string>;
+  /** Every word must match (after one spelling correction). */
   search(query: string, limit?: number): SearchHit[];
+  /** Fallback: entries that match some of the words of a multi-word query, most matched words first. */
+  nearby(query: string, limit?: number): SearchHit[];
 }
 
 export function buildIndex(reg: Registry = defaultRegistry): SearchIndex {
@@ -187,17 +194,22 @@ export function buildIndex(reg: Registry = defaultRegistry): SearchIndex {
 
   const hasPrefix = (list: string[], q: string) => list.some((w) => w.startsWith(q));
 
+  /** How well one query word matches one entry (0 = not at all). */
+  const wordScore = (e: SearchEntry, q: string, tw: string[], kw: string[], bw: string[]): number => {
+    if (tw.includes(q)) return 40;
+    if (hasPrefix(tw, q)) return 28;
+    if (kw.includes(q)) return 24;
+    if (hasPrefix(kw, q)) return 18;
+    if (bw.includes(q)) return 8;
+    if (hasPrefix(bw, q)) return 5;
+    if (q.length >= 3 && e.b.includes(q)) return 2;
+    return 0;
+  };
+
   const scoreEntry = (e: SearchEntry, qs: string[], tw: string[], kw: string[], bw: string[]): number => {
     let score = 0;
     for (const q of qs) {
-      let s = 0;
-      if (tw.includes(q)) s = 40;
-      else if (hasPrefix(tw, q)) s = 28;
-      else if (kw.includes(q)) s = 24;
-      else if (hasPrefix(kw, q)) s = 18;
-      else if (bw.includes(q)) s = 8;
-      else if (hasPrefix(bw, q)) s = 5;
-      else if (q.length >= 3 && e.b.includes(q)) s = 2;
+      const s = wordScore(e, q, tw, kw, bw);
       if (s === 0) return 0; // every word must match
       score += s;
     }
@@ -223,6 +235,63 @@ export function buildIndex(reg: Registry = defaultRegistry): SearchIndex {
       if (score > 0) hits.push({ entry: e, score, snippet: snippetOf(e, qs) });
     }
     return hits.sort((a, b) => b.score - a.score).slice(0, limit);
+  };
+
+  /** Question words and fillers that say nothing about the subject: «چطور کوپن را بسازم» is about «کوپن». */
+  const FILLER = new Set(
+    [
+      'چطور',
+      'چگونه',
+      'چرا',
+      'چه',
+      'برای',
+      'این',
+      'است',
+      'هست',
+      'نیست',
+      'کنم',
+      'کنید',
+      'میشه',
+      'میشود',
+      'یک',
+      'همه',
+    ].map(normalizeFa),
+  );
+  /** A word that matches only inside a longer word of the body (score 2) is too weak to suggest anything. */
+  const NEAR_MIN = 5;
+
+  const runNear = (qs: string[], limit: number): SearchHit[] => {
+    const need = qs.filter((q) => q.length >= 3 && !FILLER.has(q));
+    if (need.length < 2) return [];
+    const hits: (SearchHit & { matched: number })[] = [];
+    for (const e of entries) {
+      const tw = words(e.t);
+      const kw = words(e.k);
+      const bw = words(e.b);
+      let matched = 0;
+      let sum = 0;
+      const got: string[] = [];
+      for (const q of need) {
+        const s = wordScore(e, q, tw, kw, bw);
+        if (s >= NEAR_MIN) {
+          matched++;
+          sum += s;
+          got.push(q);
+        }
+      }
+      if (matched === 0) continue;
+      hits.push({
+        entry: e,
+        score: sum * KIND_WEIGHT[e.kind] + KIND_BOOST[e.kind],
+        snippet: snippetOf(e, got),
+        near: true,
+        matched,
+      });
+    }
+    return hits
+      .sort((a, b) => b.matched - a.matched || b.score - a.score)
+      .slice(0, limit)
+      .map(({ matched: _matched, ...hit }) => hit);
   };
 
   const correct = (q: string): string => {
@@ -252,6 +321,9 @@ export function buildIndex(reg: Registry = defaultRegistry): SearchIndex {
       const fixed = qs.map(correct);
       return fixed.join(' ') === qs.join(' ') ? [] : run(fixed, limit);
     },
+    nearby(query, limit = 8) {
+      return runNear(words(normalizeFa(query)), limit);
+    },
   };
 }
 
@@ -276,3 +348,21 @@ let shared: SearchIndex | undefined;
 /** The index of the real registry (built once, on first use). */
 export const helpIndex = (): SearchIndex => (shared ??= buildIndex());
 export const searchHelp = (query: string, limit?: number): SearchHit[] => helpIndex().search(query, limit);
+
+/** Fewer exact hits than this and the nearest entries are listed after them. */
+const FEW_EXACT = 3;
+
+/**
+ * What a search box shows: the exact hits first; when there are only a few (or none) for a longer question, the nearest
+ * entries after them, flagged `near`, so a natural question never ends on one odd hit or on an empty list.
+ */
+export function searchWithFallback(index: SearchIndex, query: string, limit = 30): SearchHit[] {
+  const exact = index.search(query, limit);
+  if (exact.length >= FEW_EXACT) return exact;
+  const key = (h: SearchHit) => `${h.entry.kind}|${h.entry.slug}|${h.entry.anchor ?? ''}|${h.entry.term ?? ''}`;
+  const seen = new Set(exact.map(key));
+  const near = index.nearby(query, 8).filter((h) => !seen.has(key(h)));
+  return [...exact, ...near].slice(0, limit);
+}
+export const searchHelpNear = (query: string, limit?: number): SearchHit[] =>
+  searchWithFallback(helpIndex(), query, limit);

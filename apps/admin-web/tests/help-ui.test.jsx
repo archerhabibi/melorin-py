@@ -99,6 +99,19 @@ describe('help panel', () => {
     expect(heading()).toContain(registry.titleOf('orders'));
   });
 
+  it('suggests the nearest articles, marked as partial matches, when a question has words the help does not use', async () => {
+    at('#/orders');
+    render(<Shell />);
+    await userEvent.keyboard('{F1}');
+    const box = within(panel()).getByRole('combobox', { name: 'جستجو در راهنما' });
+    await userEvent.type(box, 'کوپن چندبار');
+    const hits = await within(panel()).findAllByRole('option');
+    expect(hits.length).toBeGreaterThan(0);
+    expect(within(panel()).getByRole('status')).toHaveTextContent('نزدیک');
+    expect(hits[0]).toHaveTextContent('مطابقت جزئی');
+    expect(hits[0]).toHaveTextContent('کوپن‌ها');
+  });
+
   it('searches in Persian, opens the pick, and clears the search before it closes', async () => {
     at('#/orders');
     render(<Shell />);

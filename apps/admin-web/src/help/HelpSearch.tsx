@@ -1,7 +1,7 @@
 // The search box of the panel and of the Help Center page, with keyboard-navigable results.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
-import { KIND_LABEL, normalizeFa, searchHelp, targetOf } from './search.ts';
+import { KIND_LABEL, normalizeFa, searchHelpNear, targetOf } from './search.ts';
 import type { SearchHit } from './search.ts';
 import type { HelpTarget } from './helpStore.ts';
 
@@ -30,7 +30,8 @@ export function HelpSearch({
   large?: boolean;
 }) {
   const active = query.trim().length > 0;
-  const hits = useMemo(() => (active ? searchHelp(query) : []), [query, active]);
+  const hits = useMemo(() => (active ? searchHelpNear(query) : []), [query, active]);
+  const nearCount = hits.filter((h) => h.near).length;
   const words = useMemo(() => normalizeFa(query).split(' ').filter(Boolean), [query]);
   const [at, setAt] = useState(0);
   const list = useRef<HTMLUListElement>(null);
@@ -87,7 +88,13 @@ export function HelpSearch({
       {active && (
         <>
           <p role="status" className="help-muted help-count">
-            {hits.length ? `${hits.length.toLocaleString('fa-IR')} نتیجه` : 'چیزی پیدا نشد. واژهٔ ساده‌تری بنویسید.'}
+            {!hits.length
+              ? 'چیزی پیدا نشد. واژهٔ ساده‌تری بنویسید.'
+              : nearCount === hits.length
+                ? `نتیجهٔ دقیقی برای همهٔ واژه‌ها نبود؛ ${hits.length.toLocaleString('fa-IR')} مورد نزدیک پیدا شد.`
+                : nearCount
+                  ? `${(hits.length - nearCount).toLocaleString('fa-IR')} نتیجه؛ ${nearCount.toLocaleString('fa-IR')} مورد آخر فقط با بخشی از واژه‌ها مطابقت دارد.`
+                  : `${hits.length.toLocaleString('fa-IR')} نتیجه`}
           </p>
           <ul ref={list} id={`${id}-list`} role="listbox" aria-label="نتیجه‌های جستجو" className="help-results">
             {hits.map((hit, i) => (
@@ -108,7 +115,10 @@ export function HelpSearch({
                   <b>
                     <Marked text={hit.entry.title} words={words} />
                   </b>
-                  <small className="help-crumb">{hit.entry.crumb}</small>
+                  <small className="help-crumb">
+                    {hit.entry.crumb}
+                    {hit.near ? ' · مطابقت جزئی' : ''}
+                  </small>
                   {hit.snippet && (
                     <small>
                       <Marked text={hit.snippet} words={words} />

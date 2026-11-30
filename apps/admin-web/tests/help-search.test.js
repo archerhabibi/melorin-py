@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildIndex, editDistance, normalizeFa } from '../src/help/search.ts';
+import { buildIndex, editDistance, normalizeFa, searchWithFallback } from '../src/help/search.ts';
 import { buildRegistry } from '../src/help/registry.ts';
 import { MODS, NAV } from './helpFixtures.js';
 
@@ -71,6 +71,51 @@ describe('help search', () => {
 
   it('limits the number of hits', () => {
     expect(index.search('رسید', 2).length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('nearby results (fallback for a longer question)', () => {
+  it('keeps the exact search strict and offers the nearest entries separately', () => {
+    expect(index.search('استرداد خودرو')).toEqual([]); // strict: every word must match
+    const near = index.nearby('استرداد خودرو');
+    expect(near.length).toBeGreaterThan(0);
+    expect(near.every((h) => h.near === true)).toBe(true);
+    expect(near[0].entry).toMatchObject({ kind: 'task', anchor: 'refund' });
+  });
+
+  it('ranks entries that match more of the words first', () => {
+    const near = index.nearby('تایید رسید خودرو');
+    expect(near[0].entry).toMatchObject({ slug: 'payments', anchor: 'approve-receipt' });
+  });
+
+  it('does nothing for one word, filler words or words that match nothing', () => {
+    expect(index.nearby('رسید')).toEqual([]);
+    expect(index.nearby('چطور این')).toEqual([]);
+    expect(index.nearby('zzzzzzzz yyyyyyyy')).toEqual([]);
+    expect(index.nearby('')).toEqual([]);
+  });
+
+  it('ignores words that only occur inside longer words (too weak to suggest anything)', () => {
+    expect(index.nearby('ایدار خودرو')).toEqual([]);
+  });
+
+  it('searchWithFallback lists exact hits first and adds near hits only when the exact ones are few', () => {
+    const near = searchWithFallback(index, 'استرداد خودرو');
+    expect(near.length).toBeGreaterThan(0);
+    expect(near.every((h) => h.near)).toBe(true);
+
+    const mixed = searchWithFallback(index, 'تایید رسید');
+    expect(mixed[0].near).toBeUndefined(); // the exact hit stays first
+    const firstNear = mixed.findIndex((h) => h.near);
+    if (firstNear >= 0) expect(mixed.slice(firstNear).every((h) => h.near)).toBe(true); // near hits only after the exact ones
+    const keys = mixed.map((h) => `${h.entry.kind}|${h.entry.slug}|${h.entry.anchor ?? ''}`);
+    expect(new Set(keys).size).toBe(keys.length); // no entry twice
+
+    expect(searchWithFallback(index, 'zzzzzzzz yyyyyyyy')).toEqual([]);
+  });
+
+  it('limits the number of near hits', () => {
+    expect(index.nearby('استرداد خودرو', 1).length).toBeLessThanOrEqual(1);
   });
 });
 
