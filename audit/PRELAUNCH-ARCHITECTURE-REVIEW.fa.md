@@ -166,7 +166,7 @@ Compose شامل سرویس مستقل migration، dependency بر healthcheck،
 
 ### PRE-011 — اسکریپت نصب README به شاخهٔ mutable main وابسته است
 - **شدت: بالا برای نصب عمومی**
-- **وضعیت: تأییدشده از README**
+- **وضعیت: در شاخه اصلاح شد (workflow انتشار + checksum + README)؛ tag واقعی و تست نصب روی VM هنوز باز است**
 - **شواهد:** دستور نصب در هر دو README از `raw.githubusercontent.com/.../main/get.sh` دریافت و بلافاصله اجرا می‌شود.
 - **اثر:** نسخهٔ نصب‌شده قابل تکرار نیست؛ محتوای installer با هر commit روی main تغییر می‌کند، حتی اگر release مستقلی منتشر نشده باشد. کاربر نمی‌تواند بگوید دقیقاً کدام release را نصب کرده و checksum یا signature ثابت برای فایل ندارد.
 - **اقدام لازم:** بعد از انتخاب versioning، installer باید از tag immutable یا Release asset نسخه‌دار دریافت شود. checksum و ترجیحاً signature/provenance برای اسکریپت و imageها منتشر شود. `latest` می‌تواند alias باشد، اما باید به یک release tag مشخص اشاره کند. اجرای `curl | bash` در نهایت یک اعتماد پرقدرت به زنجیرهٔ توزیع است؛ دست‌کم ابتدا دانلود، بررسی checksum/signature و سپس اجرا در مستندات توصیه شود.

@@ -9,6 +9,7 @@ release-oriented summary. The project is pre-release: breaking changes are allow
 ## [Unreleased] - 2026-11-27
 
 ### Prelaunch hardening
+- **Reproducible install (PRE-011).** New `release.yml`: pushing a plain `vX.Y.Z` tag runs `scripts/check_release_version.py` (tag must equal the canonical API version) and publishes a GitHub Release with `get.sh`, `melorin.sh` and `SHA256SUMS`. Both READMEs now show download -> `sha256sum -c` -> `get.sh --ref vX.Y.Z` instead of piping `main`. `get.sh` already refuses moving `main` once a tag exists. No tag has been created yet: tagging `v0.1.0` is the owner's release decision.
 - **API version single source (PRE-010).** `melorin._version` reads `[project].version` from `apps/api/pyproject.toml`; `app.version`, OpenAPI `info.version` and the committed snapshot are `0.1.0` (was a hardcoded `1.0.0`). `tests/unit/test_version_single_source.py` fails on any disagreement.
 - **Gateway payment reconciliation (PRE-006).** New `payment_inquiry_reconcile_job` (every 15 min): read-only provider inquiry for old pending gateway payments; only the shared verify path credits (once); `FAILED` closes the payment; ambiguous/stale cases are flagged `needs_review`; provider errors back off. See docs/15.
 
