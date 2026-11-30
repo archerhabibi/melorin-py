@@ -19,8 +19,8 @@ export interface ViewerProps {
   perms?: string[];
   /** The admin's role key, to point at their column. */
   role?: string | null;
-  /** «برو به این صفحه» */
-  onOpenScreen: (slug: string, tab?: string) => void;
+  /** «برو به این صفحه»; without it (the help of a page before sign-in) the button is not shown. */
+  onOpenScreen?: (slug: string, tab?: string) => void;
   onNavigate: (target: HelpTarget) => void;
   /** Prefix of the DOM ids: the panel and the page can be on screen together. */
   idPrefix: string;
@@ -194,7 +194,7 @@ function TopicView({ topic, target, perms, role, onOpenScreen, onNavigate, idPre
             دسترسی شما: {ACCESS_SYMBOL[mine]}
           </span>
         )}
-        {mine !== '-' && (
+        {mine !== '-' && onOpenScreen && (
           <button type="button" className="btn btn-g" onClick={() => onOpenScreen(topic.slug, tab?.id)}>
             <ExternalLink size={13} aria-hidden="true" />
             {tab ? `رفتن به تب «${tab.title}»` : 'رفتن به این صفحه'}

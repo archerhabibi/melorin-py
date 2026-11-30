@@ -143,6 +143,14 @@ describe('AdminAuth help without a session', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('offers no link to the Help Center or to a screen: both would lead nowhere without a session', async () => {
+    render(<AdminAuth base="" onSuccess={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'ورود نمی‌شود؟' }));
+    const panel = await screen.findByRole('dialog', { name: 'راهنما' });
+    expect(panel.querySelector('a[href^="#/help"]')).toBeNull();
+    expect(panel.querySelector('footer')).toBeNull();
+  });
+
   it('closes the help when the sign-in screen goes away, so it never covers the dashboard', async () => {
     const { unmount } = render(<AdminAuth base="" onSuccess={() => {}} />);
     await userEvent.click(screen.getByRole('button', { name: 'ورود نمی‌شود؟' }));

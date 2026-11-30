@@ -272,7 +272,7 @@ export default function AdminAuth({ base, onSuccess }: { base?: string; onSucces
       </section>
       {help.open && (
         <Suspense fallback={null}>
-          <HelpPanel />
+          <HelpPanel standalone />
         </Suspense>
       )}
     </main>

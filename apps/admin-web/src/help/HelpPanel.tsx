@@ -34,12 +34,18 @@ export function useMediaQuery(query: string) {
 export interface HelpPanelProps {
   perms?: string[];
   role?: string | null;
+  /**
+   * Opened before sign-in (the sign-in and invitation pages). Nothing in it may leave the page the visitor is on: the
+   * invitation token and the half-finished set-up live in that page's memory and URL, so the links to the Help Center,
+   * the «go to the screen» buttons and the F1 hint (the shell's keys are not there) are not shown.
+   */
+  standalone?: boolean;
 }
 
 const titleOf = (t: HelpTarget) =>
   t.slug === 'glossary' ? 'واژه‌نامه' : (registry.titleOf(t.slug, t.anchor) ?? 'راهنما');
 
-function Body({ perms, role, docked }: HelpPanelProps & { docked: boolean }) {
+function Body({ perms, role, docked, standalone }: HelpPanelProps & { docked: boolean }) {
   const s = useHelpState();
   const [query, setQuery] = useState('');
   const scroller = useRef<HTMLDivElement>(null);
@@ -77,15 +83,17 @@ function Body({ perms, role, docked }: HelpPanelProps & { docked: boolean }) {
           <small>راهنما</small>
           <span>{titleOf(target)}</span>
         </h2>
-        <a
-          className="btn btn-g !px-2"
-          href={helpHref(target.slug, target.anchor)}
-          aria-label="نمایش در مرکز راهنما"
-          title="نمایش تمام‌صفحه در مرکز راهنما"
-          onClick={closeHelp}
-        >
-          <Maximize2 size={15} aria-hidden="true" />
-        </a>
+        {!standalone && (
+          <a
+            className="btn btn-g !px-2"
+            href={helpHref(target.slug, target.anchor)}
+            aria-label="نمایش در مرکز راهنما"
+            title="نمایش تمام‌صفحه در مرکز راهنما"
+            onClick={closeHelp}
+          >
+            <Maximize2 size={15} aria-hidden="true" />
+          </a>
+        )}
         <button
           type="button"
           className="btn btn-g !px-2"
@@ -114,24 +122,30 @@ function Body({ perms, role, docked }: HelpPanelProps & { docked: boolean }) {
             perms={perms}
             role={role}
             onNavigate={navigate}
-            onOpenScreen={(slug, tab) => {
-              leave();
-              void openScreen(slug, tab);
-              // keep following the admin to where the button took them
-              if (docked) openHelp(null);
-            }}
+            onOpenScreen={
+              standalone
+                ? undefined
+                : (slug, tab) => {
+                    leave();
+                    void openScreen(slug, tab);
+                    // keep following the admin to where the button took them
+                    if (docked) openHelp(null);
+                  }
+            }
           />
         </HelpNavContext.Provider>
       </div>
-      <footer className="help-foot">
-        <a href={HELP_PATH} onClick={closeHelp}>
-          <BookOpen size={14} aria-hidden="true" />
-          مرکز راهنما و همهٔ آموزش‌ها
-        </a>
-        <span className="help-foot-keys">
-          باز و بسته: <kbd dir="ltr">F1</kbd> یا <kbd dir="ltr">?</kbd>
-        </span>
-      </footer>
+      {!standalone && (
+        <footer className="help-foot">
+          <a href={HELP_PATH} onClick={closeHelp}>
+            <BookOpen size={14} aria-hidden="true" />
+            مرکز راهنما و همهٔ آموزش‌ها
+          </a>
+          <span className="help-foot-keys">
+            باز و بسته: <kbd dir="ltr">F1</kbd> یا <kbd dir="ltr">?</kbd>
+          </span>
+        </footer>
+      )}
     </>
   );
 }
