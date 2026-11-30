@@ -139,6 +139,14 @@ describe('ReportsView', () => {
     expect(document.body.textContent).not.toMatch(/۰ B از/);
   });
 
+  it('says that only the attention count follows the chosen range and store (the rest of the live card does not)', async () => {
+    mockApi();
+    render(<ReportsView api={{ base: '' }} toast={vi.fn()} />);
+    expect(await screen.findByText('سفارش نیازمند توجه در این بازه')).toBeTruthy();
+    expect(screen.queryByText('سفارش نیازمند توجه')).toBeNull();
+    expect(screen.getByText(/مستقل از بازه و فروشگاه، به‌جز/)).toBeTruthy();
+  });
+
   it('reports a failed load without crashing', async () => {
     mockApi((p) => json({ detail: 'x' }, 500));
     render(<ReportsView api={{ base: '' }} toast={vi.fn()} />);

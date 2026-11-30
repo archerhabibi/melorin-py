@@ -210,7 +210,8 @@ export default function ReportsView({ api, toast }: { api?: Json; toast: Toast }
         </span>
         <span>
           <Ticket size={11} className="ml-1 inline" aria-hidden="true" />
-          «کاربران جدید» و «وضعیت عملیاتی» به انتخاب فروشگاه وابسته نیستند.
+          «کاربران جدید» و «وضعیت عملیاتی اکنون» به انتخاب فروشگاه وابسته نیستند (به‌جز «سفارش نیازمند توجه در این
+          بازه»).
         </span>
       </p>
     </div>

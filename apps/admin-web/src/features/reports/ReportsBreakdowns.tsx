@@ -136,7 +136,7 @@ export function ReportsTables({ data, cur, dim }: Pick<ReportModel, 'data' | 'cu
         </Card>
         <Card
           title="وضعیت عملیاتی اکنون"
-          hint="لحظه‌ای؛ به بازه و فروشگاه انتخابی وابسته نیست"
+          hint="لحظه‌ای و مستقل از بازه و فروشگاه، به‌جز «سفارش نیازمند توجه در این بازه»"
           right={<Server size={18} className="text-[var(--mu)]" aria-hidden="true" />}
         >
           {!data ? (
@@ -150,7 +150,8 @@ export function ReportsTables({ data, cur, dim }: Pick<ReportModel, 'data' | 'cu
                 // what the card says. A "usage" figure here would read as a real "0 B of ..." (the API returns null).
                 ['حجم فروخته‌شده (اکانت‌های فعال)', fmtBytes(data.vpn.traffic_limit_bytes)],
                 ['تیکت باز', fmt(data.tickets.open)],
-                ['سفارش نیازمند توجه', fmt(data.attention_orders)],
+                // counted from the orders CREATED in the chosen range (and store): unlike the other cells it is not live
+                ['سفارش نیازمند توجه در این بازه', fmt(data.attention_orders)],
                 ['کاربر فعال', fmt(data.users_total)],
               ].map(([t, v]) => (
                 <div key={t} className="rounded-xl bg-[var(--mb)] p-3">
