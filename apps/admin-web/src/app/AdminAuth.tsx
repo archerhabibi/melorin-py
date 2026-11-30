@@ -1,7 +1,8 @@
 import type { ChangeEvent, KeyboardEvent, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
-import { CircleAlert, ShieldAlert } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { CircleAlert, LifeBuoy, ShieldAlert } from 'lucide-react';
 import { setTokens } from '../api/auth.ts';
+import { closeHelp, openHelp, useHelpState } from '../help/helpStore.ts';
 import { PasswordInput, ThemeButton } from '../shared/ui.tsx';
 import { GoogleSignInButton, useGoogleConfig } from '../features/auth/GoogleSignIn.tsx';
 import {
@@ -19,6 +20,9 @@ interface TokenReply {
   is_admin?: boolean;
   [key: string]: unknown;
 }
+
+// The help is downloaded only when somebody asks for it; the sign-in guide needs no session (it is static text).
+const HelpPanel = lazy(() => import('../help/HelpPanel.tsx'));
 
 // Renders its children (divider + button + hint) only when Google sign-in is enabled for the admin panel.
 function GoogleGate({ children }: { children?: ReactNode }) {
@@ -80,6 +84,9 @@ export default function AdminAuth({ base, onSuccess }: { base?: string; onSucces
   const [totp, setTotp] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<LoginFailure | null>(null);
+  const help = useHelpState();
+  // the panel belongs to this screen: it must not stay open over the dashboard after a successful sign-in
+  useEffect(() => closeHelp, []);
 
   const credentialsBad = failure?.area === 'credentials';
   const totpBad = failure?.area === 'totp';
@@ -252,7 +259,22 @@ export default function AdminAuth({ base, onSuccess }: { base?: string; onSucces
 
         {/* Sign in with Google (official button). Admin sign-in still needs the TOTP code, so it unlocks once the code is typed. */}
         <GoogleSignInButtonBlock totpReady={totp.length >= 6} busy={busy} onCredential={handleGoogleCredential} />
+
+        <button
+          type="button"
+          className="mt-5 flex w-full items-center justify-center gap-2 text-xs font-bold text-[var(--mu)] hover:text-[var(--ac)]"
+          aria-haspopup="dialog"
+          onClick={() => openHelp({ slug: 'login-and-recovery' })}
+        >
+          <LifeBuoy size={14} aria-hidden="true" />
+          ورود نمی‌شود؟
+        </button>
       </section>
+      {help.open && (
+        <Suspense fallback={null}>
+          <HelpPanel />
+        </Suspense>
+      )}
     </main>
   );
 }
