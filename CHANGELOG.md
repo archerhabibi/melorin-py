@@ -9,7 +9,7 @@ release-oriented summary. The project is pre-release: breaking changes are allow
 ## [Unreleased] - 2026-11-30
 
 ### Admin panel: Help Center («راهنما»)
-- **Persian help for every page, tab and drawer** of the web admin panel: 26 topics (one per menu entry, with each hub tab and each drawer explained on its own), 9 guides (getting started, how the system works, roles and access, money flow, daily routine, troubleshooting, shortcuts, security, reseller journey) and a glossary of the terms the panel shows. Each topic has what-it-is, field/status tables, step-by-step common tasks, FAQ, pitfalls and the role access matrix.
+- **Persian help for every page, tab and drawer** of the web admin panel: 26 topics (one per menu entry, with each hub tab and each drawer explained on its own), 10 guides (getting started, how the system works, roles and access, money flow, daily routine, troubleshooting, sign-in and access recovery, shortcuts, security, reseller journey) and a glossary of the terms the panel shows. Each topic has what-it-is, field/status tables, step-by-step common tasks, FAQ, pitfalls and the role access matrix.
 - **Reachable from anywhere:** the «راهنما» button in the top bar, `?` / `F1` (help of the current page and tab, or of the open drawer), the «راهنمای این بخش» button beside hub tabs, the full page `#/help`, and Persian search (`Ctrl K`). Deep links: `#/help?topic=<slug>&anchor=<id>`.
 - **Cannot rot silently:** `tests/help-content` fails on a menu entry, `?tab=` value or `<Drawer>` without help and checks every quoted «label» against the real UI text. Content schema and authoring rules: `apps/admin-web/src/help/README.md`; design notes in docs/09.
 
