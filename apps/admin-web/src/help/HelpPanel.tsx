@@ -128,7 +128,7 @@ function Body({ perms, role, docked }: HelpPanelProps & { docked: boolean }) {
           <BookOpen size={14} aria-hidden="true" />
           مرکز راهنما و همهٔ آموزش‌ها
         </a>
-        <span>
+        <span className="help-foot-keys">
           باز و بسته: <kbd dir="ltr">F1</kbd> یا <kbd dir="ltr">?</kbd>
         </span>
       </footer>

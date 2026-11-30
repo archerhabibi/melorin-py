@@ -102,6 +102,12 @@ html[data-help-docked] .help-aware {
   font-size: 0.72rem;
   color: var(--mu);
 }
+/* The F1 / ? shortcut hint means nothing on a touch screen without a keyboard. */
+@media (hover: none) and (pointer: coarse) {
+  .help-foot-keys {
+    display: none;
+  }
+}
 .help-foot a {
   display: inline-flex;
   align-items: center;
