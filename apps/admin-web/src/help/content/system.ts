@@ -1,6 +1,7 @@
 // Help content: menu group «سیستم و امنیت» (settings, Telegram buttons, channel join, audit, admin team, my account).
 // Authoring rules: ../README.md
 import type { HelpTopic } from '../types.ts';
+import { PASSWORD_RULES_HEAD, PASSWORD_RULES_ROWS } from '../passwordRules.ts';
 
 export const topics: HelpTopic[] = [
   {
@@ -932,18 +933,8 @@ export const topics: HelpTopic[] = [
       {
         kind: 'table',
         title: 'قواعد رمز جدید (سرور آن‌ها را به همین ترتیب می‌سنجد)',
-        head: ['قاعده', 'یعنی چه'],
-        rows: [
-          ['طول', 'دست‌کم ۱۲ و حداکثر ۱۲۸ نویسه.'],
-          ['تکراری نباشد', 'فقط تکرار یک یا دو نویسه مجاز نیست؛ مثل `aaaaaaaaaaaa` یا `121212121212`.'],
-          [
-            'ایمیل در آن نباشد',
-            'اگر بخش قبل از @ ایمیل‌تان دست‌کم ۴ نویسه است، رمز نباید آن را (با هر حرف‌بزرگ و کوچکی) داشته باشد.',
-          ],
-          ['رایج نباشد', 'رمزهای بسیار رایج (مثل `password1234`) پذیرفته نمی‌شوند.'],
-          ['ترکیب', 'دست‌کم سه نوع از این چهار نوع: حرف کوچک، حرف بزرگ، عدد، نماد.'],
-          ['تازه باشد', 'با رمز فعلی یکی نباشد.'],
-        ],
+        head: PASSWORD_RULES_HEAD,
+        rows: [...PASSWORD_RULES_ROWS, ['تازه باشد', 'با رمز فعلی یکی نباشد.']],
       },
       {
         kind: 'statuses',
