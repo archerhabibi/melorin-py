@@ -94,6 +94,10 @@ export const KIND_LABEL: Record<EntryKind, string> = {
   pitfall: 'نکته',
 };
 
+/** Where a hit leads: a glossary line opens the glossary on its term, everything else its topic / anchor. */
+export const targetOf = ({ entry }: SearchHit): { slug: string; anchor?: string } =>
+  entry.term ? { slug: 'glossary', anchor: entry.term } : { slug: entry.slug, anchor: entry.anchor };
+
 export interface SearchIndex {
   entries: SearchEntry[];
   vocab: Set<string>;

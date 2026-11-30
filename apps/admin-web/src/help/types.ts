@@ -50,6 +50,10 @@ export interface HelpPart {
   tasks?: HelpTask[];
   /** Permission area when it differs from the topic's (e.g. the store hub tabs). */
   area?: string;
+  /** Tabs only: other `?tab=` values that also belong to this tab (sub-tabs inside it). */
+  urlTabs?: string[];
+  /** Drawers only: query parameters of the URL that open it (`#/panels?detail=<id>`). */
+  urlParams?: string[];
   keywords?: string[];
 }
 

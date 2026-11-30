@@ -22,6 +22,7 @@ export interface AnchorInfo {
   task?: HelpTask;
   /** the tab / part a task belongs to */
   parent?: string;
+  parentKind?: 'tab' | 'part';
 }
 
 /** Section anchors every topic can be linked by. */
@@ -89,8 +90,10 @@ export function entityTexts(e: Entity): string[] {
 /** The anchors of an entity in reading order: section anchors, tabs, parts, tasks (of the topic, then of each tab / part). */
 export function anchorsOf(e: Entity): AnchorInfo[] {
   const out: AnchorInfo[] = [];
-  const tasks = (list: HelpTask[] | undefined, parent?: string) =>
-    (list ?? []).forEach((task) => out.push({ id: task.id, kind: 'task', title: task.title, task, parent }));
+  const tasks = (list: HelpTask[] | undefined, parent?: string, parentKind?: 'tab' | 'part') =>
+    (list ?? []).forEach((task) =>
+      out.push({ id: task.id, kind: 'task', title: task.title, task, parent, parentKind }),
+    );
   if (e.kind === 'guide') {
     tasks(e.guide.tasks);
     return out;
@@ -99,11 +102,11 @@ export function anchorsOf(e: Entity): AnchorInfo[] {
   out.push({ id: 'intro', kind: 'section', title: SECTION_TITLE.intro });
   (t.tabs ?? []).forEach((p) => {
     out.push({ id: p.id, kind: 'tab', title: p.title, part: p });
-    tasks(p.tasks, p.id);
+    tasks(p.tasks, p.id, 'tab');
   });
   (t.parts ?? []).forEach((p) => {
     out.push({ id: p.id, kind: 'part', title: p.title, part: p });
-    tasks(p.tasks, p.id);
+    tasks(p.tasks, p.id, 'part');
   });
   out.push({ id: 'tasks', kind: 'section', title: SECTION_TITLE.tasks });
   tasks(t.tasks);

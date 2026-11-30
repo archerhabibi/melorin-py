@@ -97,7 +97,7 @@ function DialogBody({ d, close }: { d?: Json; close?: Json }) {
   const cancel = () => done(d.kind === 'p' ? null : d.kind === 'n' ? undefined : false);
   const ref = useDialog(cancel);
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" {...backdropProps(cancel)}>
+    <div className="help-aware fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" {...backdropProps(cancel)}>
       <div
         ref={ref}
         tabIndex={-1}

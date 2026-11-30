@@ -2,7 +2,8 @@ import { label } from '../shared/ui.tsx';
 import { sectionAllowed } from './adminAccess.ts';
 import type { Permissions } from './adminAccess.ts';
 import type { Json } from '../shared/types.ts';
-import { groups } from './adminNav.ts';
+import { groups, HELP_SECTION } from './adminNav.ts';
+import { BookOpen } from 'lucide-react';
 
 export function Nav({
   section,
@@ -63,6 +64,16 @@ export function Nav({
             ))}
           </div>
         ))}
+      <div className="border-t border-white/10 pt-3">
+        <button
+          onClick={() => go(HELP_SECTION)}
+          aria-current={section === HELP_SECTION ? 'page' : undefined}
+          className={`navb ${section === HELP_SECTION ? 'on' : ''}`}
+        >
+          <BookOpen size={18} />
+          <span>راهنما و آموزش</span>
+        </button>
+      </div>
     </nav>
   );
 }

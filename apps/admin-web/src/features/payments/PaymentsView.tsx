@@ -7,6 +7,9 @@
 //   gateways     «درگاه‌ها»     card and Zarinpal details of the main store                      (GatewaysTab)
 // Deep links: #/payments (transactions), #/payments?tab=receipts|sms|gateways. The tabs that need attention carry a badge,
 // so an urgent item is visible from any tab.
+import { replaceHash } from '../../shared/location.ts';
+import { SCREEN_TABS } from '../../app/screenTabs.ts';
+import { HelpButton } from '../../help/HelpButton.tsx';
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { useCall } from '../../api/api.ts';
 import { Segmented, num } from '../../shared/kit.tsx';
@@ -20,7 +23,7 @@ const ReceiptsTab = lazy(() => import('./ReceiptsTab.tsx'));
 const BankSmsPanel = lazy(() => import('./BankSmsPanel.tsx'));
 const GatewaysTab = lazy(() => import('./GatewaysTab.tsx'));
 
-const TABS = ['transactions', 'receipts', 'sms', 'gateways'] as const;
+const TABS = SCREEN_TABS.payments;
 type Tab = (typeof TABS)[number];
 const HINT: Record<Tab, string> = {
   transactions: 'رسیدهای منتظر تصمیم، پیگیری تراکنش‌ها و استرداد',
@@ -53,20 +56,19 @@ export default function PaymentsView({ api, toast }: { api?: Json; toast: Toast 
 
   const pick = (v: Tab) => {
     setTab(v);
-    // replaceState: switching tabs adds no history entry
-    window.history.replaceState(
-      null,
-      '',
-      `${window.location.pathname}${window.location.search}#/payments${v === 'transactions' ? '' : `?tab=${v}`}`,
-    );
+    // switching tabs adds no history entry
+    replaceHash(`#/payments${v === 'transactions' ? '' : `?tab=${v}`}`);
   };
   const badge = (n: number) => n > 0 && <b className="num mr-1.5">{num(n)}</b>;
 
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="text-xl font-extrabold">پرداخت‌ها</h2>
-        <p className="mt-1 text-xs text-[var(--mu)]">{HINT[tab]}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-extrabold">پرداخت‌ها</h2>
+          <p className="mt-1 text-xs text-[var(--mu)]">{HINT[tab]}</p>
+        </div>
+        <HelpButton label="راهنمای این تب" />
       </div>
       <Segmented
         label="بخش پرداخت‌ها"

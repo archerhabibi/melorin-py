@@ -1,4 +1,7 @@
 import { Segmented } from '../../shared/kit.tsx';
+import { replaceHash } from '../../shared/location.ts';
+import { SCREEN_TABS } from '../../app/screenTabs.ts';
+import { HelpButton } from '../../help/HelpButton.tsx';
 import type { ReactNode } from 'react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useCall } from '../../api/api.ts';
@@ -318,7 +321,7 @@ function Integrations({ api, toast, part }: { api?: Json; toast: Toast; part: 'i
   );
 }
 
-const SETTINGS_TABS = ['integrations', 'security', 'login', 'advanced'];
+const SETTINGS_TABS: readonly string[] = SCREEN_TABS.settings;
 const settingsTabFromHash = () => {
   const q = typeof window === 'undefined' ? '' : window.location.hash.split('?')[1] || '';
   const t = new URLSearchParams(q).get('tab') ?? '';
@@ -330,11 +333,7 @@ export default function Settings({ api, toast }: { api?: Json; toast: Toast }) {
   const [tab, setTab] = useState(settingsTabFromHash);
   const pick = (v: string) => {
     setTab(v);
-    window.history.replaceState(
-      null,
-      '',
-      `${window.location.pathname}${window.location.search}#/settings${v === 'integrations' ? '' : `?tab=${v}`}`,
-    );
+    replaceHash(`#/settings${v === 'integrations' ? '' : `?tab=${v}`}`);
   };
   const flags = useList(api, '/api/v1/admin/feature-flags', toast);
   const [obj, setObj] = useState<Rec>({});
@@ -370,17 +369,20 @@ export default function Settings({ api, toast }: { api?: Json; toast: Toast }) {
   const rawSettings = Object.entries(obj).filter(([k]) => !['card.info', 'gateway.zarinpal'].includes(k));
   return (
     <div className="space-y-5">
-      <Segmented
-        label="بخش تنظیمات"
-        value={tab}
-        onChange={pick}
-        options={[
-          ['integrations', 'پشتیبان‌گیری و ایمیل'],
-          ['security', 'امنیت دسترسی ادمین'],
-          ['login', 'روش‌های ورود'],
-          ['advanced', 'پیشرفته'],
-        ]}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Segmented
+          label="بخش تنظیمات"
+          value={tab}
+          onChange={pick}
+          options={[
+            ['integrations', 'پشتیبان‌گیری و ایمیل'],
+            ['security', 'امنیت دسترسی ادمین'],
+            ['login', 'روش‌های ورود'],
+            ['advanced', 'پیشرفته'],
+          ]}
+        />
+        <HelpButton label="راهنمای این تب" />
+      </div>
       {(tab === 'integrations' || tab === 'security') && <Integrations key={tab} api={api} toast={toast} part={tab} />}
       {tab === 'login' && (
         <Suspense fallback={<div className="skel h-44" />}>

@@ -9,6 +9,8 @@
 //   bots      «ربات‌ها»          bot key -> store bindings
 // Each tab keeps its own permission area (SECTION_AREA of the section it came from), so a role sees only what it may open.
 // Deep link: #/stores?tab=resellers.
+import { replaceHash } from '../../shared/location.ts';
+import { HelpButton } from '../../help/HelpButton.tsx';
 import type { LazyExoticComponent, ReactNode } from 'react';
 import { lazy, Suspense, useState } from 'react';
 import { sectionAllowed } from '../../app/adminAccess.ts';
@@ -33,7 +35,7 @@ const StoreBotsView = lazy(() => import('./StoreBotsView.tsx'));
 
 type HubView = LazyExoticComponent<(p: { api?: HubApi; toast: Toast }) => ReactNode>;
 // tab id -> [label, section key used for the permission check, component]
-const TAB_DEFS: [string, string, string, HubView][] = [
+export const TAB_DEFS: [string, string, string, HubView][] = [
   ['stores', 'فروشگاه‌ها', 'فروشگاه‌ها', StoresView],
   ['resellers', 'پروفایل نماینده', 'نمایندگان', ResellersView],
   ['panels', 'دسترسی پنل', 'اپراتور پنل فروشگاه', PanelAdminsView],
@@ -73,19 +75,18 @@ export default function StoreHubView({ api, toast }: { api?: HubApi; toast: Toas
   const [tab, setTab] = useState(() => tabFromHash(ids));
   const pick = (v: string) => {
     setTab(v);
-    // replaceState: switching tabs adds no history entry
-    window.history.replaceState(
-      null,
-      '',
-      `${window.location.pathname}${window.location.search}#/stores${v === ids[0] ? '' : `?tab=${v}`}`,
-    );
+    // switching tabs adds no history entry
+    replaceHash(`#/stores${v === ids[0] ? '' : `?tab=${v}`}`);
   };
   const active = tabs.find(([id]) => id === tab) ?? tabs[0];
   if (!active) return null;
   const View = active[3];
   return (
     <div className="space-y-5">
-      <h2 className="text-lg font-extrabold">مدیریت فروشگاه‌ها و نمایندگان</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-extrabold">مدیریت فروشگاه‌ها و نمایندگان</h2>
+        <HelpButton label="راهنمای این تب" />
+      </div>
       {GROUPS.map(([gid, caption]) => {
         const own = tabs.filter(([id]) => TAB_GROUP[id] === gid);
         if (!own.length) return null;

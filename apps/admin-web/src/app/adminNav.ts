@@ -101,4 +101,10 @@ export const groups: [string, [string, LucideIcon, string][], string?][] = [
 ];
 export const flat = groups.flatMap(([, items]) => items);
 // The hash may carry deep-link params (#/panels?id=<id>); only the path picks the section. No legacy aliases: Melorin has never been released.
-export const fromHash = () => (flat.find((x) => `#/${x[2]}` === window.location.hash.split('?')[0]) || flat[0])[0];
+/** The Help Center is not a menu entry (every role may read it); it is reached from the header, the menu foot and F1. */
+export const HELP_SECTION = 'مرکز راهنما';
+export const fromHash = () => {
+  const path = window.location.hash.split('?')[0];
+  if (path === '#/help') return HELP_SECTION;
+  return (flat.find((x) => `#/${x[2]}` === path) || flat[0])[0];
+};

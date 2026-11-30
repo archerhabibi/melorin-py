@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { replaceHash } from '../../shared/location.ts';
 import { typedClient } from '../../api/api.ts';
 import { confirmDialog } from '../../shared/ui.tsx';
 import { clearParam, health, memberIds, saveGroupPanels, useHashParams, useInfra } from '../panel-operations/infra.tsx';
@@ -320,12 +321,7 @@ export default function PanelsView({ api, toast }: { api?: Json; toast: Toast })
     setOnly('');
     setGroupF('');
     setProductF('');
-    if (window.location.hash.includes('?'))
-      window.history.replaceState(
-        null,
-        '',
-        `${window.location.pathname}${window.location.search}${window.location.hash.split('?')[0]}`,
-      );
+    if (window.location.hash.includes('?')) replaceHash(window.location.hash.split('?')[0]);
   };
 
   return (
