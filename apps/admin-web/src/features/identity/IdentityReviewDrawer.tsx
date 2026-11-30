@@ -52,6 +52,7 @@ export function ReviewDrawer({
   const open = r.status === 'open';
   return (
     <Drawer
+      help={{ slug: 'identity', anchor: 'review-drawer' }}
       title="بررسی تعارض هویت"
       subtitle={r.email || 'بدون ایمیل'}
       icon={<ProviderTile p={r.provider} />}

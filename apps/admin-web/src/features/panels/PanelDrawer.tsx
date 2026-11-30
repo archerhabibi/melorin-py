@@ -99,6 +99,7 @@ export function PanelDrawer({
     st = panel ? health(panel) : null;
   return (
     <Drawer
+      help={{ slug: 'panels', anchor: 'panel-drawer' }}
       title={edit ? `ویرایش «${panel.name}»` : 'افزودن پنل جدید'}
       subtitle={edit ? `${k.title} · شناسه ${sid(panel.id)}` : 'اتصال یک پنل VPN و تعریف ظرفیت آن در یک مرحله'}
       icon={

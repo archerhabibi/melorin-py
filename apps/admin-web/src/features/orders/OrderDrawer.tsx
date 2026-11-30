@@ -31,6 +31,7 @@ export function OrderDrawer({
   const none = !canRetry && !canReview && !canRefund;
   return (
     <Drawer
+      help={{ slug: 'orders', anchor: 'order-drawer' }}
       title={`سفارش ${o.number}`}
       subtitle={`${store} · ${dt(o.created_at)}`}
       icon={

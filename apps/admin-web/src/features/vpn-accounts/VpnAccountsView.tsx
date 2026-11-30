@@ -338,6 +338,7 @@ function AccountDrawer({
   const placement = placementSummary(a.placement);
   return (
     <Drawer
+      help={{ slug: 'vpn', anchor: 'account-drawer' }}
       title={a.username}
       subtitle={`${a.customer_name || '—'} · ${store}`}
       icon={

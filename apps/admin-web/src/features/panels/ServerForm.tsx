@@ -177,6 +177,7 @@ export function ServerForm({
 
   return (
     <Drawer
+      help={{ slug: 'panels', anchor: 'server-drawer' }}
       title={edit ? `ویرایش «${server.name}»` : 'افزودن مقصد'}
       subtitle={`روی پنل «${panel?.name || '—'}»${edit ? ` · شناسه ${sid(server.id)}` : ''}`}
       icon={

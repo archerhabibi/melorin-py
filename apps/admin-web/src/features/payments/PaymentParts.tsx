@@ -214,6 +214,7 @@ export function PaymentDrawer({
   );
   return (
     <Drawer
+      help={{ slug: 'payments', anchor: 'payment-drawer' }}
       title="جزئیات پرداخت"
       subtitle={`${prov(p.provider).label} · ${sid(p.id)}`}
       busy={busy}

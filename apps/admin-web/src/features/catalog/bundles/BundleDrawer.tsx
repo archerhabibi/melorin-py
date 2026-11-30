@@ -117,6 +117,7 @@ export function GroupDrawer({
   const noServer = f.panel_ids.filter((id: Json) => !idx.panelStat(id).n);
   return (
     <Drawer
+      help={{ slug: 'bundles', anchor: 'bundle-drawer' }}
       title={edit ? `ویرایش «${group.name}»` : 'افزودن بسته فروش VPN'}
       subtitle={edit ? `${num(group.sold_count || 0)} فروش ثبت‌شده` : 'نام، پنل‌ها و قیمت پکیج‌ها'}
       icon={

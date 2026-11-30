@@ -253,6 +253,7 @@ export function TargetWizard({
   };
   return (
     <Drawer
+      help={{ slug: 'panels', anchor: 'target-wizard' }}
       title="ساخت مقصد از روی انتخاب‌ها"
       subtitle={`روی پنل «${panel.name}»`}
       icon={

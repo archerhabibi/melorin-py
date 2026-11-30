@@ -69,6 +69,7 @@ export function ServerImport({
   };
   return (
     <Drawer
+      help={{ slug: 'panels', anchor: 'server-import' }}
       title="ورود دسته‌جمعی مقصد"
       subtitle={`روی پنل «${panel.name}»`}
       icon={
