@@ -92,6 +92,7 @@ export function InviteDrawer({
   return (
     <Drawer
       title="دعوت ادمین جدید"
+      help={{ slug: 'admin-team', anchor: 'invite-drawer' }}
       subtitle="او با لینک یک‌بارمصرف رمز و ورود دومرحله‌ای خودش را می‌سازد"
       icon={<UserPlus size={20} className="text-[var(--ac)]" />}
       dirty={Boolean(f.email || f.name)}

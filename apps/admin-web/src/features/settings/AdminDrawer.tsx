@@ -147,6 +147,7 @@ export function AdminDrawer({
   return (
     <Drawer
       title={admin.display_name || admin.email}
+      help={{ slug: 'admin-team', anchor: 'admin-drawer' }}
       subtitle={admin.email}
       icon={<Avatar name={admin.display_name || admin.email} tone={ROLE_TONE[admin.role ?? ''] || 'mu'} size={40} />}
       dirty={dirty}
