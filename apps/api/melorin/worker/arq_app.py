@@ -19,6 +19,7 @@ from melorin.worker.jobs import (
     receipt_grace_job,
     refund_recovery_job,
     payment_inquiry_reconcile_job,
+    ledger_audit_job,
     daily_report_job,
     expiry_job,
     near_expiry_job,
@@ -126,6 +127,7 @@ class WorkerSettings:
         receipt_grace_job,
         refund_recovery_job,
         payment_inquiry_reconcile_job,
+        ledger_audit_job,
         identity_auto_link_job,
         reseller_auto_verify_job,
         reseller_identity_recheck_job,
@@ -135,6 +137,8 @@ class WorkerSettings:
         cron(poll_tick, second=set(range(0, 60, 2)), unique=True),
         # 20:30 UTC = 00:00 Tehran: the nightly Event Center report of the day that just ended.
         cron(daily_report_job, hour=20, minute=30, unique=True),
+        # 20:50 UTC = 00:20 Tehran: read-only ledger audit (PRE-007); an error log means money does not add up.
+        cron(ledger_audit_job, hour=20, minute=50, unique=True),
         cron(store_digest_job, hour=17, minute=0, unique=True),
         cron(panel_health_job, minute=set(range(0, 60, 2)), unique=True),
         cron(panel_settings_drift_job, minute=25, unique=True),

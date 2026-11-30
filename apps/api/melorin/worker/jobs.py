@@ -37,6 +37,7 @@ from melorin.worker.jobs_payments import (
     receipt_grace_job,
     refund_recovery_job,
     payment_inquiry_reconcile_job,
+    ledger_audit_job,
 )
 from melorin.worker.jobs_reports import (
     daily_report_job,
@@ -68,6 +69,7 @@ __all__ = [
     "receipt_grace_job",
     "refund_recovery_job",
     "payment_inquiry_reconcile_job",
+    "ledger_audit_job",
     "daily_report_job",
     "store_digest_job",
 ]

@@ -96,6 +96,8 @@ async def test_concurrent_refunds_call_the_gateway_once_and_reverse_the_wallet_o
                 select(func.count()).select_from(LedgerTransaction).where(LedgerTransaction.payment_id == payment_id)
             )
             assert reversals == 2  # the top-up and exactly one reversal
+            audit = await wallet.ledger_audit(s)  # PRE-007: the read-only reconciler is clean after real concurrent money movement
+            assert audit["ok"] is True, audit
 
 
 async def test_repeated_refund_after_success_is_a_noop_on_real_locks(monkeypatch):

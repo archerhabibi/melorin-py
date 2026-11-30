@@ -280,3 +280,8 @@ API errors: `REFUND_IN_PROGRESS` (409, live lease), `REFUND_MANUAL_REVIEW` (409)
 ## منابع و ارجاع‌ها / References
 
 - کد و تست‌های مرتبط در `apps/` و `scripts/`؛ سند فهرست: [00](00-DOCUMENTATION-INDEX.md).
+
+
+## Ledger audit (read-only)
+
+`wallet.ledger_audit(session)` is the executable invariant check: every transaction sums to zero, every wallet `balance` equals the sum of its ledger entries, and every reversal is the exact negation of the transaction it reverses. `ledger_audit_job` runs it daily at 20:50 UTC (00:20 Tehran); any finding is logged at ERROR level as `LEDGER AUDIT FAILED` with the offending ids - alert on that line. The audit never writes or corrects anything: a finding is a manual-review item. On PostgreSQL the first invariant is also enforced at COMMIT by the `ledger_entries_balanced` trigger (docs/19).

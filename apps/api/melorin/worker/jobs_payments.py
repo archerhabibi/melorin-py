@@ -95,3 +95,23 @@ async def payment_inquiry_reconcile_job(ctx=None):
         if out["verified"] or out["failed"] or out["needs_review"]:
             log.warning("payment inquiry reconcile: %s", out)
         return out["verified"] + out["failed"] + out["needs_review"]
+
+
+@tracked_job
+async def ledger_audit_job(ctx=None):
+    """Daily read-only ledger check: unbalanced transactions, wallet balance drift, reversal mismatches. Logs an error
+    (alert on it) and returns the number of findings; never writes and never raises."""
+    from melorin.modules.wallet import service as wallet
+
+    async with session_factory()() as s:
+        try:
+            out = await wallet.ledger_audit(s)
+        except (SQLAlchemyError, AppError):
+            await s.rollback()
+            item_failed("ledger_audit_job")
+            log.warning("ledger audit failed", exc_info=True)
+            return 0
+        findings = len(out["unbalanced_transactions"]) + len(out["wallet_drift"]) + len(out["reversal_mismatch"])
+        if findings:
+            log.error("LEDGER AUDIT FAILED: %s", out)
+        return findings

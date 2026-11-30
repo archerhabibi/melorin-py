@@ -130,7 +130,7 @@ Compose شامل سرویس مستقل migration، dependency بر healthcheck،
 
 ### PRE-007 — ممیزی ledger و قیود سطح دیتابیس هنوز کامل اعلام نشده است
 - **شدت: بالا**
-- **وضعیت: قیدهای CHECK و trigger تراز تراکنش در baseline پیاده و روی PostgreSQL واقعی تست شد؛ reconciler فقط‌خواندنی ledger و تست snapshot ارتقایی باز است**
+- **وضعیت: قیدهای CHECK و trigger تراز تراکنش در baseline پیاده و روی PostgreSQL واقعی تست شد؛ reconciler فقط‌خواندنی ledger (`ledger_audit` + job روزانه) هم پیاده شد؛ تست snapshot ارتقایی و zero-difference روی دیتای synthetic حجیم باز است**
 - **شواهد:** `audit/AUDIT-TRACKER.md` بررسی گسترده‌تر ledger reconciliation و CHECK constraintها را برای ادامهٔ کار باز می‌گذارد. گزارش database-finance همچنین اشاره می‌کند بعضی triggerها در migration ساخته می‌شوند و در schemaهای SQLite یا `create_all` تستی وجود ندارند.
 - **اثر:** تست‌هایی که صرفاً با SQLite یا create_all اجرا می‌شوند نمی‌توانند enforcement واقعی PostgreSQL را اثبات کنند. ناسازگاری constraint/trigger بین محیط تست و production می‌تواند رفتار متفاوت، دادهٔ نامعتبر یا گزارش مالی غیرقابل تطبیق ایجاد کند.
 - **اقدام لازم:**
