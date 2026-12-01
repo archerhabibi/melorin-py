@@ -8,6 +8,9 @@ import type { HelpTarget } from './helpStore.ts';
 
 export const HelpNavContext = createContext<(target: HelpTarget) => void>(openHelp);
 
+/** A “label” up to this long stays on one line (about 180px at the help's font size); a longer one may wrap. */
+const SHORT_LABEL = 24;
+
 const spell = (slug: string, anchor?: string) => registry.titleOf(slug, anchor);
 /** The text without markup, for places that cannot hold elements (button labels, aria). */
 export const plain = (text: string) => plainText(text, spell);
@@ -34,7 +37,7 @@ function Tokens({ tokens }: { tokens: InlineToken[] }) {
             );
           case 'ui':
             return (
-              <span key={i} className="help-ui">
+              <span key={i} className={t.v.length <= SHORT_LABEL ? 'help-ui help-ui-short' : 'help-ui'}>
                 {t.v}
               </span>
             );

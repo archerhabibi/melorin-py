@@ -29,6 +29,13 @@ describe('help panel, standalone', () => {
     expect(el.textContent).not.toContain('F1');
   });
 
+  it('does not offer to «go back to the help of what is open»: before sign-in nothing is open', () => {
+    // the panel's context would be the dashboard (the hash names no screen), which is not on the invitee's screen at all
+    openHelp({ slug: 'accept-invite' });
+    render(<HelpPanel standalone />);
+    expect(panel().querySelector('.help-follow')).toBeNull();
+  });
+
   it('still reads like the full help: header, search, tabs of the topic', async () => {
     openHelp({ slug: 'payments' });
     render(<HelpPanel standalone />);
@@ -55,5 +62,13 @@ describe('help panel, standalone', () => {
     expect(el.querySelector('a[href^="#/help"]')).not.toBeNull();
     expect(within(el).getByRole('button', { name: /رفتن به/ })).toBeInTheDocument();
     expect(el.querySelector('footer')).not.toBeNull();
+  });
+
+  it('still offers the way back to the screen the admin is on when the help is opened elsewhere (signed in)', async () => {
+    window.location.hash = '#/orders';
+    resetHelpStore();
+    openHelp({ slug: 'payments' });
+    render(<HelpPanel />);
+    expect(panel().querySelector('.help-follow')).not.toBeNull();
   });
 });

@@ -328,6 +328,10 @@ html[data-help-docked] .help-aware {
   font-weight: 700;
   box-decoration-break: clone;
 }
+/* a short label is one chip: split over two lines it would read as two different buttons */
+.help-ui-short {
+  white-space: nowrap;
+}
 .help-code {
   display: inline-block;
   max-width: 100%;

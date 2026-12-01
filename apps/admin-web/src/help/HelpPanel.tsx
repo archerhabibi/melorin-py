@@ -52,7 +52,8 @@ function Body({ perms, role, docked, standalone }: HelpPanelProps & { docked: bo
   const allowed = (area?: string) => !area || perms === undefined || can(perms, area);
   const context = s.scope ?? screenTarget(s.location, registry, allowed);
   const target = s.target ?? context;
-  const away = s.target !== null && !sameTarget(s.target, context);
+  // before sign-in there is no screen the admin is «on» (the context would be the dashboard), so nothing to follow back to
+  const away = !standalone && s.target !== null && !sameTarget(s.target, context);
   // a new target (or the same one asked for again) starts from a fresh view at the top
   const key = `${target.slug}#${target.anchor ?? ''}#${s.seq}`;
   useEffect(() => {
