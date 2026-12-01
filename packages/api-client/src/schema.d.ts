@@ -111,7 +111,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Audit Log */
+        /**
+         * Audit Log
+         * @description One page of the audit log, newest first: ``{total, items}``.
+         *
+         *     ``total`` counts every event that matches ``action`` (not just this page) so the screen can say how much history is
+         *     still unloaded. ``id`` breaks ties between events with the same timestamp, which keeps pages from overlapping.
+         */
         get: operations["audit_log_api_v1_admin_audit_get"];
         put?: never;
         post?: never;
@@ -11331,6 +11337,8 @@ export interface operations {
         parameters: {
             query?: {
                 action?: string | null;
+                limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -11344,7 +11352,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>[];
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

@@ -382,9 +382,38 @@ async def test_audit_log_can_be_filtered_by_action():
         await c.put(f"{ADMIN}/settings/a.b", headers=h, json={"value": 1})
         await c.put(f"{ADMIN}/feature-flags/f", headers=h, json={"enabled": True})
         everything = (await c.get(f"{ADMIN}/audit", headers=h)).json()
-        assert {"admin.login", "system_setting.updated", "feature_flag.updated"} <= {e["action"] for e in everything}
+        assert {"admin.login", "system_setting.updated", "feature_flag.updated"} <= {e["action"] for e in everything["items"]}
+        assert everything["total"] == len(everything["items"])
         only = (await c.get(f"{ADMIN}/audit", headers=h, params={"action": "feature_flag.updated"})).json()
-        assert [e["action"] for e in only] == ["feature_flag.updated"]
+        assert [e["action"] for e in only["items"]] == ["feature_flag.updated"] and only["total"] == 1
+
+
+async def test_audit_log_pages_are_newest_first_complete_and_never_overlap():
+    async with api_client() as (c, maker, _):
+        h = await _admin(c, maker)
+        for i in range(5):
+            await c.put(f"{ADMIN}/settings/k.{i}", headers=h, json={"value": i})
+        full = (await c.get(f"{ADMIN}/audit", headers=h, params={"limit": 500})).json()
+        assert full["total"] == len(full["items"]) >= 6
+        stamps = [e["created_at"] for e in full["items"]]
+        assert stamps == sorted(stamps, reverse=True)
+        seen: list[str] = []
+        offset = 0
+        while offset < full["total"]:
+            page = (await c.get(f"{ADMIN}/audit", headers=h, params={"limit": 2, "offset": offset})).json()
+            assert page["total"] == full["total"] and 1 <= len(page["items"]) <= 2
+            seen += [e["id"] for e in page["items"]]
+            offset += 2
+        assert seen == [e["id"] for e in full["items"]]  # same events, same order, nothing twice or missing
+        past_end = (await c.get(f"{ADMIN}/audit", headers=h, params={"offset": full["total"]})).json()
+        assert past_end == {"total": full["total"], "items": []}
+
+
+async def test_audit_log_rejects_out_of_range_paging():
+    async with api_client() as (c, maker, _):
+        h = await _admin(c, maker)
+        for params in ({"limit": 0}, {"limit": 501}, {"offset": -1}, {"offset": 2**40}, {"action": "x" * 81}):
+            assert (await c.get(f"{ADMIN}/audit", headers=h, params=params)).status_code == 422, params
 
 
 # --- reports / health -----------------------------------------------------------------------------------------------
