@@ -340,7 +340,12 @@ export default function AuditView({ api }: { api?: Json }) {
         </div>
       )}
       {sel && (
-        <EventDrawer e={sel} actor={actor(sel)} store={storeMap[sel.store_id]?.name} onClose={() => setSelId(null)} />
+        <EventDrawer
+          e={sel}
+          actor={actor(sel)}
+          store={sel.store_id ? storeMap[sel.store_id]?.name : undefined}
+          onClose={() => setSelId(null)}
+        />
       )}
     </div>
   );
