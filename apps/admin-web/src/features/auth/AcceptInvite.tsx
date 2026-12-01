@@ -2,8 +2,9 @@
 // Three quiet steps: check the invite -> scan the authenticator QR code -> choose a password and prove the code.
 // The token lives in the URL fragment (never sent to a server or a log) and in memory only.
 import type { ChangeEvent } from 'react';
-import { useMemo, useState } from 'react';
-import { CheckCircle2, MailWarning, ShieldCheck, Smartphone } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, LifeBuoy, MailWarning, ShieldCheck, Smartphone } from 'lucide-react';
+import { closeHelp, openHelp, useHelpState } from '../../help/helpStore.ts';
 import { PasswordInput, ThemeButton } from '../../shared/ui.tsx';
 import type { AdminEnrollment, AdminInviteInfo } from '../../shared/types.ts';
 
@@ -37,29 +38,51 @@ const post = async (base: string, path: string, body: Record<string, string>) =>
   };
 };
 
-const Shell = ({ children }: { children: React.ReactNode }) => (
-  <main dir="rtl" className="relative grid min-h-screen place-items-center overflow-hidden bg-[var(--nav)] p-6">
-    <div
-      aria-hidden
-      className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-[#f4c95d]/10 blur-3xl"
-    />
-    <div className="absolute left-5 top-5">
-      <ThemeButton />
-    </div>
-    <section className="card rise w-full max-w-md p-8 shadow-2xl">
-      <div className="mb-7 flex items-center gap-3">
-        <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#f4c95d] text-xl font-extrabold text-[#0f1f38]">
-          م
-        </div>
-        <div>
-          <div className="font-extrabold">ملورین</div>
-          <div className="text-xs tracking-[.16em] text-[var(--mu)]">CONTROL ROOM</div>
-        </div>
+// The help is downloaded only when somebody asks for it. It is static text, so it needs no session; opened here it is standalone
+// (no link may leave this page: the one-time token is in the URL and the half-finished set-up in this page's memory).
+const HelpPanel = lazy(() => import('../../help/HelpPanel.tsx'));
+
+const Shell = ({ children }: { children: React.ReactNode }) => {
+  const help = useHelpState();
+  useEffect(() => closeHelp, []);
+  return (
+    <main dir="rtl" className="relative grid min-h-screen place-items-center overflow-hidden bg-[var(--nav)] p-6">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-[#f4c95d]/10 blur-3xl"
+      />
+      <div className="absolute left-5 top-5">
+        <ThemeButton />
       </div>
-      {children}
-    </section>
-  </main>
-);
+      <section className="card rise w-full max-w-md p-8 shadow-2xl">
+        <div className="mb-7 flex items-center gap-3">
+          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#f4c95d] text-xl font-extrabold text-[#0f1f38]">
+            م
+          </div>
+          <div>
+            <div className="font-extrabold">ملورین</div>
+            <div className="text-xs tracking-[.16em] text-[var(--mu)]">CONTROL ROOM</div>
+          </div>
+        </div>
+        {children}
+        <button
+          type="button"
+          className="mt-5 flex w-full items-center justify-center gap-2 text-xs font-bold text-[var(--mu)] hover:text-[var(--ac)]"
+          aria-haspopup="dialog"
+          onClick={() => openHelp({ slug: 'accept-invite' })}
+        >
+          <LifeBuoy size={14} aria-hidden="true" />
+          راهنمای این صفحه
+        </button>
+      </section>
+      {help.open && (
+        <Suspense fallback={null}>
+          <HelpPanel standalone />
+        </Suspense>
+      )}
+    </main>
+  );
+};
 
 const toLogin = () => {
   window.location.hash = '';
