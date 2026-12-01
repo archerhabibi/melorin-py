@@ -499,6 +499,247 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-12-01 12:59 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): event center — debt alerts are plain bold text, not a quoted UI label (the label lock rejected it)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/communication.ts`
+- **Ref:** `d35107c`
+
+### 2026-12-01 12:57 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): event center — what each topic really announces (manual and test orders, the two debt alerts, customer-only ticket messages, errors incl. 5-time outbox failures), nightly report contents, deleted-topic fallback and re-creation
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/communication.ts`
+- **Ref:** `ffe55b1`
+
+### 2026-12-01 12:56 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): tickets — 500-ticket list cap (cards, filters, search), «فوری» counts any non-closed ticket, five fixed quick replies explained, staff reply reopens a closed ticket, 10k/200 char limits, 5 MB image; broadcasts — history shows only the last 30
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/communication.ts`
+- **Ref:** `baf1d0a`
+
+### 2026-12-01 12:38 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): explain the last three unexplained buttons — «نمایش همه سفارش‌ها» (empty orders search), «رفتن به صفحه‌ی ورود» (invalid invitation page), «تلاش دوباره» (target list could not be read from the panel)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/admin-web/src/help/content/guides.ts`, `apps/admin-web/src/help/content/panels.ts`, `apps/admin-web/src/help/content/sales.ts`
+- **Ref:** `8231d15`
+
+### 2026-12-01 12:17 UTC - Claude - ci  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** `npm audit --include=dev --audit-level=critical` (run_quality_gate.sh) fails on a newly published critical advisory in cross-spawn 7.0.0-7.0.6, pulled in only by eslint (dev tooling, Windows-only impact). The lockfiles are identical to main, so main fails the same check when re-run; it is unrelated…
+- **Action:** lockfile-only bump of the one transitive package (3 lines per lockfile, within eslint's ^7 range); no package.json change.
+- **After:** locally in both apps `npm audit --include=dev --audit-level=critical` and `--omit=dev --audit-level=high` report 0 vulnerabilities; admin-web lint, typecheck, format:check and the full vitest suite (63 files / 488 tests) pass; store-web lint and format:check pass. The CI job log was not readable fr…
+- **Files (2):** `apps/admin-web/package-lock.json`, `apps/store-web/package-lock.json`
+- **Ref:** `17a42af`
+
+### 2026-12-01 12:05 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-web): WCAG AA contrast — muted text token --mu and the sidebar group labels reach 4.5:1 (axe found them at 2.2-4.4:1 in the help panel, the help center and the menu)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/admin-web/src/app/AdminNavigation.tsx`, `apps/admin-web/src/styles.css`
+- **Ref:** `c77ab6a`
+
+### 2026-12-01 11:51 UTC - Claude - admin-web  _(auto)_
+- **Before:** tests proved every quoted «label» exists in the product, but not the reverse; a new form field could ship with no help at all (5 controls already had none)
+- **Problem:** target picker (نوع مقصد, حجم و مدت از), wizard test-account toggle, duplicate-receipt policy and the invite link had no help text
+- **Action:** add tests/help-field-coverage.test.js (every Field/Toggle/Segmented label must appear in the help, PENDING ratchet is empty) and document the 5 controls in panels, payments and admin-team help
+- **After:** help-field-coverage, help-content, help-registry, help-search and help-ui tests pass; tsc clean
+- **Files (4):** `apps/admin-web/src/help/content/panels.ts`, `apps/admin-web/src/help/content/sales.ts`, `apps/admin-web/src/help/content/system.ts`, `apps/admin-web/tests/help-field-coverage.test.js`
+- **Ref:** `9f0668d`
+
+### 2026-12-01 11:19 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-web): audit hook uses a real AuditEvent type (typing ratchet back within budget); null store_id no longer indexes the store map
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/admin-web/src/features/settings/AuditView.tsx`, `apps/admin-web/src/features/settings/useAuditPages.ts`
+- **Ref:** `feea356`
+
+### 2026-12-01 11:16 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(admin-web): audit screen loads history in pages — 'N of M loaded' line and «بارگذاری رویدادهای قدیمی‌تر»; help rewritten to match (cap note, new task, KPI meaning)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `apps/admin-web/src/features/settings/AuditView.tsx`, `apps/admin-web/src/features/settings/useAuditPages.ts`, `apps/admin-web/src/help/content/system.ts`, `apps/admin-web/tests/data-screens.test.jsx`
+- **Ref:** `ec3dfd9`
+
+### 2026-12-01 11:13 UTC - Claude - api, tests, shared  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(api): paginate the admin audit log — GET /admin/audit?limit&offset returns {total, items} (newest first, stable tie-break on id); openapi + client types regenerated
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `apps/api/melorin/modules/admin/settings.py`, `apps/api/tests/http/test_admin_ops_http.py`, `packages/api-client/openapi.json`, `packages/api-client/src/schema.d.ts`
+- **Ref:** `c95b0b6`
+
+### 2026-12-01 06:10 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): audit — the 500-event cap also limits the period filter, search and CSV; none of them reaches older events (the help said they did)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/system.ts`
+- **Ref:** `041a832`
+
+### 2026-12-01 06:09 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): store panel access — sub-branding card when the panel is unreachable and when «اعمال روی پنل» stays off
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/stores.ts`
+- **Ref:** `aab5ae4`
+
+### 2026-12-01 06:08 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): orders — action buttons are shown (not greyed out) per status; OCR settings — «ذخیره» also stays off while nothing changed
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/sales.ts`
+- **Ref:** `814c451`
+
+### 2026-12-01 06:05 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): reports — the «بازه‌ی قبلی» comparison exists only for the «فروش» and «سفارش» metrics
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/overview.ts`
+- **Ref:** `4475972`
+
+### 2026-12-01 06:04 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): identity — the 4th KPI card «ادغام خودکار (۳۰ روز)», what an «empty» account means for an auto-merge, and how to read a merge row
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/customers.ts`
+- **Ref:** `1f8d878`
+
+### 2026-12-01 04:59 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): no «back to the help of what is open» box before sign-in; a short UI label stays one chip - Found by looking at the real page in a browser (desktop, mobile, dark): on the sign-in and invitation pages the standalone help offered to go back to the help of «داشبورد» although no screen…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (5):** `apps/admin-web/src/help/HelpPanel.tsx`, `apps/admin-web/src/help/RichText.tsx`, `apps/admin-web/src/help/help.css`, `apps/admin-web/tests/help-richtext.test.jsx`, `apps/admin-web/tests/help-standalone.test.jsx`
+- **Ref:** `259dd7e`
+
+### 2026-12-01 04:56 UTC - Claude - other, docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(admin-help): 11 guides, the invitation page entry point and the standalone help mode (docs/09, CHANGELOG)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `CHANGELOG.md`, `docs/09-ADMIN-UI-ARCHITECTURE.md`
+- **Ref:** `b03cd6a`
+
+### 2026-12-01 04:56 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(admin-help): invitation guide and a help button on the invitation page - An invited admin had no help at all: the Help Center covered only the owner's side. New guide «اولین ورود: پذیرش دعوت‌نامه» (the three steps, what each field is, the password rules shared with My account, the 72 h / one-t…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (5):** `apps/admin-web/src/features/auth/AcceptInvite.tsx`, `apps/admin-web/src/help/content/guides.ts`, `apps/admin-web/src/help/content/system.ts`, `apps/admin-web/src/help/icons.ts`, `apps/admin-web/tests/accept-invite-help.test.jsx`
+- **Ref:** `8370f31`
+
+### 2026-11-30 22:34 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** refactor(admin-help): the admin password rules live in one module (My account and the coming invitation guide share them)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/admin-web/src/help/content/system.ts`, `apps/admin-web/src/help/passwordRules.ts`
+- **Ref:** `d6e8354`
+
+### 2026-11-30 22:33 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): help opened before sign-in is standalone — no links to the Help Center, no «go to the screen» button, no F1 hint - On the invitation page the one-time token lives in the URL hash and the half-finished set-up (QR, password) in the page's memory; the panel's «show in Help Center» lin…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (5):** `apps/admin-web/src/app/AdminAuth.tsx`, `apps/admin-web/src/help/HelpPanel.tsx`, `apps/admin-web/src/help/HelpTopicView.tsx`, `apps/admin-web/tests/admin-auth.test.jsx`, `apps/admin-web/tests/help-standalone.test.jsx`
+- **Ref:** `ba5c8fb`
+
+### 2026-11-30 22:22 UTC - archerhabibi - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): payments gateways — Merchant ID is the required Zarinpal field, Access Token only enables automatic refunds - The «زرین‌پال را فعال کنم» task named only the Access Token, but the form needs the Merchant ID (the save button stays disabled without it and the «زرین‌پال فعال» badge dep…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/sales.ts`
+- **Ref:** `c512574`
+
+### 2026-11-30 22:18 UTC - archerhabibi - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(admin-help): audit shows the payment «needs review» events in Persian and counts them as sensitive - payment.reconcile_needs_review (the gateway inquiry could not settle a pending payment) and payment.refund_needs_review (the gateway refunded but the books disagree) were shown with an English …
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/admin-web/src/features/settings/AuditView.tsx`, `apps/admin-web/tests/data-screens.test.jsx`
+- **Ref:** `f4233bf`
+
+### 2026-11-30 22:09 UTC - Claude - admin-web  _(auto)_
+- **Before:** the panel footer told phone users to press F1 or ? to open and close it
+- **Problem:** a touch screen without a keyboard cannot use either key, so the hint is noise
+- **Action:** the hint carries a class and is hidden under (hover: none) and (pointer: coarse); a narrow desktop window still shows it
+- **After:** help tests pass; checked in a headless browser at 390px, no horizontal overflow
+- **Files (2):** `apps/admin-web/src/help/HelpPanel.tsx`, `apps/admin-web/src/help/help.css`
+- **Ref:** `343c734`
+
+### 2026-11-30 22:09 UTC - Claude - admin-web  _(auto)_
+- **Before:** the help told the admin to search an older customer by name or email, which cannot work
+- **Problem:** GET /admin/users is ORDER BY created_at DESC LIMIT 500 with no query parameter, and the screen searches, filters and counts in memory over those rows
+- **Action:** warn note states the limit and the on-screen message, find-user task and a new FAQ say not-found is not not-registered, two pitfalls (not-found meaning, card total is not the platform total)
+- **After:** help-content, help-registry and the other help tests pass; lint, typecheck, prettier clean
+- **Files (1):** `apps/admin-web/src/help/content/customers.ts`
+- **Ref:** `7827e0e`
+
+### 2026-11-30 21:49 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(reports): the live-status card no longer claims every cell is independent of range and store - «سفارش نیازمند توجه» is counted by the API from the orders created in the chosen range (and store), so the cell is renamed «سفارش نیازمند توجه در این بازه» and the card hint and the footnote name the …
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/admin-web/src/features/reports/ReportsBreakdowns.tsx`, `apps/admin-web/src/features/reports/ReportsView.tsx`, `apps/admin-web/tests/reports-view.test.jsx`
+- **Ref:** `7c607c1`
+
+### 2026-11-30 21:47 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** style(reports): prettier on the reports view test
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/tests/reports-view.test.jsx`
+- **Ref:** `b3b381d`
+
+### 2026-11-30 21:47 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(reports): the operational card shows the volume SOLD to active accounts, not a usage figure Melorin does not have - The API returns traffic_used_bytes = null (usage belongs to the panel). The card still rendered «مصرف ترافیک فعال‌ها: ۰ B از …», which reads as a real zero. It now says «حجم فروخت…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/admin-web/src/features/reports/ReportsBreakdowns.tsx`, `apps/admin-web/tests/reports-view.test.jsx`
+- **Ref:** `fcd5b33`
+
+### 2026-11-30 21:28 UTC - Claude - admin-web  _(auto)_
+- **Before:** the dashboard help described the operations center only in general; none of its ten rows was explained, and the FAQ claimed the dashboard changes with the role.
+- **Problem:** an admin seeing «مغایرت اکانت با پنل» or «رویدادهای ناموفق پنل» had no way to learn what it counts, where it is fixed or who can fix it. Cards are filled by separate calls, so a role without reports/infrastructure access sees a silent zero or empty card.
+- **Action:** new part «مرکز عملیات» (10 rows in 3 groups: what it counts as the API defines it, link, next step), task to clear the center in order, task to retry failed panel events, note on why «نیازمند توجه» differs from the center total, FAQ rewritten from the real permission areas; parts heading is now «بخ…
+- **After:** help-content/registry/ui tests (88), lint, typecheck and prettier pass; counts and links checked against operations_center.py and admin_access.py.
+- **Files (2):** `apps/admin-web/src/help/HelpTopicView.tsx`, `apps/admin-web/src/help/content/overview.ts`
+- **Ref:** `458ea10`
+
+### 2026-11-30 21:19 UTC - archerhabibi - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): store daily digest — off by default, one-click switch, 20:30 Tehran, what it contains and when it is skipped; panel indicators go stale after 15 minutes
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/admin-web/src/help/content/panels.ts`, `apps/admin-web/src/help/content/stores.ts`
+- **Ref:** `b99b218`
+
+### 2026-11-30 21:14 UTC - archerhabibi - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): upstream bot — required safety cap, renewal button texts, service button, timing ranges and defaults, never-pay-twice note; panel indicators list CPU and the 3 s latency alarm
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/panels.ts`
+- **Ref:** `71ed2bf`
+
+
 ### 2026-11-30 03:38 UTC - Claude - other, api, tests  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
