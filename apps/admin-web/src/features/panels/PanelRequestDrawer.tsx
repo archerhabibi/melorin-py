@@ -36,6 +36,7 @@ export function RequestDrawer({
       !(await confirmDialog(
         `${num(picked.length)} مورد روی ادمین پنل «${req.store_name}» اعمال می‌شود${edited ? ' (با ویرایش شما)' : ''}.`,
         {
+          help: { slug: 'stores', anchor: 'panel-request-drawer' },
           title: 'اعمال تغییرات',
           ok: 'اعمال',
         },
@@ -54,6 +55,7 @@ export function RequestDrawer({
   const reject = async () => {
     if (
       !(await confirmDialog('درخواست رد می‌شود و توضیح شما برای نماینده ارسال می‌گردد.', {
+        help: { slug: 'stores', anchor: 'panel-request-drawer' },
         title: 'رد درخواست',
         danger: true,
         ok: 'رد درخواست',
@@ -71,6 +73,7 @@ export function RequestDrawer({
 
   return (
     <Drawer
+      help={{ slug: 'stores', anchor: 'panel-request-drawer' }}
       title={req.store_name || 'درخواست تغییر'}
       subtitle={`درخواست تغییر پروفایل ادمین پنل · ${dt(req.created_at)}`}
       icon={

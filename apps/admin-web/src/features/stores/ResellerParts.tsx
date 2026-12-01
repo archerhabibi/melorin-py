@@ -81,10 +81,24 @@ export function Loader({
       .then(async (x: Json) => (x.ok ? setR(await x.json()) : setFailed(true)))
       .catch(() => setFailed(true));
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (failed) return <Drawer title="خطا" onClose={onClose} footer={null} error="دریافت اطلاعات نماینده ناموفق بود." />;
+  if (failed)
+    return (
+      <Drawer
+        help={{ slug: 'stores', anchor: 'reseller-drawer' }}
+        title="خطا"
+        onClose={onClose}
+        footer={null}
+        error="دریافت اطلاعات نماینده ناموفق بود."
+      />
+    );
   if (!r)
     return (
-      <Drawer title="در حال بارگذاری…" onClose={onClose} footer={null}>
+      <Drawer
+        help={{ slug: 'stores', anchor: 'reseller-drawer' }}
+        title="در حال بارگذاری…"
+        onClose={onClose}
+        footer={null}
+      >
         <div className="skel h-24 w-full" />
       </Drawer>
     );
@@ -165,6 +179,7 @@ export function Editor({
     if (
       body.status === 'suspended' &&
       !(await confirmDialog('فروشگاه تعلیق می‌شود: وب‌سایت و ربات آن دیگر به مشتریان پاسخ نمی‌دهند.', {
+        help: { slug: 'stores', anchor: 'suspend-reseller' },
         title: 'تعلیق فروشگاه',
         danger: true,
         ok: 'تعلیق',
@@ -176,7 +191,7 @@ export function Editor({
       b.domain &&
       !(await confirmDialog(
         `دامنهٔ فروشگاه از ${b.domain} به ${body.domain} تغییر می‌کند. DNS دامنهٔ جدید باید به این سرور اشاره کند و لینک‌های قدیمی از کار می‌افتند.`,
-        { title: 'تغییر دامنه', ok: 'تغییر دامنه' },
+        { help: { slug: 'stores', anchor: 'change-domain' }, title: 'تغییر دامنه', ok: 'تغییر دامنه' },
       ))
     )
       return;
@@ -187,6 +202,7 @@ export function Editor({
     if (
       r.bot.has_token &&
       !(await confirmDialog('ربات فعلی جایگزین می‌شود و مشتریان باید از ربات جدید استفاده کنند.', {
+        help: { slug: 'stores', anchor: 'replace-bot-token' },
         title: 'تغییر ربات',
         ok: 'جایگزین کن',
       }))
@@ -207,7 +223,12 @@ export function Editor({
     if (
       !(await confirmDialog(
         'توکن حذف می‌شود و ربات این فروشگاه از کار می‌افتد. ربات آزاد می‌شود و می‌توان آن را به فروشگاه دیگری داد.',
-        { title: 'قطع ارتباط ربات', danger: true, ok: 'قطع ارتباط' },
+        {
+          help: { slug: 'stores', anchor: 'disconnect-bot' },
+          title: 'قطع ارتباط ربات',
+          danger: true,
+          ok: 'قطع ارتباط',
+        },
       ))
     )
       return;
@@ -242,6 +263,7 @@ export function Editor({
 
   return (
     <Drawer
+      help={{ slug: 'stores', anchor: 'reseller-drawer' }}
       title={r.name}
       subtitle={`نماینده · ${r.slug} · ثبت ${dt(r.created_at)}`}
       dirty={dirty}

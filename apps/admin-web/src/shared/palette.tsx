@@ -1,17 +1,48 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CornerDownLeft, Search } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { backdropProps, useDialog } from './useDialog.ts';
 import type { Json } from './types.ts';
 
-// Ctrl/⌘+K command palette: items = [{ name, hint, Icon, run }]
-export function Palette({ items, onClose }: { items?: Json; onClose?: Json }) {
+export interface PaletteItem {
+  name: string;
+  hint?: string;
+  Icon: LucideIcon;
+  run: () => void;
+}
+
+// Ctrl/⌘+K command palette: items = [{ name, hint, Icon, run }]. `search` adds results looked up for the typed words
+// (the Help Center), listed after the matching items.
+export function Palette({
+  items,
+  search,
+  onClose,
+}: {
+  items?: Json;
+  search?: (q: string) => Promise<PaletteItem[]>;
+  onClose?: Json;
+}) {
   const [q, setQ] = useState('');
   const [i, setI] = useState(0);
   const ref = useRef<Json>(undefined);
   const dialogRef = useDialog(onClose);
+  const [found, setFound] = useState<{ q: string; items: PaletteItem[] }>({ q: '', items: [] });
+  useEffect(() => {
+    if (!search || q.trim().length < 2) return;
+    let alive = true;
+    search(q)
+      .then((more) => alive && setFound({ q, items: more }))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [search, q]);
   const list = useMemo(
-    () => items.filter((x: Json) => `${x.name} ${x.hint || ''}`.toLowerCase().includes(q.trim().toLowerCase())),
-    [items, q],
+    () => [
+      ...items.filter((x: Json) => `${x.name} ${x.hint || ''}`.toLowerCase().includes(q.trim().toLowerCase())),
+      ...(found.q === q ? found.items : []),
+    ],
+    [items, q, found],
   );
   useEffect(() => setI(0), [q]);
   useEffect(() => ref.current?.querySelector('[data-on]')?.scrollIntoView({ block: 'nearest' }), [i]);
@@ -28,7 +59,10 @@ export function Palette({ items, onClose }: { items?: Json; onClose?: Json }) {
     }
   };
   return (
-    <div className="fixed inset-0 z-50 grid place-items-start bg-black/55 p-4 pt-[12vh]" {...backdropProps(onClose)}>
+    <div
+      className="help-aware fixed inset-0 z-50 grid place-items-start bg-black/55 p-4 pt-[12vh]"
+      {...backdropProps(onClose)}
+    >
       <div
         ref={dialogRef}
         tabIndex={-1}
@@ -45,14 +79,14 @@ export function Palette({ items, onClose }: { items?: Json; onClose?: Json }) {
             onKeyDown={key}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="برو به بخش یا اجرای عملیات…"
+            placeholder="برو به بخش، اجرای عملیات یا جستجو در راهنما…"
             className="w-full bg-transparent py-4 text-sm outline-hidden"
           />
         </label>
         <ul ref={ref} className="max-h-80 overflow-auto p-2">
           {list.length ? (
             list.map((x: Json, n: Json) => (
-              <li key={x.name}>
+              <li key={`${n}-${x.name}`}>
                 <button
                   data-on={n === i ? '' : undefined}
                   onMouseEnter={() => setI(n)}

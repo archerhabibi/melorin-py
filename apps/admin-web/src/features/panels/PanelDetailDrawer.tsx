@@ -20,6 +20,8 @@ export const DETAIL_TABS: [string, string][] = [
   ['access', 'دسترسی'],
 ];
 
+const detailTab = (id?: string | null) => (DETAIL_TABS.some(([k]) => k === id) ? (id as string) : 'nodes');
+
 /** The panel-scoped tabs. ``panelId`` may be empty: each tab then shows its own "choose a panel" state. */
 export function PanelDetailTabs({
   api,
@@ -27,19 +29,28 @@ export function PanelDetailTabs({
   panelId,
   panelName,
   tab: first,
+  onTabChange,
 }: {
   panelName?: string;
   api: { base: string };
   toast: Toast;
   panelId?: string;
   tab?: string | null;
+  onTabChange?: (tab: string) => void;
 }) {
-  const [tab, setTab] = useState(DETAIL_TABS.some(([k]) => k === first) ? (first as string) : 'nodes');
+  const [tab, setTab] = useState(() => detailTab(first));
   return (
     <>
       <div className="flex flex-wrap gap-2 pb-3">
         {DETAIL_TABS.map(([key, text]) => (
-          <button key={key} className={`btn ${tab === key ? '' : 'btn-g'}`} onClick={() => setTab(key)}>
+          <button
+            key={key}
+            className={`btn ${tab === key ? '' : 'btn-g'}`}
+            onClick={() => {
+              setTab(key);
+              onTabChange?.(key);
+            }}
+          >
             {text}
           </button>
         ))}
@@ -69,9 +80,24 @@ export function PanelDetailDrawer({
   tab?: string | null;
   onClose: () => void;
 }) {
+  // the help of the drawer follows its active tab (help topic «panels», part ops-<tab>)
+  const [active, setActive] = useState(() => detailTab(tab));
   return (
-    <Drawer title={panel.name} subtitle="عملیات پنل" icon={<Activity size={18} />} onClose={onClose}>
-      <PanelDetailTabs api={api} toast={toast} panelId={panel.id} panelName={panel.name} tab={tab} />
+    <Drawer
+      help={{ slug: 'panels', anchor: `ops-${active}` }}
+      title={panel.name}
+      subtitle="عملیات پنل"
+      icon={<Activity size={18} />}
+      onClose={onClose}
+    >
+      <PanelDetailTabs
+        api={api}
+        toast={toast}
+        panelId={panel.id}
+        panelName={panel.name}
+        tab={tab}
+        onTabChange={setActive}
+      />
     </Drawer>
   );
 }

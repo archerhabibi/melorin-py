@@ -69,6 +69,8 @@ export default function PanelTemplatesTab({
   const unlink = async (m: Json) => {
     if (
       !(await confirmDialog(`ارتباط پکیج «${m.product_name || ''}» با تمپلیت حذف شود؟ تمپلیت روی پنل می‌ماند.`, {
+        title: 'حذف ارتباط پکیج با تمپلیت',
+        help: { slug: 'panels', anchor: 'ops-templates' },
         danger: true,
       }))
     )

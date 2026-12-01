@@ -130,6 +130,7 @@ export function Conversation({
     if (
       d.status !== 'closed' &&
       !(await confirmDialog('تیکت بسته شود؟ مشتری می‌تواند با ارسال پیام جدید آن را دوباره باز کند.', {
+        help: { slug: 'tickets', anchor: 'close-reopen' },
         title: 'بستن تیکت',
         ok: 'بستن تیکت',
       }))

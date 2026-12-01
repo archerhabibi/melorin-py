@@ -216,6 +216,7 @@ export default function Dashboard({ api, toast }: { api?: Json; toast: Toast }) 
                             onClick={async () => {
                               if (
                                 !(await confirmDialog('استرداد واقعی این پرداخت انجام شود؟', {
+                                  help: { slug: 'home', anchor: 'refund-from-dashboard' },
                                   title: 'استرداد پرداخت',
                                   danger: true,
                                   ok: 'استرداد',

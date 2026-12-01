@@ -11346,6 +11346,7 @@
     },
     "/api/v1/admin/audit": {
       "get": {
+        "description": "One page of the audit log, newest first: ``{total, items}``.\n\n``total`` counts every event that matches ``action`` (not just this page) so the screen can say how much history is\nstill unloaded. ``id`` breaks ties between events with the same timestamp, which keeps pages from overlapping.",
         "operationId": "audit_log_api_v1_admin_audit_get",
         "parameters": [
           {
@@ -11355,6 +11356,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maxLength": 80,
                   "type": "string"
                 },
                 {
@@ -11363,19 +11365,37 @@
               ],
               "title": "Action"
             }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 2147483647,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "items": {
-                    "type": "object"
-                  },
-                  "title": "Response Audit Log Api V1 Admin Audit Get",
-                  "type": "array"
-                }
+                "schema": {}
               }
             },
             "description": "Successful Response"

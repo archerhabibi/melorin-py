@@ -1,5 +1,6 @@
 // Audit screen — who did what, when. Domain filter chips, period filter, search and a detail drawer with the event payload.
-// Data: GET /api/v1/admin/audit (latest 500: id, actor_id, action, entity_type, entity_id, store_id, data, ip, created_at).
+// Data: GET /api/v1/admin/audit, newest first in pages of 500 ({ total, items }: id, actor_id, action, entity_type, entity_id, store_id, data, ip, created_at).
+// Older pages load on demand; filters, search, the KPIs and the CSV work on the events loaded so far.
 import { useMemo, useState } from 'react';
 import { Activity, CalendarDays, ScrollText, ShieldAlert, UserCog } from 'lucide-react';
 import {
@@ -16,6 +17,7 @@ import {
   useRows,
 } from '../../shared/kit.tsx';
 import { dt, sid } from '../../shared/ui.tsx';
+import { useAuditPages } from './useAuditPages.ts';
 import {
   Cell2,
   DataGrid,
@@ -32,7 +34,6 @@ import {
 } from '../../shared/dataKit.tsx';
 import type { Json, Rec } from '../../shared/types.ts';
 
-const CAP = 500;
 const DAY = 86400000;
 
 // Persian labels for the known event domains (the part of `action` before the dot) and a few common verbs.
@@ -89,6 +90,8 @@ const VERBS: Rec = {
   linked: 'متصل شد',
   renewed_by_owner: 'تمدید توسط مالک',
   provisioning_failed: 'ساخت ناموفق',
+  reconcile_needs_review: 'نیازمند بررسی پس از استعلام درگاه',
+  refund_needs_review: 'استرداد نیازمند بررسی دستی',
 };
 // Never echo credentials that an event may have captured (tokens, passwords, API keys, secrets).
 const SECRET_KEY = /(token|secret|password|passwd|api_?key|authorization)/i;
@@ -107,7 +110,7 @@ const actionLabel = (a: Json) => {
   return v ? `${domainLabel(d)} · ${VERBS[v] || `\u2066${v.replace(/_/g, ' ')}\u2069`}` : domainLabel(d);
 };
 // Events that deserve a second look: money going back, failures, credentials and access changes.
-const SENSITIVE = /(refund|failed|deleted|removed|rotated|password|api_credential|admin_access|token)/;
+const SENSITIVE = /(refund|failed|deleted|removed|rotated|password|api_credential|admin_access|token|needs_review)/;
 const isSensitive = (e: Json) => SENSITIVE.test(e.action || '');
 
 const PERIODS = [
@@ -119,7 +122,7 @@ const PERIODS = [
 
 export default function AuditView({ api }: { api?: Json }) {
   const call = useCall(api);
-  const audit = useRows(call, '/api/v1/admin/audit');
+  const audit = useAuditPages(call);
   const users = useRows(call, '/api/v1/admin/users');
   const stores = useRows(call, '/api/v1/admin/stores');
   const [domain, setDomain] = useState('all');
@@ -221,7 +224,7 @@ export default function AuditView({ api }: { api?: Json }) {
     <div className="space-y-4">
       <ScreenHead
         title="ممیزی"
-        count={all.length}
+        count={audit.total}
         hint="ثبت تغییرات و عملیات مهم سیستم؛ روی هر رویداد بزنید تا جزئیات کامل را ببینید."
         onRefresh={audit.load}
         busy={loading}
@@ -233,7 +236,7 @@ export default function AuditView({ api }: { api?: Json }) {
           Icon={ScrollText}
           tone="in"
           label="کل رویدادها"
-          value={all.length}
+          value={audit.total}
           active={!filtersOn}
           onClick={() => {
             setDomain('all');
@@ -325,13 +328,24 @@ export default function AuditView({ api }: { api?: Json }) {
         }
       />
       <Paginator page={page} setPage={setPage} total={filtered.length} pageSize={PAGE_SIZE} />
-      {all.length >= CAP && (
-        <p className="text-center text-[11px] text-[var(--mu)]">
-          فقط {CAP.toLocaleString('fa-IR')} رویداد اخیر نمایش داده می‌شود.
-        </p>
+      {audit.hasMore && (
+        <div className="flex flex-col items-center gap-2 text-center">
+          <p className="text-[11px] text-[var(--mu)]">
+            {all.length.toLocaleString('fa-IR')} از {audit.total.toLocaleString('fa-IR')} رویداد بارگذاری شده است
+            {filtersOn ? '؛ فیلتر و جستجو فقط روی همین رویدادها کار می‌کنند.' : '.'}
+          </p>
+          <button className="btn btn-g !py-2 !text-xs" disabled={audit.loadingMore} onClick={audit.loadMore}>
+            بارگذاری رویدادهای قدیمی‌تر
+          </button>
+        </div>
       )}
       {sel && (
-        <EventDrawer e={sel} actor={actor(sel)} store={storeMap[sel.store_id]?.name} onClose={() => setSelId(null)} />
+        <EventDrawer
+          e={sel}
+          actor={actor(sel)}
+          store={sel.store_id ? storeMap[sel.store_id]?.name : undefined}
+          onClose={() => setSelId(null)}
+        />
       )}
     </div>
   );
@@ -341,6 +355,7 @@ function EventDrawer({ e, actor, store, onClose }: { e?: Json; actor?: Json; sto
   const payload = e.data && Object.keys(e.data).length ? JSON.stringify(redact(e.data), null, 2) : '';
   return (
     <Drawer
+      help={{ slug: 'audit', anchor: 'event-drawer' }}
       title={actionLabel(e.action)}
       subtitle={dt(e.created_at)}
       icon={

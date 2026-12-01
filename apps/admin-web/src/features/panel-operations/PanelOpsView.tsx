@@ -110,17 +110,27 @@ export default function PanelOpsView({ api, toast }: { api?: Json; toast: Toast 
   const act = async (issue: Json, action: Json) => {
     let reason: Json = null;
     if (action === 'ignore') {
-      reason = await promptDialog('دلیل نادیده گرفتن این مغایرت را بنویسید (ثبت می‌شود).', { title: 'نادیده گرفتن' });
+      reason = await promptDialog('دلیل نادیده گرفتن این مغایرت را بنویسید (ثبت می‌شود).', {
+        help: { slug: 'panel-ops', anchor: 'ignore-with-reason' },
+        title: 'نادیده گرفتن',
+      });
       if (!reason || !reason.trim()) return;
     } else if (action === 'archive_account') {
       if (
         !(await confirmDialog(`اکانت «${issue.username}» بایگانی می‌شود. هیچ چیزی روی پنل تغییر نمی‌کند.`, {
+          title: 'بایگانی اکانت',
+          help: { slug: 'panel-ops', anchor: 'archive-missing' },
           danger: true,
         }))
       )
         return;
     } else if (action === 'fix_owner') {
-      if (!(await confirmDialog(`مالک «${issue.username}» روی پنل به «${issue.details?.expected}» تغییر می‌کند.`)))
+      if (
+        !(await confirmDialog(`مالک «${issue.username}» روی پنل به «${issue.details?.expected}» تغییر می‌کند.`, {
+          title: 'اصلاح مالک اکانت',
+          help: { slug: 'panel-ops', anchor: 'fix-owner' },
+        }))
+      )
         return;
     }
     setBusy(`${issue.id}:${action}`);
@@ -161,7 +171,10 @@ export default function PanelOpsView({ api, toast }: { api?: Json; toast: Toast 
   };
 
   const ignoreOrphan = async (o: Json) => {
-    const note = await promptDialog('توضیح (اختیاری): این کاربر چرا مشکلی ندارد؟', { title: 'نادیده گرفتن کاربر پنل' });
+    const note = await promptDialog('توضیح (اختیاری): این کاربر چرا مشکلی ندارد؟', {
+      help: { slug: 'panel-ops', anchor: 'hide-orphan' },
+      title: 'نادیده گرفتن کاربر پنل',
+    });
     if (note === null) return;
     const { response: r } = await typedClient(api.base).post('/api/v1/admin/panel-orphans/{orphan_id}/ignore', {
       params: { path: { orphan_id: o.id } },

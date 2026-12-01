@@ -3,6 +3,7 @@ import { Clock, Mail, MailPlus, ShieldOff, UserCheck } from 'lucide-react';
 import { CopyButton, Drawer, Field } from '../../shared/kit.tsx';
 import { Avatar, Facts, useCall } from '../../shared/dataKit.tsx';
 import { confirmDialog } from '../../shared/ui.tsx';
+import type { HelpTarget } from '../../help/helpStore.ts';
 import { ROLE_TONE } from '../../app/adminAccess.ts';
 import { AdminInviteResult, AdminMember, AdminRoleInfo, Toast } from '../../shared/types.ts';
 import { BASE, RoleBadge, StateBadge, inviteLink, problem, RolePicker } from './AdminTeamParts.tsx';
@@ -57,7 +58,7 @@ export function AdminDrawer({
 
   const confirmRun = async (
     message: string,
-    opts: { title: string; ok: string; danger?: boolean },
+    opts: { title: string; ok: string; danger?: boolean; help?: HelpTarget },
     path: string,
     init: RequestInit,
     done: string,
@@ -76,7 +77,7 @@ export function AdminDrawer({
         )
       : confirmRun(
           `${admin.display_name || admin.email} تعلیق شود؟ همه‌ی نشست‌های او همین حالا بسته می‌شود.`,
-          { title: 'تعلیق ادمین', ok: 'تعلیق', danger: true },
+          { title: 'تعلیق ادمین', ok: 'تعلیق', danger: true, help: { slug: 'admin-team', anchor: 'suspend-admin' } },
           `${BASE}/${admin.id}`,
           { method: 'PATCH', body: JSON.stringify({ is_active: false }) },
           'ادمین معلق شد',
@@ -86,7 +87,12 @@ export function AdminDrawer({
   const reset = () =>
     confirmRun(
       'رمز عبور و کد احراز هویت این ادمین پاک می‌شود، همه‌ی نشست‌هایش بسته می‌شود و لینک دعوت تازه‌ای ساخته می‌شود. ادامه می‌دهید؟',
-      { title: 'بازنشانی دسترسی', ok: 'بازنشانی', danger: true },
+      {
+        title: 'بازنشانی دسترسی',
+        ok: 'بازنشانی',
+        danger: true,
+        help: { slug: 'admin-team', anchor: 'reset-lost-phone' },
+      },
       `${BASE}/${admin.id}/reset-access`,
       { method: 'POST', body: '{}' },
       'لینک دعوت تازه ساخته شد',
@@ -96,7 +102,7 @@ export function AdminDrawer({
   const signOutEverywhere = () =>
     confirmRun(
       'این ادمین از همه‌ی دستگاه‌ها خارج می‌شود (رمز و TOTP او تغییری نمی‌کند).',
-      { title: 'خروج از همه‌ی دستگاه‌ها', ok: 'خروج' },
+      { title: 'خروج از همه‌ی دستگاه‌ها', ok: 'خروج', help: { slug: 'admin-team', anchor: 'admin-drawer' } },
       `${BASE}/${admin.id}/revoke-sessions`,
       { method: 'POST', body: '{}' },
       'نشست‌ها بسته شد',
@@ -105,7 +111,7 @@ export function AdminDrawer({
   const remove = () =>
     confirmRun(
       `${admin.display_name || admin.email} از تیم حذف شود؟ دسترسی‌اش بسته می‌شود؛ سابقه‌ی کارهایش در ممیزی می‌ماند.`,
-      { title: 'حذف ادمین', ok: 'حذف', danger: true },
+      { title: 'حذف ادمین', ok: 'حذف', danger: true, help: { slug: 'admin-team', anchor: 'admin-drawer' } },
       `${BASE}/${admin.id}`,
       { method: 'DELETE' },
       'ادمین حذف شد',
@@ -116,6 +122,7 @@ export function AdminDrawer({
     const link = inviteLink(fresh);
     return (
       <Drawer
+        help={{ slug: 'admin-team', anchor: 'admin-drawer' }}
         title="لینک دعوت تازه"
         subtitle={admin.email}
         icon={<Mail size={20} className="text-[var(--ac)]" />}
@@ -146,6 +153,7 @@ export function AdminDrawer({
 
   return (
     <Drawer
+      help={{ slug: 'admin-team', anchor: 'admin-drawer' }}
       title={admin.display_name || admin.email}
       subtitle={admin.email}
       icon={<Avatar name={admin.display_name || admin.email} tone={ROLE_TONE[admin.role ?? ''] || 'mu'} size={40} />}

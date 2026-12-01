@@ -58,6 +58,7 @@ export default function ButtonStylesView({ api, toast }: { api: { base: string }
       const ok = await confirmDialog(
         `قانون‌های فعلی با الگوی «${preset.name}» جایگزین شود؟ (تا قبل از ذخیره می‌توانید بازگردانید)`,
         {
+          help: { slug: 'button-styles', anchor: 'apply-preset' },
           title: 'اعمال الگو',
           ok: 'جایگزین کن',
         },

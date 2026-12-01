@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { replaceHash } from '../../shared/location.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Boxes, Layers, PanelTop } from 'lucide-react';
 import { useCall } from '../../api/api.ts';
@@ -61,11 +62,7 @@ export const clearParam = (name: Json) => {
   const p = new URLSearchParams(q);
   p.delete(name);
   const s = p.toString();
-  window.history.replaceState(
-    null,
-    '',
-    `${window.location.pathname}${window.location.search}${path}${s ? `?${s}` : ''}`,
-  );
+  replaceHash(`${path}${s ? `?${s}` : ''}`);
 };
 
 /* ---------- semantics ---------- */

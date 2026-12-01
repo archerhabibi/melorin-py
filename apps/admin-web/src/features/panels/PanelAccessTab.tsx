@@ -116,6 +116,7 @@ export default function PanelAccessTab({
     }
     if (
       !(await confirmDialog(`${label} روی خود پنل اعمال می‌شود. ادامه می‌دهید؟`, {
+        help: { slug: 'panels', anchor: 'ops-access' },
         title: label,
         danger: !!opts.danger,
         ok: 'اجرا',

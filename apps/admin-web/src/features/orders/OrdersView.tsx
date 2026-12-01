@@ -98,12 +98,16 @@ export default function OrdersView({ api, toast }: { api?: Json; toast: Toast })
   const act = async (o: Json, kind: Json, label: Json) => {
     let reason: string | null = '';
     if (kind !== 'retry') {
-      reason = await promptDialog(`دلیل ${label} را وارد کنید.`, { title: 'ثبت دلیل' });
+      reason = await promptDialog(`دلیل ${label} را وارد کنید.`, {
+        help: { slug: 'orders', anchor: 'order-drawer' },
+        title: 'ثبت دلیل',
+      });
       if (reason === null) return;
     }
     if (
       kind === 'refund' &&
       !(await confirmDialog('استرداد این سفارش انجام شود؟ این عملیات مالی است و قابل بازگشت نیست.', {
+        help: { slug: 'orders', anchor: 'refund-order' },
         title: `استرداد سفارش ${o.number}`,
         danger: true,
         ok: 'استرداد',

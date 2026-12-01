@@ -76,6 +76,7 @@ export default function StoreGovernanceView({ api, toast }: { api?: Json; toast:
 
   const setCap = async (row: Json) => {
     const v = await promptDialog(`سقف حجم «${row.store_name}» به گیگابایت (عدد مثبت). برای حذف سقف «0» بنویسید:`, {
+      help: { slug: 'stores', anchor: 'set-volume-cap' },
       title: 'سقف حجم فروشگاه',
     });
     if (v == null || v === '') return;
@@ -88,7 +89,7 @@ export default function StoreGovernanceView({ api, toast }: { api?: Json; toast:
     const next = row.remote_status === 'disabled' ? 'active' : 'disabled';
     const reason = await promptDialog(
       `ادمین «${row.store_name}» روی پنل ${next === 'disabled' ? 'غیرفعال می‌شود و فروشگاه نمی‌تواند اکانت بسازد' : 'دوباره فعال می‌شود'}. دلیل:`,
-      { title: 'وضعیت ادمین روی پنل' },
+      { help: { slug: 'stores', anchor: 'panels' }, title: 'وضعیت ادمین روی پنل' },
     );
     if (!reason) return;
     await patch(row, { status: next, reason }, 'وضعیت تغییر کرد');

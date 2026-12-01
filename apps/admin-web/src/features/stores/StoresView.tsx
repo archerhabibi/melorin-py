@@ -357,6 +357,7 @@ function StoreDrawer({
 }) {
   return (
     <Drawer
+      help={{ slug: 'stores', anchor: 'store-drawer' }}
       title={s.name}
       subtitle={s.slug}
       icon={

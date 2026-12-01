@@ -46,7 +46,7 @@
   --sf2: #f8f9fb;
   --ln: #e4e8ee;
   --tx: #0e1a2b;
-  --mu: #64748b;
+  --mu: #586579; /* WCAG AA (≥4.5:1) on --bg, --sf2 and --mb; the old #64748b was 4.2-4.4:1 */
   --nav: #0f1f38;
   --navtx: #c9d3e2;
   --ac: #c2410c;

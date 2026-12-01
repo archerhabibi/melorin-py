@@ -311,6 +311,87 @@ describe('audit screen', () => {
     expect(dlg.textContent).not.toContain('SECRET123');
     expect(dlg.textContent).toContain('••••••');
   });
+  it('shows the gateway reconciliation flag in Persian and counts it as sensitive', async () => {
+    // payment.reconcile_needs_review is written by the system (no actor) when an inquiry cannot settle a pending gateway payment
+    const FLAGGED = {
+      id: 'e3',
+      actor_id: null,
+      action: 'payment.reconcile_needs_review',
+      entity_type: 'payment',
+      entity_id: 'pay1',
+      store_id: 's1',
+      data: { reason: 'provider_status=REVERSED' },
+      ip: null,
+      created_at: new Date().toISOString(),
+    };
+    mockFetch({ '/api/v1/admin/audit': () => json([...EV, FLAGGED]) });
+    render(<AuditView api={api} />);
+    expect(await screen.findByText('پرداخت · نیازمند بررسی پس از استعلام درگاه')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /عملیات حساس/ }));
+    expect(screen.queryByText('پنل · ایجاد شد')).not.toBeInTheDocument();
+    expect(screen.getByText('پرداخت · نیازمند بررسی پس از استعلام درگاه')).toBeInTheDocument();
+  });
+  describe('paging', () => {
+    const ev = (id, action = 'panel.created') => ({
+      id,
+      actor_id: null,
+      action,
+      entity_type: 'panel',
+      entity_id: id,
+      store_id: null,
+      data: {},
+      ip: null,
+      created_at: new Date().toISOString(),
+    });
+    it('asks for the first page, shows the real total and offers older events only while some are unloaded', async () => {
+      const log = [ev('a1', 'order.refunded'), ev('a2'), ev('a3')];
+      const calls = mockFetch({
+        '/api/v1/admin/audit': () => json({ total: 7, items: log }),
+      });
+      render(<AuditView api={api} />);
+      expect(await screen.findByText('سفارش · مسترد شد')).toBeInTheDocument();
+      expect(calls.some(([, p]) => p === '/api/v1/admin/audit?limit=500&offset=0')).toBe(true);
+      expect(screen.getByText(/۳ از ۷ رویداد بارگذاری شده است/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'بارگذاری رویدادهای قدیمی‌تر' })).toBeInTheDocument();
+    });
+
+    it('loads the next page from the loaded count, appends it and drops rows a new event pushed onto both pages', async () => {
+      const page1 = [ev('n3'), ev('n2'), ev('n1')];
+      const page2 = [ev('n1'), ev('o2', 'order.refunded'), ev('o1')]; // n1 repeats: a newer event shifted the log by one
+      const calls = mockFetch({
+        '/api/v1/admin/audit': (path) =>
+          json({ total: 5, items: new URLSearchParams(path.split('?')[1]).get('offset') === '0' ? page1 : page2 }),
+      });
+      render(<AuditView api={api} />);
+      await screen.findByText(/۳ از ۵ رویداد بارگذاری شده است/);
+      await userEvent.click(screen.getByRole('button', { name: 'بارگذاری رویدادهای قدیمی‌تر' }));
+      expect(await screen.findByText('سفارش · مسترد شد')).toBeInTheDocument();
+      expect(calls.some(([, p]) => p === '/api/v1/admin/audit?limit=500&offset=3')).toBe(true);
+      // 3 + 2 new rows = every event once; nothing is left to load, so the button and the progress line are gone.
+      expect(screen.getAllByText('پنل · ایجاد شد')).toHaveLength(4);
+      expect(screen.queryByRole('button', { name: 'بارگذاری رویدادهای قدیمی‌تر' })).not.toBeInTheDocument();
+      expect(screen.queryByText(/رویداد بارگذاری شده است/)).not.toBeInTheDocument();
+    });
+
+    it('says that filters only cover what is loaded while older events remain', async () => {
+      mockFetch({ '/api/v1/admin/audit': () => json({ total: 9, items: [ev('a1', 'order.refunded'), ev('a2')] }) });
+      render(<AuditView api={api} />);
+      await screen.findByText('سفارش · مسترد شد');
+      expect(screen.queryByText(/فیلتر و جستجو فقط روی همین رویدادها/)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: /عملیات حساس/ }));
+      expect(screen.getByText(/فیلتر و جستجو فقط روی همین رویدادها کار می‌کنند/)).toBeInTheDocument();
+    });
+
+    it('stops offering more when a page brings nothing new', async () => {
+      const calls = mockFetch({ '/api/v1/admin/audit': () => json({ total: 4, items: [ev('a1'), ev('a2')] }) });
+      render(<AuditView api={api} />);
+      await userEvent.click(await screen.findByRole('button', { name: 'بارگذاری رویدادهای قدیمی‌تر' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'بارگذاری رویدادهای قدیمی‌تر' })).not.toBeInTheDocument(),
+      );
+      expect(calls.filter(([, p]) => p.startsWith('/api/v1/admin/audit')).length).toBe(2);
+    });
+  });
   it('filters to sensitive operations only', async () => {
     mockFetch({ '/api/v1/admin/audit': () => json(EV) });
     render(<AuditView api={api} />);

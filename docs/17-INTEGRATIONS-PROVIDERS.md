@@ -48,7 +48,7 @@ re-seeded by `seed_adapter` together with the stored subscription URL).
    `base_url=https://t.me/<parent_bot>`, credentials `{"api_id":..., "api_hash":"...", "session":"..."}`, config `{"max_price": 100000}`.
    Optional config: `service_button`, `menu_buy`, `menu_purchases`, `search_button`, `refund_button`, `refund_confirm_button`,
    `confirm_button`, `cancel_button`, `link_button`, `start_command`, `plans`, `status_ttl`, `step_timeout`, `delivery_timeout`,
-   `renew {enabled, renew_button, confirm_button, cancel_button, success_words, settle_window}`.
+   `renew {enabled, renew_button, confirm_button, cancel_button, success_words}`.
 4. Map bundles/servers to this panel as for any other panel.
 
 ##### Admin screen (Admin -> Panels)
@@ -57,7 +57,7 @@ The "Upstream Bot" kind has its own form instead of the generic URL / token fiel
 - **Credentials** (`api_id`, `api_hash`, `session`) are encrypted and never shown again. All three are replaced together; an edit that
   does not touch them ("Cancel credential change") keeps the stored session. A built-in guide explains how to get them.
 - **Safety cap** (`max_price`, toman) is mandatory, with one-click presets.
-- **Automatic renewal** switch (`renew.enabled`, always saved explicitly) plus its button texts, success words and `settle_window`.
+- **Automatic renewal** switch (`renew.enabled`, always saved explicitly) plus its button texts and success words.
 - **Button texts**, **manual plans** and **timing** are optional: an empty field means the adapter default (shown as placeholder),
   so only real overrides are stored in `config`. Config keys the form does not know stay in "Advanced (JSON)" and are never dropped.
 - A **live preview** shows the exact path the userbot walks in the parent bot for buy / status / refund / renew with the configured texts.
@@ -92,7 +92,7 @@ center reports it, and the upstream cost stays unrecovered until handled by hand
 - The parent bot **restarts the package from now**: new expiry = renewal moment + 1 month, usage back to 0, volume = initial volume. Remaining days are **not** added. This is the same promise Core makes (`renewal.describe` -> `remaining_days_replaced`), so no second "raise the limit" call is needed.
 - Only **"تمدید با حجم اولیه"** is automated. A request for another volume (`traffic_bytes` != the "حجم اولیه" shown by the parent bot) is `PERMANENT` before anything is paid; "تمدید و افزایش N گیگ" is not guessed because its price/volume meaning is not documented by the parent bot.
 - The confirm screen prints **"مبلغ 0 تومان"** although the bot really charges the option price (balance 445,000 -> 385,000 on the recording). The adapter therefore never trusts that amount: the price is taken from the chosen button (`<= max_price`, wallet balance message `>=` price), the confirm prompt must name the same account, and only `0` or the option price is accepted on it. The real charge ("مبلغ ... از حسابت کم کردم") is stored as `renew_charged`; a different charge is logged as an error but the renewal is kept.
-- After the confirm click every failure is `UNKNOWN`. A `renew_started` marker makes a retry read the account screen first: a changed expiry or "تاریخ تمدید" = done; unchanged inside `settle_window` (600 s) = `UNKNOWN` again, never a second payment; unchanged after the window = the confirm never took effect, a fresh attempt is allowed.
+- After the confirm click every failure is `UNKNOWN`. A `renew_started` marker makes a retry read the account screen first: a changed expiry or "تاریخ تمدید" = done; unchanged = `UNKNOWN` again, never a second payment. Elapsed time alone never releases the marker (a delayed charge can still land), so an unresolved attempt is held for review instead of being retried; the former `settle_window` setting was removed with that rule and is ignored if an old panel still stores it.
 - Stale buttons ("زمان عملیات منقضی شده") before the confirm are `TRANSIENT`; the flow always restarts from `/start`.
 
 ### منبع / Source: `panels/PANEL-ADMINS.md`

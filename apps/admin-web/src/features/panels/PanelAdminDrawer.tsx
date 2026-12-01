@@ -57,6 +57,7 @@ export function AdminDrawer({
   const reveal = async () => {
     if (
       !(await confirmDialog('رمز این ادمین نمایش داده می‌شود و این دسترسی در ممیزی ثبت می‌گردد.', {
+        help: { slug: 'stores', anchor: 'panel-admin-drawer' },
         title: 'نمایش اطلاعات ورود',
         ok: 'نمایش',
       }))
@@ -68,6 +69,7 @@ export function AdminDrawer({
   const reset = async () => {
     if (
       !(await confirmDialog(`رمز «${row.username}» روی پنل عوض می‌شود و رمز قبلی از کار می‌افتد.`, {
+        help: { slug: 'stores', anchor: 'reset-panel-password' },
         title: 'ساخت رمز جدید',
         danger: true,
         ok: 'ساخت رمز جدید',
@@ -80,6 +82,7 @@ export function AdminDrawer({
 
   return (
     <Drawer
+      help={{ slug: 'stores', anchor: 'panel-admin-drawer' }}
       title={row.username}
       subtitle={`${row.store_name || '—'} · ${row.panel_name || '—'}`}
       icon={

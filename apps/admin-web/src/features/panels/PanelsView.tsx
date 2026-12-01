@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { replaceHash } from '../../shared/location.ts';
 import { typedClient } from '../../api/api.ts';
 import { confirmDialog } from '../../shared/ui.tsx';
 import { clearParam, health, memberIds, saveGroupPanels, useHashParams, useInfra } from '../panel-operations/infra.tsx';
@@ -116,7 +117,11 @@ export default function PanelsView({ api, toast }: { api?: Json; toast: Toast })
     const list = (rows || []).filter((p) => p.is_enabled);
     if (!list.length) return;
     if (
-      !(await confirmDialog(`سلامت ${num(list.length)} پنل فعال بررسی شود؟`, { title: 'بررسی همه پنل‌ها', ok: 'شروع' }))
+      !(await confirmDialog(`سلامت ${num(list.length)} پنل فعال بررسی شود؟`, {
+        help: { slug: 'panels', anchor: 'check-health' },
+        title: 'بررسی همه پنل‌ها',
+        ok: 'شروع',
+      }))
     )
       return;
     let done = 0,
@@ -198,7 +203,12 @@ export default function PanelsView({ api, toast }: { api?: Json; toast: Toast })
       !next &&
       !(await confirmDialog(
         `«${p.name}» غیرفعال شود؟ برای ساخت اکانت جدید استفاده نمی‌شود و بررسی سلامت خودکار آن هم متوقف می‌شود.`,
-        { title: 'غیرفعال‌سازی پنل', danger: true, ok: 'غیرفعال کن' },
+        {
+          help: { slug: 'panels', anchor: 'disable-panel' },
+          title: 'غیرفعال‌سازی پنل',
+          danger: true,
+          ok: 'غیرفعال کن',
+        },
       ))
     )
       return;
@@ -228,7 +238,12 @@ export default function PanelsView({ api, toast }: { api?: Json; toast: Toast })
       !next &&
       !(await confirmDialog(
         `«${s.name}» غیرفعال شود؟ برای ساخت اکانت جدید انتخاب نمی‌شود؛ اکانت‌های موجود حذف نمی‌شوند.`,
-        { title: 'غیرفعال‌سازی سرور', danger: true, ok: 'غیرفعال کن' },
+        {
+          help: { slug: 'panels', anchor: 'server-drawer' },
+          title: 'غیرفعال‌سازی سرور',
+          danger: true,
+          ok: 'غیرفعال کن',
+        },
       ))
     )
       return;
@@ -260,6 +275,7 @@ export default function PanelsView({ api, toast }: { api?: Json; toast: Toast })
     const ok = await removeEntity(infra.call, `/api/v1/admin/panels/${p.id}`, {
       toast,
       title: 'حذف پنل',
+      help: { slug: 'panels', anchor: 'delete-panel' },
       done: `«${p.name}» حذف شد`,
       message: `«${p.name}» برای همیشه حذف شود؟${n ? ` ${num(n)} سرور آن هم حذف می‌شود و` : ''} از بسته‌ها خارج می‌شود. پنل واقعی (سنایی/پاسارگارد) دست‌نخورده می‌ماند. اگر روی این پنل اکانت ساخته شده باشد حذف انجام نمی‌شود و باید آن را غیرفعال کنید.`,
     });
@@ -280,6 +296,7 @@ export default function PanelsView({ api, toast }: { api?: Json; toast: Toast })
     const ok = await removeEntity(infra.call, `/api/v1/admin/servers/${s.id}`, {
       toast,
       title: 'حذف سرور',
+      help: { slug: 'panels', anchor: 'server-drawer' },
       done: `«${s.name}» حذف شد`,
       message: `«${s.name}» برای همیشه حذف شود؟ اگر روی این سرور اکانت ساخته شده باشد حذف انجام نمی‌شود و باید آن را غیرفعال کنید.`,
     });
@@ -320,12 +337,7 @@ export default function PanelsView({ api, toast }: { api?: Json; toast: Toast })
     setOnly('');
     setGroupF('');
     setProductF('');
-    if (window.location.hash.includes('?'))
-      window.history.replaceState(
-        null,
-        '',
-        `${window.location.pathname}${window.location.search}${window.location.hash.split('?')[0]}`,
-      );
+    if (window.location.hash.includes('?')) replaceHash(window.location.hash.split('?')[0]);
   };
 
   return (

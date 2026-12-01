@@ -78,7 +78,11 @@ export function ReviewDrawer({
       ? `درخواست «${a.store_name}» تأیید می‌شود. ${who} در ربات تلگرام دامنه و توکن ربات را می‌فرستد و فروشگاه با همان اطلاعات ساخته می‌شود. سقف بدهی: ${num(debt)}.`
       : `فروشگاه «${a.store_name}» روی دامنهٔ ${a.domain} ساخته می‌شود و ${who} مالک آن خواهد بود. سقف بدهی: ${num(debt)}.${warn}`;
     if (
-      !(await confirmDialog(msg, { title: 'تأیید نمایندگی', ok: twoStep ? 'تأیید درخواست' : 'تأیید و ساخت فروشگاه' }))
+      !(await confirmDialog(msg, {
+        help: { slug: 'reseller-applications', anchor: 'approve-application' },
+        title: 'تأیید نمایندگی',
+        ok: twoStep ? 'تأیید درخواست' : 'تأیید و ساخت فروشگاه',
+      }))
     )
       return;
     const d = await run(
@@ -91,6 +95,7 @@ export function ReviewDrawer({
   const reject = async () => {
     if (
       !(await confirmDialog('درخواست رد می‌شود و دلیل شما به متقاضی نمایش داده می‌شود.', {
+        help: { slug: 'reseller-applications', anchor: 'reject-application' },
         title: 'رد درخواست',
         danger: true,
         ok: 'رد درخواست',
@@ -118,6 +123,7 @@ export function ReviewDrawer({
 
   return (
     <Drawer
+      help={{ slug: 'reseller-applications', anchor: 'application-drawer' }}
       title={a.store_name}
       subtitle={`درخواست نمایندگی · ${dt(a.created_at)}`}
       icon={

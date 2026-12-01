@@ -6,6 +6,13 @@ All notable changes to Melorin. The detailed, dated engineering log lives in
 [docs/06-ARCHITECTURE-DECISIONS.md](docs/06-ARCHITECTURE-DECISIONS.md) ("Melorin Change Log"); this file is the short,
 release-oriented summary. The project is pre-release: breaking changes are allowed.
 
+## [Unreleased] - 2026-11-30
+
+### Admin panel: Help Center («راهنما»)
+- **Persian help for every page, tab and drawer** of the web admin panel: 26 topics (one per menu entry, with each hub tab and each drawer explained on its own), 11 guides (getting started, how the system works, roles and access, money flow, daily routine, troubleshooting, sign-in and access recovery, first sign-in with an invitation link, shortcuts, security, reseller journey) and a glossary of the terms the panel shows. Each topic has what-it-is, field/status tables, step-by-step common tasks, FAQ, pitfalls and the role access matrix.
+- **Reachable from anywhere:** the «راهنما» button in the top bar, `?` / `F1` (help of the current page and tab, or of the open drawer), the «راهنمای این بخش» button beside hub tabs, the full page `#/help`, and Persian search (`Ctrl K`). The sign-in screen has a «ورود نمی‌شود؟» button that opens the sign-in and recovery guide without a session, and the invitation page (`#/accept-invite`) has «راهنمای این صفحه» for the invitee's first sign-in. Help opened before sign-in is standalone: no link to the Help Center, no «go to the screen» button and no F1 hint, because anything that changes the URL hash there would drop the one-time invitation token and the half-finished set-up. Deep links: `#/help?topic=<slug>&anchor=<id>`.
+- **Cannot rot silently:** `tests/help-content` fails on a menu entry, `?tab=` value or `<Drawer>` without help and checks every quoted «label» against the real UI text. Content schema and authoring rules: `apps/admin-web/src/help/README.md`; design notes in docs/09.
+
 ## [Unreleased] - 2026-11-27
 
 ### Prelaunch hardening

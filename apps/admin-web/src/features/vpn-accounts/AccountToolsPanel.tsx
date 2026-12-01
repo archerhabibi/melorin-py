@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Loader } from 'lucide-react';
 import { confirmDialog, promptDialog } from '../../shared/ui.tsx';
 import { fmtBytes } from '../../shared/dataKit.tsx';
+import type { HelpTarget } from '../../help/helpStore.ts';
 import type { CallFn, Json, Rec, Toast } from '../../shared/types.ts';
 
 const fmt = (v: Json) => (v ? new Date(v).toLocaleString('fa-IR') : '—');
@@ -90,8 +91,8 @@ export default function AccountToolsPanel({
     setBusy('');
   };
 
-  const withReason = async (message: Json, fn: Json) => {
-    const reason = await promptDialog(message);
+  const withReason = async (message: Json, fn: Json, opts: { title?: string; help?: HelpTarget } = {}) => {
+    const reason = await promptDialog(message, opts);
     if (reason && reason.trim().length >= 3) fn(reason.trim());
   };
 
@@ -139,7 +140,13 @@ export default function AccountToolsPanel({
                 className="btn btn-g"
                 disabled={!can('devices_manage') || !!busy}
                 onClick={async () => {
-                  if (await confirmDialog('این دستگاه حذف شود؟', { danger: true }))
+                  if (
+                    await confirmDialog('این دستگاه حذف شود؟', {
+                      title: 'حذف دستگاه',
+                      danger: true,
+                      help: { slug: 'vpn', anchor: 'account-drawer' },
+                    })
+                  )
                     run(
                       `dev:${d.hwid}`,
                       `${base}/tools/devices/${encodeURIComponent(d.hwid)}`,
@@ -157,16 +164,30 @@ export default function AccountToolsPanel({
       )}
       <div className="flex flex-wrap gap-2">
         {btn('devices_manage', 'ریست همه دستگاه‌ها', async () => {
-          if (await confirmDialog('همه دستگاه‌های ثبت‌شده ریست شوند؟', { danger: true }))
+          if (
+            await confirmDialog('همه دستگاه‌های ثبت‌شده ریست شوند؟', {
+              title: 'ریست همه دستگاه‌ها',
+              danger: true,
+              help: { slug: 'vpn', anchor: 'account-drawer' },
+            })
+          )
             run('devices_manage', `${base}/tools/devices/reset`, 'POST', null, 'دستگاه‌ها ریست شد');
         })}
         {btn('rotate', 'لینک اشتراک جدید', async () => {
-          if (await confirmDialog('لینک قبلی از کار می‌افتد. ادامه می‌دهید؟', { danger: true }))
+          if (
+            await confirmDialog('لینک قبلی از کار می‌افتد. ادامه می‌دهید؟', {
+              title: 'لینک اشتراک جدید',
+              danger: true,
+              help: { slug: 'vpn', anchor: 'new-link' },
+            })
+          )
             run('rotate', `${base}/tools/rotate-subscription`, 'POST', null, 'لینک جدید ساخته شد');
         })}
         {btn('suspend', 'تعلیق', () =>
-          withReason('دلیل تعلیق را بنویسید', (reason: Json) =>
-            run('suspend', `${base}/tools/suspend`, 'POST', { reason }, 'تعلیق شد'),
+          withReason(
+            'دلیل تعلیق را بنویسید',
+            (reason: Json) => run('suspend', `${base}/tools/suspend`, 'POST', { reason }, 'تعلیق شد'),
+            { title: 'تعلیق اکانت', help: { slug: 'vpn', anchor: 'suspend-account' } },
           ),
         )}
         {btn(
@@ -194,14 +215,17 @@ export default function AccountToolsPanel({
           onChange={(e) => setAdj({ ...adj, gb: e.target.value.replace(/\D/g, '') })}
         />
         {btn('adjust', 'جبران حجم/زمان', () =>
-          withReason('دلیل جبران را بنویسید (ثبت در ممیزی)', (reason: Json) =>
-            run(
-              'adjust',
-              `${base}/tools/adjust`,
-              'POST',
-              { add_days: Number(adj.days || 0), add_traffic_gb: Number(adj.gb || 0), reason },
-              'جبران اعمال شد',
-            ),
+          withReason(
+            'دلیل جبران را بنویسید (ثبت در ممیزی)',
+            (reason: Json) =>
+              run(
+                'adjust',
+                `${base}/tools/adjust`,
+                'POST',
+                { add_days: Number(adj.days || 0), add_traffic_gb: Number(adj.gb || 0), reason },
+                'جبران اعمال شد',
+              ),
+            { title: 'جبران حجم یا زمان', help: { slug: 'vpn', anchor: 'compensate' } },
           ),
         )}
       </div>
@@ -219,8 +243,11 @@ export default function AccountToolsPanel({
           disabled={!plan || !can('change_plan') || !!busy}
           title={can('change_plan') ? '' : ok('change_plan')?.reason || ''}
           onClick={() =>
-            withReason('دلیل تغییر پلن را بنویسید', (reason: Json) =>
-              run('change_plan', `${base}/change-plan`, 'POST', { product_id: plan, reason }, 'پلن تغییر کرد'),
+            withReason(
+              'دلیل تغییر پلن را بنویسید',
+              (reason: Json) =>
+                run('change_plan', `${base}/change-plan`, 'POST', { product_id: plan, reason }, 'پلن تغییر کرد'),
+              { title: 'تغییر پلن', help: { slug: 'vpn', anchor: 'account-drawer' } },
             )
           }
         >

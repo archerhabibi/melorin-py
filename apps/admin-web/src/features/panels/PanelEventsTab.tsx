@@ -136,7 +136,13 @@ export default function PanelEventsTab({
     const msg = rotate
       ? 'یک راز جدید ساخته و در تنظیمات خود پنل نوشته می‌شود. رازِ قبلی از کار می‌افتد.'
       : 'Melorin به‌عنوان مقصد وب‌هوک در تنظیمات خود پنل ثبت می‌شود (فقط همین یک تنظیم تغییر می‌کند).';
-    if (!(await confirmDialog(msg, { title: rotate ? 'چرخش راز وب‌هوک' : 'اتصال رویدادهای زنده' }))) return;
+    if (
+      !(await confirmDialog(msg, {
+        help: { slug: 'panels', anchor: 'ops-events' },
+        title: rotate ? 'چرخش راز وب‌هوک' : 'اتصال رویدادهای زنده',
+      }))
+    )
+      return;
     await post(
       'connect',
       () =>
@@ -151,6 +157,8 @@ export default function PanelEventsTab({
   const disconnect = async () => {
     if (
       !(await confirmDialog('مقصد Melorin از تنظیمات پنل حذف می‌شود. رویدادهای ذخیره‌شده همچنان پردازش می‌شوند.', {
+        title: 'حذف مقصد رویدادها',
+        help: { slug: 'panels', anchor: 'ops-events' },
         danger: true,
       }))
     )

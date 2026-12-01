@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { getTheme, onTheme, toggleTheme } from './theme.ts';
 import { backdropProps, useDialog } from './useDialog.ts';
+import { HelpButton } from '../help/HelpButton.tsx';
+import { useHelpScope } from '../help/helpStore.ts';
+import type { HelpTarget } from '../help/helpStore.ts';
 import type { Json, Rec } from './types.ts';
 
 // Real enums from the Core API (order_state.py, ticket/payment/vpn/store models).
@@ -67,14 +70,27 @@ export const tone = (s: Json) => (S[s]?.[0] || 'b-mu').slice(2);
 export const label = (s: Json) => S[s]?.[1] || String(s);
 
 // ---- Promise-based dialogs replacing window.confirm / window.prompt ----
+// `help` is the Help Center target that explains the action behind the dialog («راهنمای این اقدام»; F1 / «?» open it too).
+// Every dialog that can lose data, money or access declares it: tests/help-dialogs.test.js checks that it resolves.
 let open_: Json;
-export const confirmDialog = (message: Json, { title = 'تأیید عملیات', danger = false, ok = 'تأیید' } = {}) =>
-  new Promise<boolean>((res) => (open_ ? open_({ kind: 'c', title, message, danger, ok, res }) : res(false)));
+export const confirmDialog = (
+  message: Json,
+  {
+    title = 'تأیید عملیات',
+    danger = false,
+    ok = 'تأیید',
+    help,
+  }: { title?: string; danger?: boolean; ok?: string; help?: HelpTarget } = {},
+) => new Promise<boolean>((res) => (open_ ? open_({ kind: 'c', title, message, danger, ok, help, res }) : res(false)));
 // Single-button message (e.g. "why this cannot be deleted"); resolves when dismissed.
-export const noticeDialog = (message: Json, { title = 'توجه', ok = 'متوجه شدم' } = {}) =>
-  new Promise<void>((res) => (open_ ? open_({ kind: 'n', title, message, ok, res }) : res()));
-export const promptDialog = (message: Json, { title = 'ثبت توضیحات', ok = 'ثبت' } = {}) =>
-  new Promise<string | null>((res) => (open_ ? open_({ kind: 'p', title, message, ok, res }) : res(null)));
+export const noticeDialog = (
+  message: Json,
+  { title = 'توجه', ok = 'متوجه شدم', help }: { title?: string; ok?: string; help?: HelpTarget } = {},
+) => new Promise<void>((res) => (open_ ? open_({ kind: 'n', title, message, ok, help, res }) : res()));
+export const promptDialog = (
+  message: Json,
+  { title = 'ثبت توضیحات', ok = 'ثبت', help }: { title?: string; ok?: string; help?: HelpTarget } = {},
+) => new Promise<string | null>((res) => (open_ ? open_({ kind: 'p', title, message, ok, help, res }) : res(null)));
 let seq_ = 0;
 export function DialogHost() {
   const [d, setD] = useState<Json>(null);
@@ -96,8 +112,9 @@ function DialogBody({ d, close }: { d?: Json; close?: Json }) {
   };
   const cancel = () => done(d.kind === 'p' ? null : d.kind === 'n' ? undefined : false);
   const ref = useDialog(cancel);
+  useHelpScope(d.help);
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" {...backdropProps(cancel)}>
+    <div className="help-aware fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" {...backdropProps(cancel)}>
       <div
         ref={ref}
         tabIndex={-1}
@@ -132,6 +149,7 @@ function DialogBody({ d, close }: { d?: Json; close?: Json }) {
               انصراف
             </button>
           )}
+          {d.help && <HelpButton target={d.help} label="راهنمای این اقدام" className="mr-auto" />}
         </div>
       </div>
     </div>

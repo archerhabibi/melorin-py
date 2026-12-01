@@ -1,14 +1,17 @@
 import { downloadOrders } from './AdminSession.tsx';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, CircleAlert, Download, Menu, RefreshCw, Search, Moon, X } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Bell, BookOpen, CircleAlert, CircleHelp, Download, Menu, RefreshCw, Search, Moon, X } from 'lucide-react';
 import { AdminSectionView } from './AdminSections.tsx';
 import { DialogHost, ThemeButton, label } from '../shared/ui.tsx';
 import { Palette } from '../shared/palette.tsx';
 import { sectionAllowed } from './adminAccess.ts';
 import { toggleTheme } from '../shared/theme.ts';
 import type { Json } from '../shared/types.ts';
-import { flat } from './adminNav.ts';
+import { flat, HELP_SECTION } from './adminNav.ts';
 import { fromHash } from './adminNav.ts';
+import { openHelp, toggleHelp, useHelpState } from '../help/helpStore.ts';
+import { REMOUNT_EVENT } from '../help/openScreen.ts';
+import { useHelpKeys } from '../help/useHelpKeys.ts';
 import { Clock } from './AdminShell.tsx';
 import { todayLabel } from './AdminShell.tsx';
 import { Brand } from './AdminShell.tsx';
@@ -18,12 +21,34 @@ import Dashboard from '../features/dashboard/Dashboard.tsx';
 import { useCore } from './AdminSession.tsx';
 import { Nav } from './AdminNavigation.tsx';
 
+// the help (its content included) is downloaded only when somebody opens it
+const HelpPanel = lazy(() => import('../help/HelpPanel.tsx'));
+const HelpCenter = lazy(() => import('../help/HelpCenter.tsx'));
+const searchHelpItems = async (q: string) => {
+  const { searchHelpNear, targetOf } = await import('../help/search.ts');
+  return searchHelpNear(q, 6).map((hit) => ({
+    name: hit.entry.title,
+    hint: `راهنما · ${hit.entry.crumb}`,
+    Icon: BookOpen,
+    run: () => openHelp(targetOf(hit)),
+  }));
+};
+
 export default function App({ onLogout }: { onLogout?: Json }) {
   const [section, setSection] = useState(fromHash);
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [pal, setPal] = useState(false);
   const api = useCore();
+  const help = useHelpState();
+  useHelpKeys();
+  // «برو به این صفحه» from the help remounts a screen that is already open, so that it reads its tab again
+  const [mount, setMount] = useState(0);
+  useEffect(() => {
+    const f = () => setMount((n) => n + 1);
+    window.addEventListener(REMOUNT_EVENT, f);
+    return () => window.removeEventListener(REMOUNT_EVENT, f);
+  }, []);
   const openTickets = api.summary?.open_tickets || 0;
   // Stable identity: views list `toast` in their effect/callback dependencies, so a new function on every render re-ran their loads
   // (each toast re-rendered the app, which re-fetched, which toasted again).
@@ -34,7 +59,7 @@ export default function App({ onLogout }: { onLogout?: Json }) {
     toastTimer.current = setTimeout(() => setNotice(''), 2600);
   }, []);
   const go = (name: Json) => {
-    window.location.hash = `/${flat.find((x) => x[0] === name)![2]}`;
+    window.location.hash = name === HELP_SECTION ? '/help' : `/${flat.find((x) => x[0] === name)![2]}`;
     setOpen(false);
   };
   useEffect(() => {
@@ -61,7 +86,7 @@ export default function App({ onLogout }: { onLogout?: Json }) {
   }, []);
   // A role that may not open the current screen (a bookmark, an old hash) lands on the first screen it may open.
   useEffect(() => {
-    if (api.perms === undefined || sectionAllowed(api.perms, section)) return;
+    if (section === HELP_SECTION || api.perms === undefined || sectionAllowed(api.perms, section)) return;
     const first = flat.find(([name]) => sectionAllowed(api.perms, name));
     if (first) window.location.hash = `/${first[2]}`;
   }, [api.perms, section]);
@@ -73,6 +98,8 @@ export default function App({ onLogout }: { onLogout?: Json }) {
     ...flat
       .filter(([name]) => sectionAllowed(api.perms, name))
       .map(([name, Icon]) => ({ name, hint: 'برو به بخش', Icon, run: () => go(name) })),
+    { name: 'راهنمای همین صفحه', hint: 'راهنما', Icon: CircleHelp, run: () => openHelp() },
+    { name: HELP_SECTION, hint: 'راهنما', Icon: BookOpen, run: () => go(HELP_SECTION) },
     {
       name: 'به‌روزرسانی داده‌ها',
       hint: 'عملیات',
@@ -112,7 +139,7 @@ export default function App({ onLogout }: { onLogout?: Json }) {
           </div>
         </div>
       </aside>
-      <div className="lg:mr-64">
+      <div className="help-shift lg:mr-64">
         <header className="sticky top-0 z-10 flex h-[72px] items-center justify-between border-b border-[var(--ln)] bg-[var(--bg)]/85 px-5 backdrop-blur-sm md:px-9">
           <div className="flex min-w-0 items-center gap-3">
             <button aria-label="باز کردن منو" className="btn btn-g lg:hidden" onClick={() => setOpen(true)}>
@@ -144,9 +171,20 @@ export default function App({ onLogout }: { onLogout?: Json }) {
             >
               <Search size={15} />
               جستجو
-              <kbd className="rounded-sm bg-[var(--mb)] px-1.5 text-[10px]" dir="ltr">
+              <kbd className="help-hide rounded-sm bg-[var(--mb)] px-1.5 text-[10px]" dir="ltr">
                 Ctrl K
               </kbd>
+            </button>
+            <button
+              type="button"
+              onClick={toggleHelp}
+              aria-label="راهنمای این صفحه"
+              aria-pressed={help.open}
+              title="راهنمای این صفحه (F1)"
+              className="btn btn-g gap-1.5"
+            >
+              <CircleHelp size={17} aria-hidden="true" />
+              <span className="max-sm:hidden">راهنما</span>
             </button>
             <ThemeButton />
             <button
@@ -160,7 +198,7 @@ export default function App({ onLogout }: { onLogout?: Json }) {
             </button>
             <button
               onClick={() => downloadOrders(api.base || '').catch(() => toast('دریافت خروجی ناموفق بود'))}
-              className="btn max-sm:!hidden"
+              className="help-hide btn max-sm:!hidden"
             >
               <Download size={16} />
               خروجی سفارش‌ها
@@ -184,12 +222,17 @@ export default function App({ onLogout }: { onLogout?: Json }) {
                 {api.error}
               </div>
             )}
-            {section !== 'داشبورد' && (
-              <div className="mb-7">
+            {section === HELP_SECTION && (
+              <Suspense fallback={<div className="skel h-44" />}>
+                <HelpCenter perms={api.perms} role={api.me?.role} />
+              </Suspense>
+            )}
+            {section !== 'داشبورد' && section !== HELP_SECTION && (
+              <div key={mount} className="mb-7">
                 <AdminSectionView section={section} api={api} toast={toast} />
               </div>
             )}
-            {section === 'داشبورد' && <Dashboard api={api} toast={toast} />}
+            {section === 'داشبورد' && <Dashboard key={mount} api={api} toast={toast} />}
           </div>
         </main>
       </div>
@@ -214,7 +257,12 @@ export default function App({ onLogout }: { onLogout?: Json }) {
           </div>
         </MobileNav>
       )}
-      {pal && <Palette items={palItems} onClose={() => setPal(false)} />}
+      {pal && <Palette items={palItems} search={searchHelpItems} onClose={() => setPal(false)} />}
+      {help.open && (
+        <Suspense fallback={null}>
+          <HelpPanel perms={api.perms} role={api.me?.role} />
+        </Suspense>
+      )}
       <DialogHost />
       <div aria-live="polite" className="pointer-events-none fixed bottom-6 left-1/2 z-40 -translate-x-1/2">
         {notice && (

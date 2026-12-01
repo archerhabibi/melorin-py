@@ -162,6 +162,8 @@ export default function BulkOperationsView({ api, toast }: { api?: Json; toast: 
     if (
       action === 'cancel' &&
       !(await confirmDialog('این عملیات لغو شود؟ کارهای انجام‌شده برگردانده نمی‌شوند.', {
+        title: 'لغو عملیات گروهی',
+        help: { slug: 'panel-ops', anchor: 'cancel-run' },
         danger: true,
         ok: 'لغو عملیات',
       }))

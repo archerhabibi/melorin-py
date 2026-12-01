@@ -2,7 +2,8 @@ import { label } from '../shared/ui.tsx';
 import { sectionAllowed } from './adminAccess.ts';
 import type { Permissions } from './adminAccess.ts';
 import type { Json } from '../shared/types.ts';
-import { groups } from './adminNav.ts';
+import { groups, HELP_SECTION } from './adminNav.ts';
+import { BookOpen } from 'lucide-react';
 
 export function Nav({
   section,
@@ -31,9 +32,9 @@ export function Nav({
         .filter(([, items]) => items.length)
         .map(([g, items, sub]) => (
           <div key={g}>
-            <div className="mb-1.5 px-3 text-[11px] font-bold tracking-wide text-white/35">
+            <div className="mb-1.5 px-3 text-[11px] font-bold tracking-wide text-white/55">
               {g}
-              {sub && <span className="mt-0.5 block text-[10px] font-normal tracking-normal text-white/25">{sub}</span>}
+              {sub && <span className="mt-0.5 block text-[10px] font-normal tracking-normal text-white/50">{sub}</span>}
             </div>
             {items.map(([name, Icon]) => (
               <button
@@ -63,6 +64,16 @@ export function Nav({
             ))}
           </div>
         ))}
+      <div className="border-t border-white/10 pt-3">
+        <button
+          onClick={() => go(HELP_SECTION)}
+          aria-current={section === HELP_SECTION ? 'page' : undefined}
+          className={`navb ${section === HELP_SECTION ? 'on' : ''}`}
+        >
+          <BookOpen size={18} />
+          <span>راهنما و آموزش</span>
+        </button>
+      </div>
     </nav>
   );
 }

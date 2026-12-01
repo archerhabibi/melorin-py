@@ -5,6 +5,9 @@ import { Check, Copy, Eye, EyeOff, X } from 'lucide-react';
 import { confirmDialog } from './ui.tsx';
 import { backdropProps, useDialog } from './useDialog.ts';
 import type { Json } from './types.ts';
+import { HelpButton } from '../help/HelpButton.tsx';
+import { useHelpScope } from '../help/helpStore.ts';
+import type { HelpTarget } from '../help/helpStore.ts';
 
 /** Number input showing grouped digits; `value` is a string of ASCII digits. */
 export function NumInput({
@@ -53,7 +56,10 @@ export function Drawer({
   footer,
   error,
   danger,
+  help,
 }: {
+  /** The Help Center part of this drawer: while it is open, «?» / F1 explain this drawer. */
+  help?: HelpTarget;
   title?: Json;
   subtitle?: Json;
   icon?: Json;
@@ -79,6 +85,7 @@ export function Drawer({
     onClose();
   };
   const ref = useDialog(close);
+  useHelpScope(help);
   return (
     <div className="fixed inset-0 z-50">
       <div className="pv-fade absolute inset-0 bg-black/55" {...backdropProps(close)} />
@@ -98,6 +105,7 @@ export function Drawer({
             {subtitle && <p className="mt-0.5 truncate text-xs text-[var(--mu)]">{subtitle}</p>}
           </div>
           {dirty && <span className="badge b-wn">تغییرات ذخیره‌نشده</span>}
+          {help && <HelpButton iconOnly label="راهنمای این پنجره" />}
           <button className="btn btn-g !px-2" aria-label="بستن" onClick={close} disabled={busy}>
             <X size={16} />
           </button>

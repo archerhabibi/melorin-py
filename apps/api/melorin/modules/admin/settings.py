@@ -1,11 +1,12 @@
 """Admin API - settings routes (split from the former 1,900-line router; paths unchanged)."""
 
 import logging
-from fastapi import APIRouter
-from sqlalchemy import select
+from fastapi import APIRouter, Query
+from sqlalchemy import func, select
 from melorin.core import audit, settings_store
 from melorin.core.deps import AdminUser, Session
 from melorin.core.errors import AppError
+from melorin.core.limits import MAX_OFFSET
 from melorin.kernel.models.system import AuditEvent, FeatureFlag
 from melorin.modules.admin.schemas import (
     FeatureUpdate,
@@ -73,22 +74,38 @@ async def update_setting(key: str, body: SettingUpdate, admin: AdminUser, sessio
     return {"ok": True}
 
 
-@router.get("/audit", response_model=list[dict])
-async def audit_log(_: AdminUser, session: Session, action: str | None = None):
-    q = select(AuditEvent).order_by(AuditEvent.created_at.desc()).limit(500)
+@router.get("/audit")
+async def audit_log(
+    _: AdminUser,
+    session: Session,
+    action: str | None = Query(None, max_length=80),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0, le=MAX_OFFSET),
+):
+    """One page of the audit log, newest first: ``{total, items}``.
+
+    ``total`` counts every event that matches ``action`` (not just this page) so the screen can say how much history is
+    still unloaded. ``id`` breaks ties between events with the same timestamp, which keeps pages from overlapping.
+    """
+    matching = select(AuditEvent)
     if action:
-        q = q.where(AuditEvent.action == action)
-    return [
-        {
-            "id": x.id,
-            "actor_id": x.actor_id,
-            "action": x.action,
-            "entity_type": x.entity_type,
-            "entity_id": x.entity_id,
-            "store_id": x.store_id,
-            "data": x.data,
-            "ip": x.ip,
-            "created_at": x.created_at,
-        }
-        for x in (await session.scalars(q)).all()
-    ]
+        matching = matching.where(AuditEvent.action == action)
+    total = await session.scalar(select(func.count()).select_from(matching.subquery()))
+    rows = (await session.scalars(matching.order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc()).limit(limit).offset(offset))).all()
+    return {
+        "total": int(total or 0),
+        "items": [
+            {
+                "id": x.id,
+                "actor_id": x.actor_id,
+                "action": x.action,
+                "entity_type": x.entity_type,
+                "entity_id": x.entity_id,
+                "store_id": x.store_id,
+                "data": x.data,
+                "ip": x.ip,
+                "created_at": x.created_at,
+            }
+            for x in rows
+        ],
+    }

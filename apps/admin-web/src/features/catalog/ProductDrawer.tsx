@@ -71,6 +71,7 @@ export function ProductDrawer({
   const show = (k: Json) => tried && err[k];
   return (
     <Drawer
+      help={{ slug: 'products', anchor: 'product-drawer' }}
       title={edit ? `ویرایش «${product.name}»` : 'افزودن محصول'}
       subtitle={edit ? `کد ${product.code}` : 'مدت، حجم و قیمت فروشگاه'}
       icon={

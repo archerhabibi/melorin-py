@@ -104,7 +104,10 @@ export default function PanelConsoleTab({
 
   const nodeAction = async (n: Json, action: Json) => {
     const text = action === 'reconnect' ? 'اتصال دوباره' : 'ارسال دوبارهٔ تنظیمات';
-    const reason = await promptDialog(`«${n.name}»: ${text}. دلیل را بنویسید:`, { title: text });
+    const reason = await promptDialog(`«${n.name}»: ${text}. دلیل را بنویسید:`, {
+      help: { slug: 'panels', anchor: 'ops-console' },
+      title: text,
+    });
     if (!reason) return;
     await act(
       `${action}-${n.remote_id}`,
@@ -121,7 +124,7 @@ export default function PanelConsoleTab({
     const label = ({ nodes: 'نود', hosts: 'هاست', groups: 'گروه' } as Rec)[family];
     const reason = await promptDialog(
       `${disabled ? 'غیرفعال' : 'فعال'}‌کردن ${label} «${row.name || row.remark}». دلیل:`,
-      { title: 'تغییر وضعیت' },
+      { help: { slug: 'panels', anchor: 'ops-console' }, title: 'تغییر وضعیت' },
     );
     if (!reason) return;
     let force = false;
@@ -137,6 +140,7 @@ export default function PanelConsoleTab({
       let data = (error ?? {}) as ApiError;
       if (!r.ok && data.error?.code === 'LAST_NODE') {
         const ok = await confirmDialog(data.error.message ?? '', {
+          help: { slug: 'panels', anchor: 'ops-console' },
           title: 'آخرین نود متصل',
           danger: true,
           ok: 'با مسئولیت من انجام شود',
@@ -170,10 +174,13 @@ export default function PanelConsoleTab({
   const restartCore = async (core: Json) => {
     const typed = await promptDialog(
       `ری‌استارت هستهٔ «${core.name}» اتصال همهٔ کاربرانِ آن را لحظه‌ای قطع می‌کند. برای تأیید نام هسته را دقیقاً بنویسید:`,
-      { title: 'ری‌استارت هسته' },
+      { help: { slug: 'panels', anchor: 'ops-console' }, title: 'ری‌استارت هسته' },
     );
     if (!typed) return;
-    const reason = await promptDialog('دلیل ری‌استارت:', { title: 'ری‌استارت هسته' });
+    const reason = await promptDialog('دلیل ری‌استارت:', {
+      help: { slug: 'panels', anchor: 'ops-console' },
+      title: 'ری‌استارت هسته',
+    });
     if (!reason) return;
     await act(
       `core-${core.id}`,

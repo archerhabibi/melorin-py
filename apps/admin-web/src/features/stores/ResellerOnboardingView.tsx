@@ -1,6 +1,9 @@
 // «درخواست‌های نمایندگی» — the reseller onboarding desk, two tabs (audit 5.2: manual tasks are part of onboarding, not a menu of their own):
 //   applications «درخواست‌ها»        the review queue: approve (creates the store) or reject
 //   tasks        «اقدامات تکمیلی»    what a human must still do outside Melorin after sign-up (Google, Telegram, domain)
+import { replaceHash } from '../../shared/location.ts';
+import { SCREEN_TABS } from '../../app/screenTabs.ts';
+import { HelpButton } from '../../help/HelpButton.tsx';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { getJson } from '../../api/api.ts';
 import { Segmented, num } from '../../shared/kit.tsx';
@@ -10,7 +13,7 @@ import type { Toast, ViewApi } from '../../shared/types.ts';
 const ResellerApplicationsView = lazy(() => import('../resellers/ResellerApplicationsView.tsx'));
 const ManualTasksView = lazy(() => import('../resellers/ManualTasksView.tsx'));
 
-const TABS = ['applications', 'tasks'];
+const TABS: readonly string[] = SCREEN_TABS['reseller-applications'];
 const tabFromHash = () => {
   const q = typeof window === 'undefined' ? '' : window.location.hash.split('?')[1] || '';
   const t = new URLSearchParams(q).get('tab');
@@ -35,26 +38,27 @@ export default function ResellerOnboardingView({ api, toast }: { api: ViewApi; t
   }, [api.base, tab, tasksAllowed]);
   const pick = (v: string) => {
     setTab(v);
-    // deep link: #/reseller-applications?tab=tasks (replaceState: switching tabs adds no history entry)
-    window.history.replaceState(
-      null,
-      '',
-      `${window.location.pathname}${window.location.search}#/reseller-applications${v === 'applications' ? '' : `?tab=${v}`}`,
-    );
+    // deep link: #/reseller-applications?tab=tasks (switching tabs adds no history entry)
+    replaceHash(`#/reseller-applications${v === 'applications' ? '' : `?tab=${v}`}`);
   };
   return (
     <div className="space-y-5">
-      {tasksAllowed && (
-        <Segmented
-          label="بخش درخواست‌های نمایندگی"
-          value={tab}
-          onChange={pick}
-          options={[
-            ['applications', 'درخواست‌ها'],
-            ['tasks', <>اقدامات تکمیلی {open > 0 && <b className="num">{num(open)}</b>}</>],
-          ]}
-        />
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {tasksAllowed ? (
+          <Segmented
+            label="بخش درخواست‌های نمایندگی"
+            value={tab}
+            onChange={pick}
+            options={[
+              ['applications', 'درخواست‌ها'],
+              ['tasks', <>اقدامات تکمیلی {open > 0 && <b className="num">{num(open)}</b>}</>],
+            ]}
+          />
+        ) : (
+          <span />
+        )}
+        <HelpButton label="راهنمای این تب" />
+      </div>
       <Suspense fallback={<div className="skel h-44" />}>
         {tab === 'applications' && <ResellerApplicationsView api={api} toast={toast} />}
         {tab === 'tasks' && tasksAllowed && <ManualTasksView api={api} toast={toast} />}

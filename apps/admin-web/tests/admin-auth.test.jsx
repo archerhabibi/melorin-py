@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AdminAuth from '../src/app/AdminAuth.tsx';
+import { getHelpState, resetHelpStore } from '../src/help/helpStore.ts';
 import { clearTokens, getAccessToken } from '../src/api/auth.ts';
 
 vi.mock('../src/features/auth/GoogleSignIn.tsx', () => ({
@@ -122,5 +123,40 @@ describe('AdminAuth sign-in failures', () => {
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(JSON.parse(fetch.mock.calls[0][1].body).totp_code).toBe('452648');
     expect(getAccessToken()).toBe('tok');
+  });
+});
+
+describe('AdminAuth help without a session', () => {
+  beforeEach(() => {
+    clearTokens();
+    resetHelpStore();
+    vi.stubGlobal('fetch', vi.fn());
+    window.HTMLElement.prototype.scrollIntoView ??= () => {};
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('«ورود نمی‌شود؟» opens the sign-in and recovery guide with no request to the server', async () => {
+    render(<AdminAuth base="" onSuccess={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'ورود نمی‌شود؟' }));
+    const panel = await screen.findByRole('dialog', { name: 'راهنما' });
+    expect(panel.querySelector('.help-bar h2')).toHaveTextContent('ورود به پنل و بازیابی دسترسی');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('offers no link to the Help Center or to a screen: both would lead nowhere without a session', async () => {
+    render(<AdminAuth base="" onSuccess={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'ورود نمی‌شود؟' }));
+    const panel = await screen.findByRole('dialog', { name: 'راهنما' });
+    expect(panel.querySelector('a[href^="#/help"]')).toBeNull();
+    expect(panel.querySelector('footer')).toBeNull();
+  });
+
+  it('closes the help when the sign-in screen goes away, so it never covers the dashboard', async () => {
+    const { unmount } = render(<AdminAuth base="" onSuccess={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'ورود نمی‌شود؟' }));
+    await screen.findByRole('dialog', { name: 'راهنما' });
+    expect(getHelpState().open).toBe(true);
+    unmount();
+    expect(getHelpState().open).toBe(false);
   });
 });
