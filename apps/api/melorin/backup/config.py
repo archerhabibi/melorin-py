@@ -22,6 +22,8 @@ class BackupConfig:
     safety_retention_days: int = 14
     safety_keep_min: int = 2
     offsite_uri: str = ""
+    redis_url: str = ""
+    project_root: Path | None = None  # where alembic.ini lives; default = parent of the melorin package
 
     @classmethod
     def from_settings(cls) -> BackupConfig:
@@ -40,6 +42,7 @@ class BackupConfig:
             retention_days=s.backup_retention_days,
             keep_min=s.backup_keep_min,
             offsite_uri=s.backup_offsite_uri,
+            redis_url=s.redis_url or "",
         )
 
     def require_recipients(self) -> Path:

@@ -84,4 +84,9 @@ async def env(tmp_path: Path):
         encryption_key_previous=(Fernet.generate_key().decode(),),
     )
     yield Env(cfg=cfg, db_name=db, admin_url=ADMIN_URL, identity=identity, storage_files=files)
-    await _admin_exec(ADMIN_URL, f'drop database if exists "{db}" with (force)')
+    conn = await asyncpg.connect(**parse_database_url(_plain(ADMIN_URL)).connect_kwargs())  # type: ignore[arg-type]
+    try:  # restore tests leave renamed copies (<db>_pre_restore_*, ...): drop everything that starts with this test's name
+        for row in await conn.fetch("select datname from pg_database where datname like $1", db + "%"):
+            await conn.execute(f'drop database if exists "{row["datname"]}" with (force)')
+    finally:
+        await conn.close()

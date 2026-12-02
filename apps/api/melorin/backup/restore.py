@@ -1,0 +1,563 @@
+"""Restore a bundle onto this installation, safely (design D4/D5).
+
+Nothing live is touched until the new data has been proven good:
+
+1. checksum, decrypt, verify every component (``bundle.read_bundle``) and refuse an incompatible backup (schema, keys, disk);
+2. a ``pre-restore`` safety backup of what is running now (unless disabled);
+3. ``pg_restore`` into a NEW scratch database, then compare every table's row count with the manifest, then run ``alembic upgrade head``
+   on it when the backup is older than the code, still without touching the live database;
+4. only then swap: live database -> ``<db>_pre_restore_<ts>``, scratch database -> live name; uploads directory the same way; Redis is
+   flushed (queues and locks describe a future the restored database never had; PostgreSQL is the source of truth).
+
+The old database and uploads stay in place until ``commit``; ``rollback`` swaps them back. The caller (``melorin.sh``) stops the writers
+before ``apply`` and starts them after; this module never touches Docker. Exit protocol of the CLI is documented in ``cli.py``.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import sys
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse, urlunparse
+
+import asyncpg
+
+from melorin.backup import catalog, create
+from melorin.backup.bundle import BundleContents, read_bundle
+from melorin.backup.config import BackupConfig
+from melorin.backup.errors import BackupError
+from melorin.backup.manifest import Manifest, key_fingerprint
+from melorin.backup.pg import DbTarget, parse_database_url, pg_client, pg_environment, run_checked
+
+STATE_NAME = ".restore-state.json"
+_FREE_MARGIN = 128 * 1024 * 1024
+_LEFTOVER_RE = re.compile(r"_(pre_restore|restore_failed|restore_tmp)_\d{8}T\d{6}Z$")
+
+
+@dataclass
+class RestoreOptions:
+    safety_backup: bool = True
+    allow_key_mismatch: bool = False
+
+
+@dataclass
+class Plan:
+    backup: str
+    created_at: str
+    kind: str
+    app_version: str
+    alembic_revision: str
+    revision_state: str  # current | upgradable
+    rows_total: int
+    storage_files: int
+    keys_included: bool
+    key_action: str  # none | add_previous | unreadable
+    env_updates: dict[str, str] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+    live_rows_total: int | None = None
+    age_hours: float | None = None
+
+    def public(self) -> dict[str, Any]:
+        d = asdict(self)
+        d["env_updates"] = sorted(self.env_updates)  # key NAMES only: values are secrets and never printed by `plan`
+        return d
+
+
+@dataclass
+class ApplyResult:
+    backup: str
+    old_database: str
+    old_storage: str | None
+    safety_backup: str | None
+    env_updates: dict[str, str]
+    warnings: list[str]
+
+
+class RestoreFailed(BackupError):
+    """Raised after a change was attempted. ``rolled_back`` tells the caller whether the old state is back in place."""
+
+    def __init__(self, message: str, *, rolled_back: bool, code: str = "restore_failed") -> None:
+        super().__init__(message, code=code)
+        self.rolled_back = rolled_back
+
+
+# ---------------------------------------------------------------- helpers
+def _stamp(now: dt.datetime | None = None) -> str:
+    return (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y%m%dT%H%M%SZ")
+
+
+def _quote(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def with_database(url: str, dbname: str) -> str:
+    u = urlparse(url)
+    return urlunparse(u._replace(path="/" + dbname))
+
+
+def _root(cfg: BackupConfig) -> Path:
+    return cfg.project_root or Path(__file__).resolve().parents[2]
+
+
+def _state_path(cfg: BackupConfig) -> Path:
+    return cfg.backup_dir / STATE_NAME
+
+
+def _alembic_state(cfg: BackupConfig, revision: str) -> str:
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+    from alembic.util.exc import CommandError
+
+    root = _root(cfg)
+    acfg = Config(str(root / "alembic.ini"))
+    acfg.set_main_option("script_location", str(root / "alembic"))
+    script = ScriptDirectory.from_config(acfg)
+    head = script.get_current_head()
+    if revision == head:
+        return "current"
+    try:
+        known = script.get_revision(revision) is not None
+    except CommandError:
+        known = False
+    if not known:
+        raise BackupError(
+            f"the backup's database schema ({revision}) is unknown to this Melorin version (head {head}); "
+            "restore it with the Melorin version that made it, or update Melorin first",
+            code="schema_unknown",
+        )
+    return "upgradable"
+
+
+def _key_plan(
+    cfg: BackupConfig, manifest: Manifest, keys: dict[str, object] | None, allow_mismatch: bool
+) -> tuple[str, dict[str, str], list[str]]:
+    host_keys = [k for k in (cfg.encryption_key, *cfg.encryption_key_previous) if k]
+    host_prints = {key_fingerprint(k) for k in host_keys}
+    needed = manifest.key_fingerprints
+    if not needed or all(p in host_prints for p in needed):
+        return "none", {}, []
+    if keys is None:
+        if allow_mismatch:
+            return (
+                "unreadable",
+                {},
+                [
+                    "the backup has no encryption keys and this server uses different ones: encrypted values (bot tokens, S3 keys) will be unreadable"
+                ],
+            )
+        raise BackupError(
+            "this server's MELORIN_ENCRYPTION_KEY differs from the backup's and the backup does not carry the key. Restoring would leave bot tokens "
+            "and other secrets unreadable. Put the old key in MELORIN_ENCRYPTION_KEY_PREVIOUS, or pass --allow-key-mismatch to accept that.",
+            code="key_missing",
+        )
+    older = keys.get("previous", [])
+    bundle_keys = [str(keys["current"]), *[str(k) for k in (older if isinstance(older, list) else [])]]
+    previous = list(cfg.encryption_key_previous)
+    for k in bundle_keys:
+        if k not in previous and k != cfg.encryption_key:
+            previous.append(k)
+    return (
+        "add_previous",
+        {"MELORIN_ENCRYPTION_KEY_PREVIOUS": ",".join(previous)},
+        [
+            "the backup's encryption key(s) will be added to MELORIN_ENCRYPTION_KEY_PREVIOUS; run `rotate-encryption-key` later to re-encrypt under the current key"
+        ],
+    )
+
+
+async def _live_rows(cfg: BackupConfig) -> int | None:
+    try:
+        conn = await asyncpg.connect(**parse_database_url(cfg.database_url).connect_kwargs(), timeout=10)
+    except (OSError, asyncpg.PostgresError):
+        return None
+    try:
+        return sum((await create.read_facts(conn)).row_counts.values())
+    except (BackupError, asyncpg.PostgresError):
+        return None
+    finally:
+        await conn.close()
+
+
+# ---------------------------------------------------------------- plan (read only)
+async def plan_restore(cfg: BackupConfig, ref: str | None, identity: Path, opts: RestoreOptions | None = None) -> Plan:
+    opts = opts or RestoreOptions()
+    entry = catalog.resolve(cfg.backup_dir, ref)
+    catalog.verify_checksum(entry)
+    contents = await asyncio.to_thread(read_bundle, entry.path, identity, None, extract_storage=False)
+    return await _build_plan(cfg, entry, contents, opts)
+
+
+async def _build_plan(cfg: BackupConfig, entry: catalog.BackupEntry, contents: BundleContents, opts: RestoreOptions) -> Plan:
+    m = contents.manifest
+    state = _alembic_state(cfg, m.alembic_revision)
+    action, env_updates, warnings = _key_plan(cfg, m, contents.keys, opts.allow_key_mismatch)
+    created = dt.datetime.fromisoformat(m.created_at)
+    return Plan(
+        backup=entry.name,
+        created_at=m.created_at,
+        kind=m.kind,
+        app_version=m.app_version,
+        alembic_revision=m.alembic_revision,
+        revision_state=state,
+        rows_total=m.rows_total,
+        storage_files=m.storage_files,
+        keys_included=m.keys_included,
+        key_action=action,
+        env_updates=env_updates,
+        warnings=warnings,
+        live_rows_total=await _live_rows(cfg),
+        age_hours=round((dt.datetime.now(dt.timezone.utc) - created).total_seconds() / 3600, 1),
+    )
+
+
+# ---------------------------------------------------------------- admin database operations
+async def _admin(cfg: BackupConfig) -> asyncpg.Connection:
+    target = parse_database_url(cfg.database_url).with_db("postgres")
+    try:
+        return await asyncpg.connect(**target.connect_kwargs(), timeout=15)
+    except (OSError, asyncpg.PostgresError) as exc:
+        raise BackupError(f"cannot connect to the PostgreSQL maintenance database: {exc}", code="db_unreachable") from exc
+
+
+async def _kick(conn: asyncpg.Connection, dbname: str) -> None:
+    await conn.execute("select pg_terminate_backend(pid) from pg_stat_activity where datname = $1 and pid <> pg_backend_pid()", dbname)
+
+
+async def _create_scratch(conn: asyncpg.Connection, live: str, scratch: str) -> None:
+    ddl = await conn.fetchval(
+        "select format('create database %I template template0 encoding %L lc_collate %L lc_ctype %L', $2::text,"
+        " pg_encoding_to_char(encoding), datcollate, datctype) from pg_database where datname = $1",
+        live,
+        scratch,
+    )
+    if not ddl:
+        raise BackupError(f"live database {live!r} not found on this PostgreSQL server", code="db_unreachable")
+    await conn.execute(ddl)
+
+
+async def _drop(conn: asyncpg.Connection, dbname: str) -> None:
+    await conn.execute(f"drop database if exists {_quote(dbname)} with (force)")  # noqa: S608 - identifier quoted
+
+
+async def _rename(conn: asyncpg.Connection, old: str, new: str) -> None:
+    await _kick(conn, old)
+    await conn.execute(f"alter database {_quote(old)} rename to {_quote(new)}")  # noqa: S608 - identifiers quoted
+
+
+async def _purge_leftovers(conn: asyncpg.Connection, live: str) -> list[str]:
+    dropped = []
+    for row in await conn.fetch("select datname from pg_database where datname like $1", live.replace("_", r"\_") + r"\_%"):
+        name = row["datname"]
+        if _LEFTOVER_RE.search(name):
+            await _drop(conn, name)
+            dropped.append(name)
+    return dropped
+
+
+async def _pg_restore(cfg: BackupConfig, scratch: str, dump: Path, server_major: int) -> None:
+    target = parse_database_url(cfg.database_url)
+    client = pg_client("pg_restore", server_major)
+    with pg_environment(target, dbname=scratch) as env:
+        await asyncio.to_thread(
+            run_checked,
+            [client, "--no-owner", "--exit-on-error", f"--dbname={scratch}", str(dump)],
+            env=env,
+            what="pg_restore into the scratch database",
+        )
+
+
+async def _verify_scratch(cfg: BackupConfig, scratch: str, manifest: Manifest) -> None:
+    conn = await asyncpg.connect(**parse_database_url(cfg.database_url).with_db(scratch).connect_kwargs(), timeout=15)
+    try:
+        facts = await create.read_facts(conn)
+    finally:
+        await conn.close()
+    if facts.alembic_revision != manifest.alembic_revision:
+        raise BackupError("restored schema revision differs from the manifest", code="verify_failed")
+    if facts.row_counts != manifest.row_counts:
+        diff = sorted(t for t in set(facts.row_counts) | set(manifest.row_counts) if facts.row_counts.get(t) != manifest.row_counts.get(t))
+        raise BackupError(f"restored row counts differ from the backup in: {', '.join(diff[:8])}", code="verify_failed")
+
+
+async def _upgrade_scratch(cfg: BackupConfig, scratch: str) -> None:
+    env = {**os.environ, "MELORIN_DATABASE_URL": with_database(cfg.database_url, scratch)}
+    root = _root(cfg)
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-m",
+        "alembic",
+        "upgrade",
+        "head",
+        cwd=str(root),
+        env=env,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
+    )
+    out, _ = await proc.communicate()
+    if proc.returncode != 0:
+        raise BackupError(f"alembic upgrade of the restored copy failed: {out.decode(errors='replace')[-1500:]}", code="migrate_failed")
+
+
+async def _flush_redis(cfg: BackupConfig) -> str | None:
+    if not cfg.redis_url:
+        return None
+    try:
+        import redis.asyncio as aioredis
+
+        client = aioredis.from_url(cfg.redis_url)
+        try:
+            await client.flushdb()
+        finally:
+            await client.aclose()
+    except Exception as exc:  # noqa: BLE001 - Redis down must not undo a good restore; the caller is told
+        return f"could not flush Redis ({type(exc).__name__}); flush it before starting the services"
+    return None
+
+
+# ---------------------------------------------------------------- state file
+def _write_state(cfg: BackupConfig, state: dict[str, Any]) -> None:
+    catalog.write_json_atomic(_state_path(cfg), state)
+
+
+def _read_state(cfg: BackupConfig) -> dict[str, Any]:
+    path = _state_path(cfg)
+    if not path.is_file():
+        raise BackupError("no restore is pending (nothing to roll back or commit)", code="no_restore_state")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+# ---------------------------------------------------------------- apply
+async def apply_restore(
+    cfg: BackupConfig, ref: str | None, identity: Path, opts: RestoreOptions | None = None, now: dt.datetime | None = None
+) -> ApplyResult:
+    opts = opts or RestoreOptions()
+    if _state_path(cfg).is_file():
+        raise BackupError(
+            "a previous restore is still pending: run `restore commit` (keep) or `restore rollback` first", code="restore_pending"
+        )
+    entry = catalog.resolve(cfg.backup_dir, ref)
+    catalog.verify_checksum(entry)
+    ts = _stamp(now)
+    live_target = parse_database_url(cfg.database_url)
+    live, scratch, old_db = live_target.dbname, f"{live_target.dbname}_restore_tmp_{ts}", f"{live_target.dbname}_pre_restore_{ts}"
+    storage = cfg.storage_dir
+    stage_root = storage.parent / f".restore-{ts}"
+    old_storage = storage.with_name(f"{storage.name}.pre-restore-{ts}")
+    warnings: list[str] = []
+    stage_root.mkdir(parents=True, exist_ok=False, mode=0o700)
+    conn: asyncpg.Connection | None = None
+    swapped_db = swapped_storage = False
+    safety_name: str | None = None
+    try:
+        contents = await asyncio.to_thread(read_bundle, entry.path, identity, stage_root, extract_storage=True)
+        plan = await _build_plan(cfg, entry, contents, opts)
+        warnings += plan.warnings
+        m = contents.manifest
+        need = m.dump_size + m.storage_bytes + _FREE_MARGIN
+        if catalog.free_bytes(storage.parent) < need:
+            raise BackupError("not enough free disk space to restore this backup", code="disk_full")
+        assert contents.dump_path is not None and contents.storage_dir is not None
+        conn = await _admin(cfg)
+        server_major = int(await conn.fetchval("show server_version_num")) // 10000
+        if opts.safety_backup:
+            try:
+                safety = await create.create_backup(cfg, kind="pre-restore", note=f"before restoring {entry.name}")
+                safety_name = safety.entry.name
+            except BackupError as exc:
+                raise BackupError(
+                    f"the safety backup of the current system failed ({exc}); fix it or pass --no-safety-backup",
+                    code="safety_backup_failed",
+                ) from exc
+        await _purge_leftovers(conn, live)
+        # --- build and prove the new database without touching the live one
+        await _create_scratch(conn, live, scratch)
+        await _pg_restore(cfg, scratch, contents.dump_path, server_major)
+        await _verify_scratch(cfg, scratch, m)
+        if plan.revision_state == "upgradable":
+            await _upgrade_scratch(cfg, scratch)
+        # --- point of no return starts here: record it so a crash can be rolled back by hand
+        _write_state(
+            cfg,
+            {
+                "phase": "swapping",
+                "ts": ts,
+                "live_db": live,
+                "old_db": old_db,
+                "scratch_db": scratch,
+                "storage": str(storage),
+                "old_storage": str(old_storage),
+                "backup": entry.name,
+                "safety_backup": safety_name,
+                "manifest": {
+                    "created_at": m.created_at,
+                    "alembic_revision": m.alembic_revision,
+                    "storage_files": m.storage_files,
+                    "rows_total": m.rows_total,
+                },
+            },
+        )
+        await conn.execute(f"alter database {_quote(live)} allow_connections false")  # noqa: S608
+        await _rename(conn, live, old_db)
+        swapped_db = True
+        await _rename(conn, scratch, live)
+        await conn.execute(f"alter database {_quote(live)} allow_connections true")  # noqa: S608
+        if storage.exists():
+            os.rename(storage, old_storage)
+        swapped_storage = True
+        os.rename(contents.storage_dir, storage)
+        flush_warning = await _flush_redis(cfg)
+        if flush_warning:
+            warnings.append(flush_warning)
+        state = _read_state(cfg)
+        state["phase"] = "swapped"
+        state["old_storage_present"] = old_storage.exists()
+        _write_state(cfg, state)
+        return ApplyResult(entry.name, old_db, str(old_storage) if old_storage.exists() else None, safety_name, plan.env_updates, warnings)
+    except BaseException as exc:
+        if swapped_db or swapped_storage:
+            rolled = await _rollback_swap(cfg, conn, live, old_db, scratch, storage, old_storage, swapped_db, swapped_storage)
+            raise RestoreFailed(
+                f"restore failed after the swap and {'the previous state was put back' if rolled else 'ROLLBACK ALSO FAILED'}: {exc}",
+                rolled_back=rolled,
+            ) from exc
+        with contextlib.suppress(Exception):
+            if conn is not None:
+                await conn.execute(f"alter database {_quote(live)} allow_connections true")  # noqa: S608
+                await _drop(conn, scratch)
+        with contextlib.suppress(OSError):
+            _state_path(cfg).unlink()
+        raise
+    finally:
+        if conn is not None:
+            await conn.close()
+        shutil.rmtree(stage_root, ignore_errors=True)
+
+
+async def _rollback_swap(
+    cfg: BackupConfig,
+    conn: asyncpg.Connection | None,
+    live: str,
+    old_db: str,
+    scratch: str,
+    storage: Path,
+    old_storage: Path,
+    swapped_db: bool,
+    swapped_storage: bool,
+) -> bool:
+    ok = True
+    try:
+        if swapped_storage:
+            if storage.exists():
+                shutil.rmtree(storage, ignore_errors=True)
+            if old_storage.exists():
+                os.rename(old_storage, storage)
+        if swapped_db and conn is not None:
+            names = {r["datname"] for r in await conn.fetch("select datname from pg_database")}
+            if old_db in names:
+                if live in names:  # the restored copy already holds the live name: move it aside first, it is useless now
+                    failed = f"{live}_restore_failed_{_stamp()}"
+                    await _rename(conn, live, failed)
+                    await _drop(conn, failed)
+                await _rename(conn, old_db, live)
+        if conn is not None:
+            await conn.execute(f"alter database {_quote(live)} allow_connections true")  # noqa: S608
+        await _flush_redis(cfg)
+    except Exception:  # noqa: BLE001
+        ok = False
+    if ok:
+        with contextlib.suppress(OSError):
+            _state_path(cfg).unlink()
+    return ok
+
+
+# ---------------------------------------------------------------- after the services are back
+async def verify_live(cfg: BackupConfig) -> dict[str, Any]:
+    """Cheap post-start sanity check (the exact row-count proof ran on the scratch copy before the swap; running services change counts)."""
+    state = _read_state(cfg)
+    expected = state["manifest"]
+    conn = await asyncpg.connect(**parse_database_url(cfg.database_url).connect_kwargs(), timeout=15)
+    try:
+        facts = await create.read_facts(conn)
+    finally:
+        await conn.close()
+    problems = []
+    if _alembic_state(cfg, facts.alembic_revision) != "current":
+        problems.append(f"database revision {facts.alembic_revision} is not the code's head")
+    if "users" not in facts.row_counts:
+        problems.append("the users table is missing")
+    storage_files = sum(1 for p in cfg.storage_dir.rglob("*") if p.is_file()) if cfg.storage_dir.is_dir() else 0
+    if storage_files < int(expected["storage_files"]):
+        problems.append(f"only {storage_files} uploaded files present, the backup had {expected['storage_files']}")
+    if problems:
+        raise BackupError("; ".join(problems), code="verify_failed")
+    return {"alembic_revision": facts.alembic_revision, "rows_total": sum(facts.row_counts.values()), "storage_files": storage_files}
+
+
+async def rollback(cfg: BackupConfig) -> None:
+    state = _read_state(cfg)
+    if state.get("phase") not in {"swapped", "swapping"}:
+        raise BackupError("the pending restore is not in a state that can be rolled back", code="bad_state")
+    conn = await _admin(cfg)
+    try:
+        live, old_db = state["live_db"], state["old_db"]
+        storage, old_storage = Path(state["storage"]), Path(state["old_storage"])
+        names = {r["datname"] for r in await conn.fetch("select datname from pg_database")}
+        if old_db not in names:
+            raise BackupError(
+                f"the previous database {old_db!r} no longer exists; restore the pre-restore backup instead", code="rollback_impossible"
+            )
+        if live in names:
+            failed = f"{live}_restore_failed_{state['ts']}"
+            await _rename(conn, live, failed)
+            await _drop(conn, failed)
+        await _rename(conn, old_db, live)
+        await conn.execute(f"alter database {_quote(live)} allow_connections true")  # noqa: S608
+    finally:
+        await conn.close()
+    if old_storage.exists():
+        if storage.exists():
+            shutil.rmtree(storage, ignore_errors=True)
+        os.rename(old_storage, storage)
+    await _flush_redis(cfg)
+    _state_path(cfg).unlink()
+
+
+async def commit(cfg: BackupConfig) -> None:
+    """Accept the restore: drop the previous database and uploads that were kept for rollback."""
+    state = _read_state(cfg)
+    conn = await _admin(cfg)
+    try:
+        await _drop(conn, state["old_db"])
+        await _purge_leftovers(conn, state["live_db"])
+    finally:
+        await conn.close()
+    shutil.rmtree(state["old_storage"], ignore_errors=True)
+    _state_path(cfg).unlink()
+
+
+def pending_state(cfg: BackupConfig) -> dict[str, Any] | None:
+    path = _state_path(cfg)
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+__all__ = [
+    "ApplyResult",
+    "DbTarget",
+    "Plan",
+    "RestoreFailed",
+    "RestoreOptions",
+    "apply_restore",
+    "commit",
+    "pending_state",
+    "plan_restore",
+    "rollback",
+    "verify_live",
+]

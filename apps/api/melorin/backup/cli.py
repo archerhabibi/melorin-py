@@ -12,12 +12,13 @@ import json
 import sys
 from pathlib import Path
 
-from melorin.backup import catalog, create
+from melorin.backup import catalog, create, restore
 from melorin.backup.config import BackupConfig
 from melorin.backup.errors import BackupError
 from melorin.backup.manifest import KINDS
 
 EXIT_OK, EXIT_FAILED, EXIT_OFFSITE = 0, 2, 3
+EXIT_ROLLED_BACK, EXIT_ROLLBACK_FAILED = 4, 5  # restore: failed after the swap, and the old state is back / could NOT be put back
 
 
 def _err(msg: str) -> None:
@@ -98,6 +99,41 @@ def _cmd_pin(args: argparse.Namespace, cfg: BackupConfig) -> int:
     return EXIT_OK
 
 
+def _cmd_restore(args: argparse.Namespace, cfg: BackupConfig) -> int:
+    action = args.action
+    if action == "status":
+        state = restore.pending_state(cfg)
+        print(json.dumps(state or {"phase": "none"}, indent=2))
+        return EXIT_OK
+    if action == "commit":
+        asyncio.run(restore.commit(cfg))
+        _err("restore accepted: the previous database and uploads were removed")
+        return EXIT_OK
+    if action == "rollback":
+        asyncio.run(restore.rollback(cfg))
+        _err("rolled back: the previous database and uploads are live again")
+        return EXIT_OK
+    if action == "verify-live":
+        print(json.dumps(asyncio.run(restore.verify_live(cfg))))
+        return EXIT_OK
+    opts = restore.RestoreOptions(safety_backup=not args.no_safety_backup, allow_key_mismatch=args.allow_key_mismatch)
+    identity = Path(args.identity)
+    if action == "plan":
+        plan = asyncio.run(restore.plan_restore(cfg, args.backup, identity, opts))
+        print(json.dumps(plan.public(), indent=2, ensure_ascii=False))
+        return EXIT_OK
+    try:
+        result = asyncio.run(restore.apply_restore(cfg, args.backup, identity, opts))
+    except restore.RestoreFailed as exc:
+        _err(f"error [{exc.code}]: {exc}")
+        return EXIT_ROLLED_BACK if exc.rolled_back else EXIT_ROLLBACK_FAILED
+    for w in result.warnings:
+        _err(f"warning: {w}")
+    # the LAST stdout line is machine-readable: melorin.sh applies env_updates to .env before it starts the services
+    print(json.dumps({"status": "swapped", **{k: v for k, v in result.__dict__.items()}}), flush=True)
+    return EXIT_OK
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m melorin.backup")
     sub = p.add_subparsers(dest="command", required=True)
@@ -116,14 +152,31 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("pin", "unpin"):
         pn = sub.add_parser(name, help=f"{name} a backup so retention never deletes it")
         pn.add_argument("backup")
+    r = sub.add_parser("restore", help="restore a backup onto this installation (run by melorin.sh with the services stopped)")
+    r.add_argument("action", choices=["plan", "apply", "verify-live", "rollback", "commit", "status"])
+    r.add_argument("backup", nargs="?", default="latest")
+    r.add_argument("--identity", help="age identity file (required for plan/apply)")
+    r.add_argument("--no-safety-backup", action="store_true")
+    r.add_argument("--allow-key-mismatch", action="store_true")
     return p
 
 
-_COMMANDS = {"create": _cmd_create, "list": _cmd_list, "verify": _cmd_verify, "prune": _cmd_prune, "pin": _cmd_pin, "unpin": _cmd_pin}
+_COMMANDS = {
+    "create": _cmd_create,
+    "list": _cmd_list,
+    "verify": _cmd_verify,
+    "prune": _cmd_prune,
+    "pin": _cmd_pin,
+    "unpin": _cmd_pin,
+    "restore": _cmd_restore,
+}
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command == "restore" and args.action in {"plan", "apply"} and not args.identity:
+        parser.error("restore plan/apply need --identity <age identity file>")
     try:
         return _COMMANDS[args.command](args, BackupConfig.from_settings())
     except BackupError as exc:

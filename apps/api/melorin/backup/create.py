@@ -52,7 +52,7 @@ class CreateResult:
 
 
 @dataclass(frozen=True)
-class _DbFacts:
+class DbFacts:
     server_version: str
     server_major: int
     alembic_revision: str
@@ -64,7 +64,7 @@ def _quote_ident(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
-async def _read_facts(conn: asyncpg.Connection) -> _DbFacts:
+async def read_facts(conn: asyncpg.Connection) -> DbFacts:
     version = str(await conn.fetchval("show server_version"))
     major = int(await conn.fetchval("show server_version_num")) // 10000
     try:
@@ -78,7 +78,7 @@ async def _read_facts(conn: asyncpg.Connection) -> _DbFacts:
     for table in tables:
         counts[table] = int(await conn.fetchval(f"select count(*) from public.{_quote_ident(table)}"))  # noqa: S608 - identifier quoted
     size = int(await conn.fetchval("select pg_database_size(current_database())"))
-    return _DbFacts(version, major, str(revision), counts, size)
+    return DbFacts(version, major, str(revision), counts, size)
 
 
 def _snapshot_storage(src: Path, dst: Path, warnings: list[str]) -> list[tuple[str, int, str]]:
@@ -235,7 +235,7 @@ async def create_backup(
             tx = conn.transaction(isolation="repeatable_read", readonly=True)
             await tx.start()
             snapshot = str(await conn.fetchval("select pg_export_snapshot()"))
-            facts = await _read_facts(conn)
+            facts = await read_facts(conn)
             storage_entries = await asyncio.to_thread(_snapshot_storage, cfg.storage_dir, work / "storage", warnings)
             storage_bytes = sum(s for _, s, _ in storage_entries)
             if catalog.free_bytes(cfg.backup_dir) < facts.size_bytes + storage_bytes + _FREE_MARGIN:
