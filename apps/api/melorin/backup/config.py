@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,23 +28,39 @@ class BackupConfig:
     project_root: Path | None = None  # where alembic.ini lives; default = parent of the melorin package
 
     @classmethod
-    def from_settings(cls) -> BackupConfig:
-        from melorin.core.config import get_settings  # imported lazily: tests build BackupConfig directly
+    def from_env(cls, environ: Mapping[str, str] | None = None) -> BackupConfig:
+        """Read the engine's own ``MELORIN_*`` variables straight from the environment.
 
-        s = get_settings()
-        previous = tuple(k.strip() for k in s.encryption_key_previous.split(",") if k.strip())
+        Deliberately NOT through ``melorin.core.config.Settings``: disaster recovery must work on a machine whose application settings
+        are incomplete or broken (a restore drill runner has no JWT secret, a new server has no bot tokens yet). The defaults below are
+        the same as ``Settings``; ``tests/contracts/test_backup_config_defaults.py`` keeps them from drifting.
+        """
+        env = os.environ if environ is None else environ
+
+        def get(name: str, default: str = "") -> str:
+            return env.get("MELORIN_" + name, default).strip()
+
+        def number(name: str, default: int) -> int:
+            raw = get(name)
+            try:
+                return int(raw) if raw else default
+            except ValueError as exc:
+                raise BackupError(f"MELORIN_{name} must be a whole number", code="bad_config") from exc
+
+        previous = tuple(k.strip() for k in get("ENCRYPTION_KEY_PREVIOUS").split(",") if k.strip())
+        recipient = get("BACKUP_RECIPIENT_FILE")
         return cls(
-            database_url=s.database_url,
-            storage_dir=Path(s.storage_dir),
-            backup_dir=Path(s.backup_dir),
-            recipient_file=Path(s.backup_recipient_file) if s.backup_recipient_file else None,
-            encryption_key=s.encryption_key,
+            database_url=get("DATABASE_URL"),
+            storage_dir=Path(get("STORAGE_DIR", "./var/storage")),
+            backup_dir=Path(get("BACKUP_DIR", "./var/backups")),
+            recipient_file=Path(recipient) if recipient else None,
+            encryption_key=get("ENCRYPTION_KEY"),
             encryption_key_previous=previous,
-            include_keys=s.backup_include_keys,
-            retention_days=s.backup_retention_days,
-            keep_min=s.backup_keep_min,
-            offsite_uri=s.backup_offsite_uri,
-            redis_url=s.redis_url or "",
+            include_keys=get("BACKUP_INCLUDE_KEYS", "true").lower() not in {"0", "false", "no", "off"},
+            retention_days=number("BACKUP_RETENTION_DAYS", 30),
+            keep_min=number("BACKUP_KEEP_MIN", 7),
+            offsite_uri=get("BACKUP_OFFSITE_URI"),
+            redis_url=get("REDIS_URL", "redis://localhost:6379/0"),
         )
 
     def require_recipients(self) -> Path:

@@ -76,6 +76,14 @@ def _cmd_verify(args: argparse.Namespace, cfg: BackupConfig) -> int:
     entry = catalog.resolve(cfg.backup_dir, args.backup)
     catalog.verify_checksum(entry)
     _err(f"{entry.name}: checksum OK")
+    if args.drill:
+        if not args.identity:
+            raise BackupError("--drill needs --identity <age identity file>", code="usage")
+        res = asyncio.run(restore.drill(cfg, args.backup, Path(args.identity), max_age_hours=args.max_age_hours))
+        print(
+            f"restore drill passed: backup={res['backup']} tables={res['tables']} rows={res['rows']} alembic={res['alembic']} age_hours={res['age_hours']}"
+        )
+        return EXIT_OK
     if args.identity:
         from melorin.backup.bundle import read_bundle
 
@@ -147,6 +155,8 @@ def build_parser() -> argparse.ArgumentParser:
     v = sub.add_parser("verify", help="checksum a backup; with --identity also decrypt and check every component")
     v.add_argument("backup", nargs="?", default="latest")
     v.add_argument("--identity")
+    v.add_argument("--drill", action="store_true", help="also restore into a throw-away database and compare every row count")
+    v.add_argument("--max-age-hours", type=float, default=None, help="with --drill: fail when the backup is older than this (RPO check)")
     pr = sub.add_parser("prune", help="apply the retention policy")
     pr.add_argument("--dry-run", action="store_true")
     for name in ("pin", "unpin"):
@@ -178,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "restore" and args.action in {"plan", "apply"} and not args.identity:
         parser.error("restore plan/apply need --identity <age identity file>")
     try:
-        return _COMMANDS[args.command](args, BackupConfig.from_settings())
+        return _COMMANDS[args.command](args, BackupConfig.from_env())
     except BackupError as exc:
         _err(f"error [{exc.code}]: {exc}")
         return EXIT_FAILED

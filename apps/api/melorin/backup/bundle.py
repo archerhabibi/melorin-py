@@ -13,7 +13,7 @@ import subprocess  # noqa: S404 - fixed argv lists only, never a shell
 import tarfile
 import tempfile
 from dataclasses import dataclass, field
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from melorin.backup.errors import BackupError
 from melorin.backup.manifest import (
@@ -41,11 +41,12 @@ class BundleContents:
 
 
 def safe_relative(name: str) -> str:
-    """A tar member name is untrusted input: refuse absolute paths, ``..``, empty parts and anything that is not plain."""
-    p = PurePosixPath(name)
-    if not name or p.is_absolute() or any(part in ("", ".", "..") for part in p.parts) or "\\" in name or "\0" in name:
+    """A tar member name is untrusted input: refuse absolute paths, ``..``, ``.``, empty parts and anything that is not plain.
+
+    The RAW string is judged (``PurePosixPath`` would silently normalise ``a//b`` and ``./a`` into something that looks fine)."""
+    if not name or name.startswith("/") or "\\" in name or "\0" in name or any(part in ("", ".", "..") for part in name.split("/")):
         raise BackupError(f"unsafe path inside the bundle: {name!r}", code="unsafe_bundle")
-    return str(p)
+    return name
 
 
 def _copy_hashed(src, dst, expected_size: int) -> tuple[str, int]:  # noqa: ANN001 - binary file objects

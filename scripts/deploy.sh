@@ -154,10 +154,10 @@ if [ "$SKIP_BACKUP" = 1 ]; then
   warn "pre-deploy backup skipped on request"
 elif compose ps --status running --services 2>/dev/null | grep -qx backup; then
   say "pre-deploy backup"
-  if out="$(compose exec -T backup /app/scripts/backup_secure.sh 2>&1)"; then
+  if out="$(compose exec -T -e MELORIN_BACKUP_KIND=pre-update backup /app/scripts/backup_secure.sh 2>&1)"; then
     BACKUP_PATH="$(printf '%s\n' "$out" | tail -n1)"; say "backup: $BACKUP_PATH"
   elif [ "$?" = 3 ]; then
-    BACKUP_PATH="$(printf '%s\n' "$out" | grep -E '\.age$' | tail -n1 || true)"; warn "local backup OK, off-site copy failed: $BACKUP_PATH"
+    BACKUP_PATH="$(printf '%s\n' "$out" | grep -E '\.mbk\.age$' | tail -n1 || true)"; warn "local backup OK, off-site copy failed: $BACKUP_PATH"
   else
     fail "pre-deploy backup failed; deploy aborted (use --skip-backup to override)"; printf '%s\n' "$out" >&2
     ops_log "aborted (backup failed)" "$TARGET_SHORT" "pre-deploy backup failed"; exit 1

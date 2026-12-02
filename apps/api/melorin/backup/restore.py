@@ -21,8 +21,10 @@ import datetime as dt
 import json
 import os
 import re
+import secrets
 import shutil
 import sys
+import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -231,7 +233,7 @@ async def _kick(conn: asyncpg.Connection, dbname: str) -> None:
     await conn.execute("select pg_terminate_backend(pid) from pg_stat_activity where datname = $1 and pid <> pg_backend_pid()", dbname)
 
 
-async def _create_scratch(conn: asyncpg.Connection, live: str, scratch: str) -> None:
+async def _create_scratch(conn: asyncpg.Connection, live: str, scratch: str, *, strict: bool = True) -> None:
     ddl = await conn.fetchval(
         "select format('create database %I template template0 encoding %L lc_collate %L lc_ctype %L', $2::text,"
         " pg_encoding_to_char(encoding), datcollate, datctype) from pg_database where datname = $1",
@@ -239,7 +241,9 @@ async def _create_scratch(conn: asyncpg.Connection, live: str, scratch: str) -> 
         scratch,
     )
     if not ddl:
-        raise BackupError(f"live database {live!r} not found on this PostgreSQL server", code="db_unreachable")
+        if strict:
+            raise BackupError(f"live database {live!r} not found on this PostgreSQL server", code="db_unreachable")
+        ddl = f"create database {_quote(scratch)} template template0 encoding 'UTF8'"  # a drill machine has no live database to copy from
     await conn.execute(ddl)
 
 
@@ -478,6 +482,44 @@ async def _rollback_swap(
     return ok
 
 
+# ---------------------------------------------------------------- drill (nothing live is touched)
+async def drill(cfg: BackupConfig, ref: str | None, identity: Path, *, max_age_hours: float | None = None) -> dict[str, Any]:
+    """Prove a backup can really be restored: decrypt, verify, restore into a throw-away database, compare every row count, drop it."""
+    entry = catalog.resolve(cfg.backup_dir, ref)
+    catalog.verify_checksum(entry)
+    age_h = (dt.datetime.now(dt.timezone.utc) - entry.created_at).total_seconds() / 3600
+    if max_age_hours is not None and age_h > max_age_hours:
+        raise BackupError(
+            f"newest backup {entry.name} is {age_h:.0f}h old (limit {max_age_hours:.0f}h): are backups still running?", code="backup_stale"
+        )
+    work = Path(tempfile.mkdtemp(prefix="melorin-drill-"))
+    scratch = f"melorin_restore_drill_{secrets.token_hex(6)}"
+    conn: asyncpg.Connection | None = None
+    try:
+        contents = await asyncio.to_thread(read_bundle, entry.path, identity, work, extract_storage=False)
+        m = contents.manifest
+        _alembic_state(cfg, m.alembic_revision)
+        assert contents.dump_path is not None
+        conn = await _admin(cfg)
+        major = int(await conn.fetchval("show server_version_num")) // 10000
+        await _create_scratch(conn, parse_database_url(cfg.database_url).dbname, scratch, strict=False)
+        await _pg_restore(cfg, scratch, contents.dump_path, major)
+        await _verify_scratch(cfg, scratch, m)
+        return {
+            "backup": entry.name,
+            "age_hours": round(age_h, 1),
+            "tables": len(m.row_counts),
+            "rows": m.rows_total,
+            "alembic": m.alembic_revision,
+        }
+    finally:
+        if conn is not None:
+            with contextlib.suppress(Exception):
+                await _drop(conn, scratch)
+            await conn.close()
+        shutil.rmtree(work, ignore_errors=True)
+
+
 # ---------------------------------------------------------------- after the services are back
 async def verify_live(cfg: BackupConfig) -> dict[str, Any]:
     """Cheap post-start sanity check (the exact row-count proof ran on the scratch copy before the swap; running services change counts)."""
@@ -556,6 +598,7 @@ __all__ = [
     "RestoreOptions",
     "apply_restore",
     "commit",
+    "drill",
     "pending_state",
     "plan_restore",
     "rollback",
