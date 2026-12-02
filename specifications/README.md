@@ -92,3 +92,4 @@ All changes in this branch are documentation-only. No application source files, 
 - [21. Reseller API operation catalog](21-reseller-api-operation-catalog.md)
 
 - [22. Commerce and finance API contracts](22-commerce-finance-api-contracts.md)
+- [23. ORM, relational model and baseline migration audit](23-orm-relational-model-and-migration-audit.md)
