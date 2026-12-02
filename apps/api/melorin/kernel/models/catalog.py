@@ -30,6 +30,11 @@ class Product(IdMixin, TimestampMixin, Base):
     default_bundle_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("bundles.id", ondelete="SET NULL"), index=True, nullable=True
     )
+    # One picture per product: WebP renditions (core/imaging.py) kept as file_objects rows. ``image_version`` is NULL while the
+    # product has no picture; otherwise it identifies the current picture and goes into the public URL as a cache-buster.
+    image_version: Mapped[str | None] = mapped_column(String(16))
+    image_card_file_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("file_objects.id", ondelete="SET NULL"))
+    image_full_file_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("file_objects.id", ondelete="SET NULL"))
 
 
 class StoreProduct(IdMixin, TimestampMixin, Base):

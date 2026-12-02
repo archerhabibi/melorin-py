@@ -25,6 +25,7 @@ branch_labels = None
 depends_on = None
 
 _APPEND_ONLY_TABLES = ("account_link_audits", "ledger_entries", "ledger_transactions")
+_PRODUCT_IMAGE_COLUMNS = ("image_card_file_id", "image_full_file_id")  # FKs to file_objects, created after both tables exist
 _SEQUENCES = ("order_number_seq", "ticket_number_seq")
 _SETTINGS = (
     ("provisioning.max_attempts", 4),
@@ -330,6 +331,9 @@ def upgrade() -> None:
         sa.Column("sort", sa.Integer(), nullable=False),
         sa.Column("archived_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("default_bundle_id", sa.Uuid(), nullable=True),
+        sa.Column("image_version", sa.String(length=16), nullable=True),
+        sa.Column("image_card_file_id", sa.Uuid(), nullable=True),
+        sa.Column("image_full_file_id", sa.Uuid(), nullable=True),
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
@@ -1927,8 +1931,13 @@ def upgrade() -> None:
     )
 
     # orders <-> vpn_accounts reference each other, so this one FK is added after both tables exist (SQLite tests build the schema from metadata).
+    # The same goes for the product picture FKs: ``products`` is created before ``file_objects`` (which needs users and stores first).
     if op.get_bind().dialect.name == "postgresql":
         op.create_foreign_key(op.f("fk_orders_vpn_account_id_vpn_accounts"), "orders", "vpn_accounts", ["vpn_account_id"], ["id"])
+        for column in _PRODUCT_IMAGE_COLUMNS:
+            op.create_foreign_key(
+                op.f(f"fk_products_{column}_file_objects"), "products", "file_objects", [column], ["id"], ondelete="SET NULL"
+            )
     for table in _APPEND_ONLY_TABLES:
         _append_only(table)
     _ledger_balance_guard(True)
@@ -1942,6 +1951,8 @@ def downgrade() -> None:
         _drop_append_only(table)
     if op.get_bind().dialect.name == "postgresql":
         op.drop_constraint(op.f("fk_orders_vpn_account_id_vpn_accounts"), "orders", type_="foreignkey")
+        for column in _PRODUCT_IMAGE_COLUMNS:
+            op.drop_constraint(op.f(f"fk_products_{column}_file_objects"), "products", type_="foreignkey")
     op.drop_index(
         "uq_reconciliation_issue_open",
         table_name="reconciliation_issues",
