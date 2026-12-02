@@ -45,6 +45,7 @@ The API's dependency contracts are declared in `apps/api/pyproject.toml` using I
 | `08-identity-tenancy-and-access.md` | Identity graph, session, authorization and tenant isolation requirements |
 | `09-target-architecture-and-module-contracts.md` | Target bounded contexts, dependency rules, UoW and event registry |
 | `10-redesign-migration-roadmap.md` | Clean-slate redesign plan, increments, release gates and decision log |
+| `11-verification-inventory-and-traceability.md` | Existing test inventory and critical requirement-to-test map |
 | `modules/identity-and-access.md` | User, person, identity, sessions, admin authentication and account linking |
 | `modules/catalog-and-checkout.md` | Products, bundles, allocation, quotes, coupons and order lifecycle |
 | `modules/payments-and-finance.md` | Payment providers, top-ups, receipts, bank SMS, wallet and ledger |
