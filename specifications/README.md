@@ -50,6 +50,8 @@ The API's dependency contracts are declared in `apps/api/pyproject.toml` using I
 | `13-finance-ledger-and-payment-invariants.md` | Ledger invariants, payment/refund lifecycle and failure recovery requirements |
 | `14-persistence-constraints-and-relational-map.md` | Source-verified order/payment/wallet relational constraints and ER map |
 | `15-admin-reseller-capabilities-and-traceability.md` | Admin/reseller capability requirements and UI/API/security traceability |
+| `16-api-route-manifest-and-auth-boundaries.md` | Application router composition, route-family manifest and security boundaries |
+| `17-baseline-schema-inventory-and-extraction-contract.md` | Exact 82-table baseline inventory, migration-level counts and metadata export requirements |
 | `modules/identity-and-access.md` | User, person, identity, sessions, admin authentication and account linking |
 | `modules/catalog-and-checkout.md` | Products, bundles, allocation, quotes, coupons and order lifecycle |
 | `modules/payments-and-finance.md` | Payment providers, top-ups, receipts, bank SMS, wallet and ledger |
