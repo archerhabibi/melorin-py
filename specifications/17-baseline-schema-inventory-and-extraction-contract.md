@@ -15,6 +15,8 @@ The baseline migration also creates PostgreSQL sequences `order_number_seq` and 
 
 The 82 tables declared by the baseline, grouped by domain:
 
+### Illustrative domain grouping (not exhaustive)
+
 ### Platform, identity and access
 - audit_events
 - security_events
@@ -32,7 +34,6 @@ The 82 tables declared by the baseline, grouped by domain:
 - account_link_operations
 - account_link_evidence
 - account_link_audits
-- account_link_reviews (verify name against full migration; not included in the 82-table exact set unless present)
 - account_consolidation_operations
 
 ### Stores, catalog and allocation
