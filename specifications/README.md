@@ -46,6 +46,10 @@ The API's dependency contracts are declared in `apps/api/pyproject.toml` using I
 | `09-target-architecture-and-module-contracts.md` | Target bounded contexts, dependency rules, UoW and event registry |
 | `10-redesign-migration-roadmap.md` | Clean-slate redesign plan, increments, release gates and decision log |
 | `11-verification-inventory-and-traceability.md` | Existing test inventory and critical requirement-to-test map |
+| `12-api-contracts-commerce-finance.md` | Source-verified commerce, top-up, receipt, SMS and wallet API contract subset |
+| `13-finance-ledger-and-payment-invariants.md` | Ledger invariants, payment/refund lifecycle and failure recovery requirements |
+| `14-persistence-constraints-and-relational-map.md` | Source-verified order/payment/wallet relational constraints and ER map |
+| `15-admin-reseller-capabilities-and-traceability.md` | Admin/reseller capability requirements and UI/API/security traceability |
 | `modules/identity-and-access.md` | User, person, identity, sessions, admin authentication and account linking |
 | `modules/catalog-and-checkout.md` | Products, bundles, allocation, quotes, coupons and order lifecycle |
 | `modules/payments-and-finance.md` | Payment providers, top-ups, receipts, bank SMS, wallet and ledger |
@@ -79,4 +83,4 @@ Each requirement should ultimately link to implementation symbols, API operation
 
 Code cannot establish target market, supported jurisdictions, commercial pricing policy, service-level objectives, privacy retention periods beyond explicit implementation, payment-provider business agreements, expected scale, support staffing or legal obligations. These remain product-owner decisions. The specification distinguishes those decisions from current implementation facts.
 
-No source files or existing documents were modified. This specification is being added on a separate branch so the existing product baseline remains intact.
+All changes in this branch are documentation-only. No application source files, migrations, tests or runtime configuration are modified. The specification is kept separate from the existing product baseline until reviewed and accepted.
