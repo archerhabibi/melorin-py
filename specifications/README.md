@@ -86,3 +86,5 @@ Each requirement should ultimately link to implementation symbols, API operation
 Code cannot establish target market, supported jurisdictions, commercial pricing policy, service-level objectives, privacy retention periods beyond explicit implementation, payment-provider business agreements, expected scale, support staffing or legal obligations. These remain product-owner decisions. The specification distinguishes those decisions from current implementation facts.
 
 All changes in this branch are documentation-only. No application source files, migrations, tests or runtime configuration are modified. The specification is kept separate from the existing product baseline until reviewed and accepted.
+- [18. Baseline column-level inventory](18-baseline-column-level-inventory.md)
+- [19. Identity API operation catalog](19-identity-api-operation-catalog.md)
