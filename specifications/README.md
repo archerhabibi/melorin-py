@@ -88,3 +88,5 @@ Code cannot establish target market, supported jurisdictions, commercial pricing
 All changes in this branch are documentation-only. No application source files, migrations, tests or runtime configuration are modified. The specification is kept separate from the existing product baseline until reviewed and accepted.
 - [18. Baseline column-level inventory](18-baseline-column-level-inventory.md)
 - [19. Identity API operation catalog](19-identity-api-operation-catalog.md)
+- [20. Admin API operation catalog](20-admin-api-operation-catalog.md)
+- [21. Reseller API operation catalog](21-reseller-api-operation-catalog.md)
