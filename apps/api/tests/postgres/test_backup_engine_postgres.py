@@ -1,0 +1,130 @@
+"""Backup engine against a real PostgreSQL + age: create, list, checksum, decrypt-verify, tamper detection, retention."""
+
+from __future__ import annotations
+
+import dataclasses
+import datetime as dt
+import subprocess
+
+import pytest
+from _backup_env import Env, needs_pg
+
+from melorin.backup import catalog, create
+from melorin.backup.bundle import read_bundle
+from melorin.backup.errors import BackupError
+
+pytestmark = [pytest.mark.integration, needs_pg]
+
+
+async def test_create_writes_bundle_and_secret_free_sidecars(env: Env):
+    result = await create.create_backup(env.cfg, kind="manual", note="first")
+    entry = result.entry
+    assert entry.name.startswith("melorin-") and entry.name.endswith(".mbk.age")
+    assert entry.path.is_file() and (entry.path.stat().st_mode & 0o777) == 0o600
+    meta = entry.meta
+    assert meta["alembic_revision"] == "0001_initial_baseline" and meta["rows_total"] == 7 + 3 + 1
+    assert meta["storage_files"] == 3 and meta["keys_included"] is True and meta["kind"] == "manual"
+    # the unencrypted sidecar must not leak per-table counts or any key material
+    sidecar = (entry.sidecars()[0]).read_text()
+    assert "row_counts" not in sidecar and env.cfg.encryption_key not in sidecar
+    raw = entry.path.read_bytes()
+    assert b"melorin-backup" not in raw and b"PGDMP" not in raw and env.cfg.encryption_key.encode() not in raw
+    assert list((env.cfg.backup_dir).glob(".work-*")) == [] and list(env.cfg.backup_dir.glob("*.part")) == []
+
+
+async def test_list_resolve_and_checksum(env: Env):
+    a = (await create.create_backup(env.cfg, kind="scheduled")).entry
+    b = (await create.create_backup(env.cfg, kind="manual")).entry
+    assert a.name != b.name  # two backups in the same second get distinct names
+    names = [e.name for e in catalog.list_backups(env.cfg.backup_dir)]
+    assert set(names) == {a.name, b.name}
+    assert catalog.resolve(env.cfg.backup_dir, "latest").name in names
+    assert catalog.resolve(env.cfg.backup_dir, a.name.removesuffix(".mbk.age")).name == a.name
+    catalog.verify_checksum(catalog.resolve(env.cfg.backup_dir, a.name))
+    with pytest.raises(BackupError) as exc:
+        catalog.resolve(env.cfg.backup_dir, "melorin-19990101T000000Z")
+    assert exc.value.code == "backup_not_found"
+
+
+async def test_bit_flip_is_caught_by_checksum(env: Env):
+    entry = (await create.create_backup(env.cfg)).entry
+    data = bytearray(entry.path.read_bytes())
+    data[len(data) // 2] ^= 0xFF
+    entry.path.write_bytes(bytes(data))
+    with pytest.raises(BackupError) as exc:
+        catalog.verify_checksum(entry)
+    assert exc.value.code == "checksum_mismatch"
+
+
+async def test_read_bundle_round_trips_every_component(env: Env, tmp_path):
+    entry = (await create.create_backup(env.cfg)).entry
+    dest = tmp_path / "extract"
+    got = read_bundle(entry.path, env.identity, dest)
+    m = got.manifest
+    assert m.row_counts["users"] == 7 and m.row_counts["receipts"] == 3 and m.row_counts["alembic_version"] == 1
+    assert got.keys and got.keys["current"] == env.cfg.encryption_key and got.keys["previous"] == list(env.cfg.encryption_key_previous)
+    for rel, data in env.storage_files.items():
+        assert (dest / "storage" / rel).read_bytes() == data
+    listing = subprocess.run(["pg_restore", "--list", str(got.dump_path)], capture_output=True, text=True, check=True).stdout
+    assert "TABLE DATA public users" in listing
+
+
+async def test_wrong_identity_and_missing_identity(env: Env, tmp_path):
+    entry = (await create.create_backup(env.cfg)).entry
+    other = tmp_path / "other.txt"
+    subprocess.run(["age-keygen", "-o", str(other)], check=True, capture_output=True)
+    with pytest.raises(BackupError) as exc:
+        read_bundle(entry.path, other, None, extract_storage=False)
+    assert exc.value.code == "identity_mismatch"
+    with pytest.raises(BackupError) as exc2:
+        read_bundle(entry.path, tmp_path / "nope.txt", None)
+    assert exc2.value.code == "identity_missing"
+
+
+async def test_truncated_bundle_is_refused(env: Env):
+    entry = (await create.create_backup(env.cfg)).entry
+    entry.path.write_bytes(entry.path.read_bytes()[: entry.size // 2])
+    with pytest.raises(BackupError) as exc:
+        read_bundle(entry.path, env.identity, None, extract_storage=False)
+    assert exc.value.code in {"bundle_damaged", "decrypt_failed", "bundle_truncated"}
+
+
+async def test_without_keys_flag_leaves_keys_out(env: Env):
+    cfg = dataclasses.replace(env.cfg, include_keys=False)
+    entry = (await create.create_backup(cfg)).entry
+    got = read_bundle(entry.path, env.identity, None, extract_storage=False)
+    assert got.keys is None and got.manifest.keys_included is False
+    assert got.manifest.key_fingerprints  # fingerprints still let a restore detect a key mismatch
+
+
+async def test_create_refuses_a_non_melorin_database(env: Env):
+    import asyncpg
+
+    from melorin.backup.pg import parse_database_url
+
+    conn = await asyncpg.connect(**parse_database_url(env.cfg.database_url).connect_kwargs())  # type: ignore[arg-type]
+    await conn.execute("drop table alembic_version")
+    await conn.close()
+    with pytest.raises(BackupError) as exc:
+        await create.create_backup(env.cfg)
+    assert exc.value.code == "not_melorin_db"
+    assert list(env.cfg.backup_dir.glob("melorin-*")) == []
+
+
+async def test_retention_keeps_newest_pinned_and_safety_kinds_separately(env: Env):
+    base = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
+    made = []
+    for i in range(5):
+        made.append((await create.create_backup(env.cfg, kind="scheduled", now=base + dt.timedelta(days=i))).entry)
+    made.append((await create.create_backup(env.cfg, kind="pre-restore", now=base)).entry)
+    cfg = dataclasses.replace(env.cfg, retention_days=2, keep_min=2, safety_retention_days=1, safety_keep_min=0)
+    catalog.set_pinned(catalog.resolve(cfg.backup_dir, made[0].name), True)
+    now = base + dt.timedelta(days=30)
+    doomed = {e.name for e in catalog.prune(cfg, dry_run=True, now=now)}
+    assert made[0].name not in doomed  # pinned
+    assert made[4].name not in doomed and made[3].name not in doomed  # newest two scheduled
+    assert {made[1].name, made[2].name, made[5].name} <= doomed
+    catalog.prune(cfg, now=now)
+    remaining = {e.name for e in catalog.list_backups(cfg.backup_dir)}
+    assert remaining == {made[0].name, made[3].name, made[4].name}
+    assert not any(p.name.startswith(made[1].name) for p in cfg.backup_dir.iterdir())

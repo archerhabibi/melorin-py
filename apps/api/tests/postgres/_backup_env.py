@@ -1,0 +1,87 @@
+"""Shared fixtures for the backup/restore engine tests: a scratch PostgreSQL database, an age key pair, storage and backup folders."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+
+import asyncpg
+import pytest
+import pytest_asyncio
+from cryptography.fernet import Fernet
+
+from melorin.backup.config import BackupConfig
+from melorin.backup.pg import parse_database_url
+
+ADMIN_URL = os.environ.get("TEST_PG_ADMIN_URL")
+needs_pg = pytest.mark.skipif(not ADMIN_URL, reason="TEST_PG_ADMIN_URL not set")
+
+SEED_SQL = """
+create table alembic_version (version_num varchar(32) primary key);
+insert into alembic_version values ('0001_initial_baseline');
+create table users (id serial primary key, email text not null);
+insert into users (email) select 'u' || g || '@example.test' from generate_series(1, 7) g;
+create table receipts (id serial primary key, storage_key text not null, secret text);
+insert into receipts (storage_key, secret) values ('aa/one', 'enc-1'), ('bb/two', 'enc-2'), ('cc/three', 'enc-3');
+"""
+
+
+@dataclass
+class Env:
+    cfg: BackupConfig
+    db_name: str
+    admin_url: str
+    identity: Path
+    storage_files: dict[str, bytes]
+
+
+def _plain(url: str) -> str:
+    return url.replace("postgresql+asyncpg://", "postgresql://")
+
+
+def _url_for(admin_url: str, db: str) -> str:
+    t = parse_database_url(admin_url)
+    return f"postgresql://{t.user}:{t.password}@{t.host}:{t.port}/{db}"
+
+
+async def _admin_exec(admin_url: str, sql: str) -> None:
+    conn = await asyncpg.connect(**parse_database_url(_plain(admin_url)).connect_kwargs())  # type: ignore[arg-type]
+    try:
+        await conn.execute(sql)
+    finally:
+        await conn.close()
+
+
+@pytest_asyncio.fixture
+async def env(tmp_path: Path):
+    assert ADMIN_URL
+    db = "melorin_bk_" + uuid.uuid4().hex[:10]
+    await _admin_exec(ADMIN_URL, f'create database "{db}"')
+    url = _url_for(ADMIN_URL, db)
+    seed = await asyncpg.connect(**parse_database_url(url).connect_kwargs())  # type: ignore[arg-type]
+    try:
+        await seed.execute(SEED_SQL)
+    finally:
+        await seed.close()
+    identity = tmp_path / "identity.txt"
+    subprocess.run(["age-keygen", "-o", str(identity)], check=True, capture_output=True)
+    recipients = tmp_path / "recipients.txt"
+    recipients.write_text(subprocess.run(["age-keygen", "-y", str(identity)], check=True, capture_output=True, text=True).stdout)
+    storage = tmp_path / "var" / "storage"
+    files = {"aa/one": b"receipt-one-bytes", "bb/two": b"\x89PNG\r\n" + os.urandom(2048), "cc/three": b"third"}
+    for rel, data in files.items():
+        (storage / rel).parent.mkdir(parents=True, exist_ok=True)
+        (storage / rel).write_bytes(data)
+    cfg = BackupConfig(
+        database_url=url,
+        storage_dir=storage,
+        backup_dir=tmp_path / "var" / "backups",
+        recipient_file=recipients,
+        encryption_key=Fernet.generate_key().decode(),
+        encryption_key_previous=(Fernet.generate_key().decode(),),
+    )
+    yield Env(cfg=cfg, db_name=db, admin_url=ADMIN_URL, identity=identity, storage_files=files)
+    await _admin_exec(ADMIN_URL, f'drop database if exists "{db}" with (force)')

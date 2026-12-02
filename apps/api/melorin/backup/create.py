@@ -1,0 +1,306 @@
+"""Create one complete backup bundle.
+
+Consistency: the database is dumped with ``pg_dump --snapshot`` of a REPEATABLE READ transaction that stays open while the dump runs, and
+the per-table row counts in the manifest are read from that very snapshot, so ``restore`` can later prove it got back exactly what was
+saved. Uploaded files are hard-linked (copied across filesystems) into a work directory first, so a file deleted during the backup is
+still captured and the tar stage can detect a file that changed under it.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import hashlib
+import json
+import os
+import secrets
+import shutil
+import stat
+import subprocess  # noqa: S404 - fixed argv lists only, never a shell
+import tarfile
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import asyncpg
+
+from melorin._version import __version__
+from melorin.backup import catalog
+from melorin.backup.config import BackupConfig
+from melorin.backup.errors import BackupError
+from melorin.backup.manifest import (
+    DUMP_NAME,
+    KEYS_NAME,
+    KINDS,
+    MANIFEST_NAME,
+    STORAGE_PREFIX,
+    Manifest,
+    key_fingerprint,
+    public_meta,
+    storage_digest,
+)
+from melorin.backup.bundle import safe_relative
+from melorin.backup.pg import DbTarget, parse_database_url, pg_client, pg_environment, require_tool
+
+_FREE_MARGIN = 64 * 1024 * 1024
+
+
+@dataclass
+class CreateResult:
+    entry: catalog.BackupEntry
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class _DbFacts:
+    server_version: str
+    server_major: int
+    alembic_revision: str
+    row_counts: dict[str, int]
+    size_bytes: int
+
+
+def _quote_ident(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+async def _read_facts(conn: asyncpg.Connection) -> _DbFacts:
+    version = str(await conn.fetchval("show server_version"))
+    major = int(await conn.fetchval("show server_version_num")) // 10000
+    try:
+        revision = await conn.fetchval("select version_num from alembic_version limit 1")
+    except asyncpg.UndefinedTableError as exc:
+        raise BackupError("this database has no alembic_version table: it is not a Melorin database", code="not_melorin_db") from exc
+    if not revision:
+        raise BackupError("alembic_version is empty: the database schema was never migrated", code="not_melorin_db")
+    tables = [r["tablename"] for r in await conn.fetch("select tablename from pg_catalog.pg_tables where schemaname = 'public' order by 1")]
+    counts: dict[str, int] = {}
+    for table in tables:
+        counts[table] = int(await conn.fetchval(f"select count(*) from public.{_quote_ident(table)}"))  # noqa: S608 - identifier quoted
+    size = int(await conn.fetchval("select pg_database_size(current_database())"))
+    return _DbFacts(version, major, str(revision), counts, size)
+
+
+def _snapshot_storage(src: Path, dst: Path, warnings: list[str]) -> list[tuple[str, int, str]]:
+    """Hard-link (or copy) every regular file under ``src`` into ``dst`` and hash it there: a frozen view of the upload tree."""
+    entries: list[tuple[str, int, str]] = []
+    if not src.is_dir():
+        return entries
+    for root, _dirs, files in os.walk(src, followlinks=False):
+        for fname in sorted(files):
+            path = Path(root) / fname
+            try:
+                if not stat.S_ISREG(path.lstat().st_mode):
+                    continue
+                rel = safe_relative(path.relative_to(src).as_posix())
+            except FileNotFoundError:
+                continue  # deleted while walking: it is simply not part of this backup
+            except BackupError:
+                warnings.append(f"skipped a file with an unsafe name: {path.name!r}")
+                continue
+            target = dst / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                try:
+                    os.link(path, target)
+                except OSError:  # other filesystem, or links not permitted: fall back to a real copy
+                    shutil.copy2(path, target)
+                entries.append((rel, target.stat().st_size, catalog.sha256_file(target)))
+            except FileNotFoundError:
+                target.unlink(missing_ok=True)
+    return entries
+
+
+class _HashingReader:
+    def __init__(self, fh) -> None:  # noqa: ANN001
+        self._fh = fh
+        self.sha = hashlib.sha256()
+
+    def read(self, n: int = -1) -> bytes:
+        data = self._fh.read(n)
+        self.sha.update(data)
+        return data
+
+
+def _tar_bytes(tar: tarfile.TarFile, name: str, data: bytes, mtime: float) -> None:
+    info = tarfile.TarInfo(name)
+    info.size, info.mode, info.mtime = len(data), 0o600, mtime
+    tar.addfile(info, _bytes_reader(data))
+
+
+def _bytes_reader(data: bytes):  # noqa: ANN202
+    import io
+
+    return io.BytesIO(data)
+
+
+def _tar_file(tar: tarfile.TarFile, name: str, path: Path, expected_sha: str, mtime: float) -> None:
+    info = tarfile.TarInfo(name)
+    info.size, info.mode, info.mtime = path.stat().st_size, 0o600, mtime
+    with path.open("rb") as fh:
+        reader = _HashingReader(fh)
+        tar.addfile(info, reader)
+    if reader.sha.hexdigest() != expected_sha:
+        raise BackupError(f"{name} changed while the backup was being written; run the backup again", code="source_changed")
+
+
+def _write_bundle(
+    part: Path,
+    recipients: Path,
+    manifest_bytes: bytes,
+    dump: Path,
+    dump_sha: str,
+    storage_root: Path,
+    entries: list[tuple[str, int, str]],
+    keys_bytes: bytes | None,
+    mtime: float,
+) -> None:
+    age = require_tool("age")
+    with tempfile.TemporaryFile() as err:
+        proc = subprocess.Popen(  # noqa: S603
+            [age, "--encrypt", "--recipients-file", str(recipients), "--output", str(part)], stdin=subprocess.PIPE, stderr=err
+        )
+        try:
+            with tarfile.open(fileobj=proc.stdin, mode="w|", format=tarfile.PAX_FORMAT) as tar:
+                _tar_bytes(tar, MANIFEST_NAME, manifest_bytes, mtime)
+                _tar_file(tar, DUMP_NAME, dump, dump_sha, mtime)
+                for rel, _size, sha in sorted(entries):
+                    _tar_file(tar, STORAGE_PREFIX + rel, storage_root / rel, sha, mtime)
+                if keys_bytes is not None:
+                    _tar_bytes(tar, KEYS_NAME, keys_bytes, mtime)
+        except BaseException:
+            proc.kill()
+            proc.wait()
+            raise
+        finally:
+            if proc.stdin and not proc.stdin.closed:
+                try:
+                    proc.stdin.close()
+                except OSError:
+                    pass
+        if proc.wait() != 0:
+            err.seek(0)
+            raise BackupError(f"age failed to encrypt the bundle: {err.read().decode(errors='replace')[-1500:]}", code="encrypt_failed")
+
+
+async def _dump(target: DbTarget, snapshot: str, server_major: int, out: Path) -> None:
+    pg_dump = pg_client("pg_dump", server_major)
+    with pg_environment(target) as env:
+        proc = await asyncio.create_subprocess_exec(
+            pg_dump, "--format=custom", "--no-owner", f"--snapshot={snapshot}", f"--file={out}", env=env, stderr=asyncio.subprocess.PIPE
+        )
+        _, stderr = await proc.communicate()
+    if proc.returncode != 0:
+        raise BackupError(f"pg_dump failed (exit {proc.returncode}): {stderr.decode(errors='replace')[-1500:]}", code="dump_failed")
+
+
+def _keys_payload(cfg: BackupConfig) -> tuple[bytes | None, list[str]]:
+    keys = [k for k in (cfg.encryption_key, *cfg.encryption_key_previous) if k]
+    prints = [key_fingerprint(k) for k in keys]
+    if not keys or not cfg.include_keys:
+        return None, prints
+    body = {"format_version": 1, "current": keys[0], "previous": keys[1:], "fingerprints": prints}
+    return (json.dumps(body, sort_keys=True, indent=2) + "\n").encode(), prints
+
+
+def _unique_name(backup_dir: Path, stamp: str) -> str:
+    base = f"melorin-{stamp}"
+    name, n = base + catalog.BUNDLE_SUFFIX, 1
+    while (backup_dir / name).exists() or (backup_dir / (name + catalog.META_SUFFIX)).exists():
+        n += 1
+        name = f"{base}-{n}{catalog.BUNDLE_SUFFIX}"
+    return name
+
+
+async def create_backup(
+    cfg: BackupConfig, *, kind: str = "manual", note: str | None = None, now: dt.datetime | None = None
+) -> CreateResult:
+    if kind not in KINDS:
+        raise BackupError(f"unknown backup kind {kind!r}", code="bad_kind")
+    recipients = cfg.require_recipients()
+    require_tool("age")
+    target = parse_database_url(cfg.database_url)
+    cfg.backup_dir.mkdir(parents=True, exist_ok=True)
+    catalog.sweep_leftovers(cfg.backup_dir)
+    created = (now or dt.datetime.now(dt.timezone.utc)).replace(microsecond=0)
+    work = cfg.backup_dir / f".work-{created:%Y%m%dT%H%M%SZ}-{secrets.token_hex(3)}"
+    work.mkdir(mode=0o700)
+    warnings: list[str] = []
+    try:
+        try:
+            conn = await asyncpg.connect(**target.connect_kwargs(), timeout=15)
+        except (OSError, asyncpg.PostgresError) as exc:
+            raise BackupError(f"cannot connect to the database: {exc}", code="db_unreachable") from exc
+        try:
+            tx = conn.transaction(isolation="repeatable_read", readonly=True)
+            await tx.start()
+            snapshot = str(await conn.fetchval("select pg_export_snapshot()"))
+            facts = await _read_facts(conn)
+            storage_entries = await asyncio.to_thread(_snapshot_storage, cfg.storage_dir, work / "storage", warnings)
+            storage_bytes = sum(s for _, s, _ in storage_entries)
+            if catalog.free_bytes(cfg.backup_dir) < facts.size_bytes + storage_bytes + _FREE_MARGIN:
+                raise BackupError("not enough free disk space in the backup folder for this backup", code="disk_full")
+            dump = work / "melorin.dump"
+            await _dump(target, snapshot, facts.server_major, dump)
+            await tx.rollback()  # read-only: nothing to commit; the snapshot is no longer needed
+        finally:
+            await conn.close()
+        dump_sha = await asyncio.to_thread(catalog.sha256_file, dump)
+        keys_bytes, prints = _keys_payload(cfg)
+        if cfg.include_keys and keys_bytes is None:
+            warnings.append("no encryption key is configured, so none could be stored in the bundle")
+        manifest = Manifest(
+            created_at=created.isoformat(),
+            kind=kind,
+            app_version=__version__,
+            alembic_revision=facts.alembic_revision,
+            pg_server_version=facts.server_version,
+            dump_sha256=dump_sha,
+            dump_size=dump.stat().st_size,
+            row_counts=facts.row_counts,
+            storage_files=len(storage_entries),
+            storage_bytes=storage_bytes,
+            storage_digest=storage_digest(storage_entries),
+            keys_included=keys_bytes is not None,
+            key_fingerprints=prints,
+            note=note,
+        )
+        name = _unique_name(cfg.backup_dir, f"{created:%Y%m%dT%H%M%SZ}")
+        part = cfg.backup_dir / (name + ".part")
+        await asyncio.to_thread(
+            _write_bundle,
+            part,
+            recipients,
+            manifest.to_json(),
+            dump,
+            dump_sha,
+            work / "storage",
+            storage_entries,
+            keys_bytes,
+            created.timestamp(),
+        )
+        part.chmod(0o600)
+        final = cfg.backup_dir / name
+        part.replace(final)
+        bundle_sha = await asyncio.to_thread(catalog.sha256_file, final)
+        sum_path = final.with_name(name + catalog.SUM_SUFFIX)
+        sum_path.write_text(f"{bundle_sha}  {name}\n", encoding="utf-8")
+        meta = public_meta(manifest, file_name=name, bundle_sha256=bundle_sha, bundle_size=final.stat().st_size)
+        catalog.write_json_atomic(final.with_name(name + catalog.META_SUFFIX), meta)  # LAST: its existence makes the backup visible
+        entry = catalog.BackupEntry(name=name, path=final, meta=meta, bundle_present=True)
+        return CreateResult(entry=entry, warnings=warnings)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def offsite_copy(entry: catalog.BackupEntry, uri: str) -> None:
+    """Copy bundle + sidecars with rclone. Raises BackupError (code ``offsite_failed``); the local backup is already complete."""
+    rclone = require_tool("rclone")
+    meta_path, sum_path = entry.sidecars()
+    for path in (entry.path, sum_path, meta_path):  # bundle first: a half-uploaded set never shows a sidecar without its bundle
+        proc = subprocess.run([rclone, "copy", str(path), uri], capture_output=True, check=False)  # noqa: S603
+        if proc.returncode != 0:
+            raise BackupError(
+                f"rclone copy of {path.name} failed (exit {proc.returncode}): {proc.stderr.decode(errors='replace')[-800:]}",
+                code="offsite_failed",
+            )
