@@ -1631,6 +1631,20 @@
         "title": "BankSmsTokenOut",
         "type": "object"
       },
+      "Body_set_product_image_api_v1_admin_products__product_id__image_put": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_set_product_image_api_v1_admin_products__product_id__image_put",
+        "type": "object"
+      },
       "Body_ticket_upload_attachment_api_v1_admin_tickets_attachments_post": {
         "properties": {
           "file": {
@@ -1997,6 +2011,28 @@
           "duration_days": {
             "title": "Duration Days",
             "type": "integer"
+          },
+          "image_full_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Full Url"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
           },
           "max_devices": {
             "anyOf": [
@@ -6713,6 +6749,30 @@
             "title": "Id",
             "type": "string"
           },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Public URL of the picture (grid-sized rendition), null without one.",
+            "readOnly": true,
+            "title": "Image Url"
+          },
+          "image_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Version"
+          },
           "is_active": {
             "title": "Is Active",
             "type": "boolean"
@@ -6778,7 +6838,8 @@
           "id",
           "is_active",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "image_url"
         ],
         "title": "ProductOut",
         "type": "object"
@@ -18210,6 +18271,112 @@
         ]
       }
     },
+    "/api/v1/admin/products/{product_id}/image": {
+      "delete": {
+        "description": "Remove the product's picture; the store card goes back to the plain design.",
+        "operationId": "delete_product_image_api_v1_admin_products__product_id__image_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Product Image",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "Set or replace the product's picture (JPG, PNG or WebP). The store shows it on the product's card.",
+        "operationId": "set_product_image_api_v1_admin_products__product_id__image_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_set_product_image_api_v1_admin_products__product_id__image_put"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Product Image",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/reconciliation/issues": {
       "get": {
         "operationId": "reconciliation_issues_api_v1_admin_reconciliation_issues_get",
@@ -25392,6 +25559,77 @@
         "summary": "Payment Callback Post",
         "tags": [
           "payments"
+        ]
+      }
+    },
+    "/api/v1/products/{product_id}/image/{variant}": {
+      "get": {
+        "description": "A product's picture (``card`` or ``full``). Public marketing content: no login, cached for a year per ``?v=`` version.",
+        "operationId": "product_image_api_v1_products__product_id__image__variant__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "variant",
+            "required": true,
+            "schema": {
+              "title": "Variant",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "v",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "V"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "Not modified"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Product Image",
+        "tags": [
+          "catalog"
         ]
       }
     },

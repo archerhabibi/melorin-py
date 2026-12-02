@@ -3,8 +3,9 @@ import uuid
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 from melorin.core.limits import MAX_COUNT, MAX_DAYS, MAX_MONEY, MAX_TRAFFIC_GB
+from melorin.modules.catalog.images import image_url
 
 
 class CreateProduct(BaseModel):
@@ -47,6 +48,13 @@ class ProductOut(CreateProduct):
     reseller_price: int
     created_at: dt.datetime
     updated_at: dt.datetime
+    image_version: str | None = None  # null = the product has no picture
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def image_url(self) -> str | None:
+        """Public URL of the picture (grid-sized rendition), null without one."""
+        return image_url(self.id, self.image_version)
 
 
 class Availability(BaseModel):

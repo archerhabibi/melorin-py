@@ -17,6 +17,10 @@ class CatalogItem(BaseModel):
     max_devices: int | None
     price: int
     currency: str
+    # The product's picture (null = none). ``image_url`` is the grid-sized rendition, ``image_full_url`` the one for
+    # high-density screens (use as ``srcset="card 1x, full 2x"``); both are relative to the API origin.
+    image_url: str | None = None
+    image_full_url: str | None = None
 
 
 class QuoteRequest(BaseModel):

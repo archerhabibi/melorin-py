@@ -9,11 +9,11 @@
 | Alembic head | `0001_initial_baseline` |
 | Migrations | 1 |
 | ORM tables | 82 |
-| API operations | 449 |
-| API paths | 400 |
-| Test files / test functions (static count) | 308 / 2618 |
+| API operations | 452 |
+| API paths | 402 |
+| Test files / test functions (static count) | 316 / 2682 |
 | Coverage | not measured here (CI writes `apps/api/coverage.xml`; run `pytest --cov=melorin --cov-report=xml`) |
-| Documents: repo root / `docs/` / `docs/history/` (tests only) | 5 / 24 / 0 |
+| Documents: repo root / `docs/` / `docs/history/` (tests only) | 6 / 24 / 0 |
 
 Where things live: requirements and design `docs/01`-`docs/17` (13-17 are design records; 12 and 15 were merged into `DECISIONS.md` and `14`); route list `docs/API.md`;
 operations `docs/18-OPERATIONS-DEPLOYMENT-DR.md`; decisions `docs/06-ARCHITECTURE-DECISIONS.md`; change log `docs/06-ARCHITECTURE-DECISIONS.md`;

@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 
 from melorin.core import audit, channel
 from melorin.core.scope import StoreScope
@@ -8,7 +8,7 @@ from melorin.core.deps import OwnerCtx, Session, StoreCtx, main_store
 from melorin.core.errors import AppError, NotFound
 from melorin.domain import coupon as cdom
 from melorin.domain import pricing
-from melorin.modules.catalog import queries, service
+from melorin.modules.catalog import images, queries, service
 from melorin.kernel.models.catalog import Coupon
 from melorin.modules.catalog.schemas import (
     CatalogItem,
@@ -114,21 +114,7 @@ async def catalog(store_id: uuid.UUID, session: Session):
     if not store or store.status != "active":
         raise NotFound("فروشگاه")
     rows = await allocation.sellable_products_priced(session, store)  # reseller: the lowest valid bundle price ("from")
-    return [
-        CatalogItem(
-            product_id=p.id,
-            code=p.code,
-            name=p.name,
-            description=p.description,
-            category=p.category,
-            duration_days=p.duration_days,
-            traffic_gb=p.traffic_gb,
-            max_devices=p.max_devices,
-            currency=store.currency,
-            price=price,
-        )
-        for p, _sp, price in rows
-    ]
+    return [_item(p, price, store.currency) for p, _sp, price in rows]
 
 
 def _item(p, price: int, currency: str) -> CatalogItem:
@@ -143,7 +129,17 @@ def _item(p, price: int, currency: str) -> CatalogItem:
         max_devices=p.max_devices,
         currency=currency,
         price=price,
+        image_url=images.image_url(p.id, p.image_version, "card"),
+        image_full_url=images.image_url(p.id, p.image_version, "full"),
     )
+
+
+@public.get("/products/{product_id}/image/{variant}", responses={304: {"description": "Not modified"}})
+async def product_image(
+    product_id: uuid.UUID, variant: str, request: Request, session: Session, v: str | None = Query(default=None, max_length=32)
+):
+    """A product's picture (``card`` or ``full``). Public marketing content: no login, cached for a year per ``?v=`` version."""
+    return await images.image_response(session, product_id, variant, version=v, if_none_match=request.headers.get("if-none-match"))
 
 
 @public.get("/stores/{store_id}/bundles", response_model=list[BundleOut])

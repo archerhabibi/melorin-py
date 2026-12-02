@@ -2,7 +2,7 @@
 
 import logging
 import uuid
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, File, Query, UploadFile
 from sqlalchemy import delete, select
 from melorin.core import audit
 from melorin.core.deps import AdminUser, Session
@@ -11,6 +11,7 @@ from melorin.kernel.models.catalog import Coupon, Product, StoreBundlePrice, Sto
 from melorin.kernel.models.orders import Order
 from melorin.kernel.models.referral import CommissionRule
 from melorin.kernel.models.stores import Store
+from melorin.modules.catalog import images
 from melorin.modules.reseller.linking import link_product_to_resellers
 from melorin.kernel.models.vpn import VpnAccount
 from melorin.kernel.models.bundles import Bundle, BundleProduct
@@ -95,6 +96,20 @@ async def create_product(body: CreateProduct, admin: AdminUser, session: Session
 @router.get("/products", response_model=list[ProductOut])
 async def list_products(_: AdminUser, session: Session):
     return (await session.scalars(select(Product).order_by(Product.sort, Product.created_at.desc()))).all()
+
+
+@router.put("/products/{product_id}/image", response_model=ProductOut)
+async def set_product_image(product_id: uuid.UUID, admin: AdminUser, session: Session, file: UploadFile = File(...)):
+    """Set or replace the product's picture (JPG, PNG or WebP). The store shows it on the product's card."""
+    if not await session.scalar(select(Product.id).where(Product.id == product_id)):
+        raise NotFound("محصول")
+    return await images.set_image(session, product_id, admin_id=admin.id, file=file)
+
+
+@router.delete("/products/{product_id}/image", response_model=ProductOut)
+async def delete_product_image(product_id: uuid.UUID, admin: AdminUser, session: Session):
+    """Remove the product's picture; the store card goes back to the plain design."""
+    return await images.clear_image(session, product_id, admin_id=admin.id)
 
 
 @router.patch("/products/{product_id}", response_model=ProductOut)
@@ -224,6 +239,7 @@ async def delete_product(product_id: uuid.UUID, admin: AdminUser, session: Sessi
     await session.execute(delete(StoreBundlePrice).where(StoreBundlePrice.product_id == p.id))
     await session.execute(delete(StoreProduct).where(StoreProduct.product_id == p.id))
     await session.execute(delete(BundleProduct).where(BundleProduct.product_id == p.id))
+    picture_keys = await images.detach(session, p)  # the picture goes with the product; files are removed after the commit
     audit.record(
         session,
         "product.deleted",
@@ -235,4 +251,5 @@ async def delete_product(product_id: uuid.UUID, admin: AdminUser, session: Sessi
     )
     await session.delete(p)
     await _commit_or_conflict(session, "این محصول")
+    await images.delete_keys(picture_keys)
     return {"ok": True}
