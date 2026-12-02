@@ -94,12 +94,12 @@ The PostgreSQL integration test is designed to:
 
 ## 7. Findings and recommendations
 
-### F-23-01 — PostgreSQL migration verification can be silently skipped
-**Severity: High (verification gap).**
+### F-23-01 — PostgreSQL migration verification is wired into the CI workflow, but this PR run is not yet evidenced
+**Severity: Low (execution evidence gap, not a source configuration defect).**
 
-The integration test uses `pytest.mark.skipif(not ADMIN_URL...)`. If CI does not set `TEST_PG_ADMIN_URL`, schema parity, trigger behavior, repeatable migration and rollback coverage are not exercised.
+The CI workflow defines PostgreSQL 16 as a service and the integration-test step explicitly sets `TEST_PG_ADMIN_URL`. This means the baseline test is included in the configured CI path, rather than relying only on a developer's local environment. The test itself still has a skip guard, so a separate run result is the evidence that it actually executed.
 
-**Required change:** add a required CI job backed by the same PostgreSQL major version as production; fail the job if the test is skipped. Publish the test result as a required branch-protection check.
+**Required verification:** confirm the `quality-suite` job is a required branch-protection check and inspect its run for this PR. Do not treat an empty workflow-run listing as a pass. Keep the explicit PostgreSQL test invocation and fail CI if it is skipped.
 
 ### F-23-02 — Delete semantics are mostly implicit
 **Severity: Medium (data lifecycle ambiguity).**
@@ -131,8 +131,9 @@ The static count of 82 tables and 164 FKs matches, but counts do not validate co
 
 ## 8. Acceptance criteria
 
-- [ ] Required CI provisions PostgreSQL and sets `TEST_PG_ADMIN_URL`.
-- [ ] The migration-baseline test is not skipped in required CI.
+- [x] CI workflow provisions PostgreSQL 16 and sets `TEST_PG_ADMIN_URL` for the integration test step.
+- [ ] The migration-baseline test is evidenced as executed (not skipped) in this PR's required CI run.
+- [ ] `quality-suite` is confirmed as a required branch-protection check.
 - [ ] Empty-database upgrade creates the full schema without manual intervention.
 - [ ] Alembic metadata diff is empty, including types and indexes supported by the comparator.
 - [ ] Required sequences, append-only triggers and default settings exist.
