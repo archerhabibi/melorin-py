@@ -38,6 +38,7 @@ The API's dependency contracts are declared in `apps/api/pyproject.toml` using I
 | `01-system-architecture.md` | Runtime topology, layers, boundaries and dependency direction |
 | `02-cross-cutting-requirements.md` | Security, tenancy, consistency, errors, observability and quality |
 | `03-data-and-migration-requirements.md` | Data ownership, persistence, ledger, outbox and schema evolution |
+| `04-module-inventory-and-trace-map.md` | Source module inventory and mapping to specifications |
 | `modules/identity-and-access.md` | User, person, identity, sessions, admin authentication and account linking |
 | `modules/catalog-and-checkout.md` | Products, bundles, allocation, quotes, coupons and order lifecycle |
 | `modules/payments-and-finance.md` | Payment providers, top-ups, receipts, bank SMS, wallet and ledger |
