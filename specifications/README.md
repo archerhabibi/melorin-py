@@ -93,3 +93,4 @@ All changes in this branch are documentation-only. No application source files, 
 
 - [22. Commerce and finance API contracts](22-commerce-finance-api-contracts.md)
 - [23. ORM, relational model and baseline migration audit](23-orm-relational-model-and-migration-audit.md)
+- [24. Database constraints, indexes and tenant-isolation audit](24-database-constraints-indexes-and-tenant-isolation-audit.md)
