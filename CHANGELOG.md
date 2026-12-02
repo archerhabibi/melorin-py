@@ -6,6 +6,13 @@ All notable changes to Melorin. The detailed, dated engineering log lives in
 [docs/06-ARCHITECTURE-DECISIONS.md](docs/06-ARCHITECTURE-DECISIONS.md) ("Melorin Change Log"); this file is the short,
 release-oriented summary. The project is pre-release: breaking changes are allowed.
 
+## [Unreleased] - 2026-12-02
+
+### Product pictures: the admin gives each product a picture, the store's main page shows it
+- **Admin panel.** The product drawer has a «تصویر محصول» section: choose or drop a JPG/PNG/WebP, see it in the 4:3 crop the store uses, replace it, remove it, or back out; it is applied with the drawer's save button («ذخیره تغییرات» / «ساخت محصول»). Product cards and the product table show the picture. Checks that the API would make anyway (type, 5 MB, 200 px) run before the upload; a failed upload never creates a second product. Documented in the Help Center (topic «محصولات VPN»).
+- **Store.** Package cards in the «سرویس‌ها» section of the main page show the picture edge to edge in a reserved 4:3 box (no layout shift), lazy-loaded, with an 800 px / 1600 px `srcset`. A product without a picture, or a file that cannot be loaded, shows nothing (no broken icon). Reseller domains use the same cards, so they show it too.
+- **API (earlier commits of this branch).** `PUT`/`DELETE /admin/products/{id}/image` (catalog write, row-locked, audited) and the public `GET /products/{id}/image/{card|full}?v=` (WebP renditions, ETag, one-year immutable cache per version). Uploads are fully decoded, bounded (40 MP), stripped of EXIF/GPS and re-encoded; only the renditions are stored. `image_version` and two `file_objects` references are part of the `products` baseline (pre-release, edited in place): recreate pre-release development databases.
+
 ## [Unreleased] - 2026-11-30
 
 ### Admin panel: Help Center («راهنما»)
