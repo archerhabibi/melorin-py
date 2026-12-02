@@ -2,6 +2,7 @@
 import { ArrowLeft, Check, RefreshCw, Sparkles } from 'lucide-react';
 import { fa } from './ui.tsx';
 import { NAME_RE } from './landing.tsx';
+import { PlanImage } from './PlanImage.tsx';
 import type { Json } from './types';
 
 export function PlansSection({
@@ -155,8 +156,9 @@ export function PlansSection({
                   key={String(p.product_id || p.id || name)}
                   onClick={() => choose(p)}
                   aria-pressed={on}
-                  className={`group relative flex flex-col text-right rounded-3xl p-7 transition duration-300 hover:-translate-y-1.5 ${on ? 'bg-[#f7c85c] text-[#10233f] shadow-[0_24px_60px_-20px_#f7c85c88]' : 'bg-white/[.07] text-white ring-1 ring-white/10 hover:bg-white/[.12]'}`}
+                  className={`group relative flex flex-col overflow-hidden text-right rounded-3xl p-7 transition duration-300 hover:-translate-y-1.5 ${on ? 'bg-[#f7c85c] text-[#10233f] shadow-[0_24px_60px_-20px_#f7c85c88]' : 'bg-white/[.07] text-white ring-1 ring-white/10 hover:bg-white/[.12]'}`}
                 >
+                  <PlanImage card={p.image_url} full={p.image_full_url} />
                   <div className="flex items-center justify-between">
                     <span className="text-2xl font-black">{name}</span>
                     <span
