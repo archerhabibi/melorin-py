@@ -90,3 +90,5 @@ All changes in this branch are documentation-only. No application source files, 
 - [19. Identity API operation catalog](19-identity-api-operation-catalog.md)
 - [20. Admin API operation catalog](20-admin-api-operation-catalog.md)
 - [21. Reseller API operation catalog](21-reseller-api-operation-catalog.md)
+
+- [22. Commerce and finance API contracts](22-commerce-finance-api-contracts.md)
