@@ -1,6 +1,8 @@
 import uuid
+from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Header, Query, Request
+from fastapi.responses import Response
 
 from melorin.core import audit, channel
 from melorin.core.scope import StoreScope
@@ -8,8 +10,8 @@ from melorin.core.deps import OwnerCtx, Session, StoreCtx, main_store
 from melorin.core.errors import AppError, NotFound
 from melorin.domain import coupon as cdom
 from melorin.domain import pricing
-from melorin.modules.catalog import queries, service
-from melorin.kernel.models.catalog import Coupon
+from melorin.modules.catalog import product_images, queries, service
+from melorin.kernel.models.catalog import Coupon, Product, ProductImage
 from melorin.modules.catalog.schemas import (
     CatalogItem,
     CouponIn,
@@ -114,24 +116,10 @@ async def catalog(store_id: uuid.UUID, session: Session):
     if not store or store.status != "active":
         raise NotFound("فروشگاه")
     rows = await allocation.sellable_products_priced(session, store)  # reseller: the lowest valid bundle price ("from")
-    return [
-        CatalogItem(
-            product_id=p.id,
-            code=p.code,
-            name=p.name,
-            description=p.description,
-            category=p.category,
-            duration_days=p.duration_days,
-            traffic_gb=p.traffic_gb,
-            max_devices=p.max_devices,
-            currency=store.currency,
-            price=price,
-        )
-        for p, _sp, price in rows
-    ]
+    return await _items(session, [(p, price) for p, _sp, price in rows], store.currency)
 
 
-def _item(p, price: int, currency: str) -> CatalogItem:
+def _item(p: Product, price: int, currency: str, image: ProductImage | None = None) -> CatalogItem:
     return CatalogItem(
         product_id=p.id,
         code=p.code,
@@ -143,7 +131,31 @@ def _item(p, price: int, currency: str) -> CatalogItem:
         max_devices=p.max_devices,
         currency=currency,
         price=price,
+        image_url=product_images.image_path(p.id, image.version, "full") if image else None,
+        thumb_url=product_images.image_path(p.id, image.version, "thumb") if image else None,
     )
+
+
+async def _items(session, rows: list[tuple[Product, int]], currency: str) -> list[CatalogItem]:
+    """Catalog items with each package's picture (one extra query for the whole list)."""
+    images = await product_images.images_for(session, [p.id for p, _ in rows])
+    return [_item(p, price, currency, images.get(p.id)) for p, price in rows]
+
+
+@public.get(
+    "/products/{product_id}/image",
+    response_class=Response,
+    responses={200: {"content": {"image/webp": {}}}, 304: {"description": "Not modified"}},
+)
+async def product_image(
+    product_id: uuid.UUID,
+    session: Session,
+    size: Literal["full", "thumb"] = "full",
+    v: str | None = Query(default=None, max_length=16),
+    if_none_match: str | None = Header(default=None, max_length=1000),
+):
+    """A product's picture (WebP). Public and cacheable: a URL with the current ``v`` is immutable, see ``product_images.image_response``."""
+    return await product_images.image_response(session, product_id, size=size, version=v, if_none_match=if_none_match)
 
 
 @public.get("/stores/{store_id}/bundles", response_model=list[BundleOut])
@@ -170,7 +182,8 @@ async def bundle_packages(store_id: uuid.UUID, bundle_id: uuid.UUID, session: Se
     store = await session.get(Store, store_id)
     if not store or store.status != "active":
         raise NotFound("فروشگاه")
-    return [_item(p, price, store.currency) for p, _sp, _pp, price in await allocation.packages_for_bundle(session, store, bundle_id)]
+    rows = await allocation.packages_for_bundle(session, store, bundle_id)
+    return await _items(session, [(p, price) for p, _sp, _pp, price in rows], store.currency)
 
 
 async def _owned_account(session, ctx, account_id) -> VpnAccount:
@@ -210,7 +223,7 @@ async def renewal_info(account_id: uuid.UUID, ctx: StoreCtx, session: Session):
     return RenewalOut(
         renewable=True,
         renew_until=state.renew_until,
-        package=_item(product, price, ctx.store.currency),
+        package=(await _items(session, [(product, price)], ctx.store.currency))[0],
         after=after,
         modes=modes,
     )
@@ -222,7 +235,7 @@ async def renewal_packages(account_id: uuid.UUID, ctx: StoreCtx, session: Sessio
     account = await _owned_account(session, ctx, account_id)
     if not renewal.eligibility(account).ok:
         return []
-    return [_item(p, price, ctx.store.currency) for p, price in await allocation.renewal_offers(session, ctx.store, account)]
+    return await _items(session, list(await allocation.renewal_offers(session, ctx.store, account)), ctx.store.currency)
 
 
 async def _quote(

@@ -2,15 +2,18 @@
 
 import logging
 import uuid
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, File, Query, UploadFile
 from sqlalchemy import delete, select
 from melorin.core import audit
+from melorin.core.config import get_settings
 from melorin.core.deps import AdminUser, Session
 from melorin.core.errors import AppError, NotFound
-from melorin.kernel.models.catalog import Coupon, Product, StoreBundlePrice, StoreProduct
+from melorin.core.storage import read_limited
+from melorin.kernel.models.catalog import Coupon, Product, ProductImage, StoreBundlePrice, StoreProduct
 from melorin.kernel.models.orders import Order
 from melorin.kernel.models.referral import CommissionRule
 from melorin.kernel.models.stores import Store
+from melorin.modules.catalog import product_images
 from melorin.modules.reseller.linking import link_product_to_resellers
 from melorin.kernel.models.vpn import VpnAccount
 from melorin.kernel.models.bundles import Bundle, BundleProduct
@@ -31,6 +34,15 @@ log = logging.getLogger("melorin.admin")
 
 
 # ----- Catalog -----
+def _out(p: Product, image: ProductImage | None) -> ProductOut:
+    out = ProductOut.model_validate(p, from_attributes=True)
+    return out.model_copy(update={"image": product_images.image_out(image) if image else None})
+
+
+async def _product_out(session, p: Product) -> ProductOut:
+    return _out(p, (await product_images.images_for(session, [p.id])).get(p.id))
+
+
 async def _check_default_group(session, group_id) -> None:
     """A product's default group is applied by the core to every channel, so it must be usable without any choice by the buyer."""
     group = await session.get(Bundle, group_id)
@@ -94,7 +106,9 @@ async def create_product(body: CreateProduct, admin: AdminUser, session: Session
 
 @router.get("/products", response_model=list[ProductOut])
 async def list_products(_: AdminUser, session: Session):
-    return (await session.scalars(select(Product).order_by(Product.sort, Product.created_at.desc()))).all()
+    rows = (await session.scalars(select(Product).order_by(Product.sort, Product.created_at.desc()))).all()
+    images = await product_images.images_for(session, [p.id for p in rows])
+    return [_out(p, images.get(p.id)) for p in rows]
 
 
 @router.patch("/products/{product_id}", response_model=ProductOut)
@@ -135,7 +149,29 @@ async def update_product(product_id: uuid.UUID, body: ProductPatch, admin: Admin
         data={"before": before, "after": {k: (str(v) if isinstance(v, uuid.UUID) else v) for k, v in changes.items()}},
     )
     await session.commit()
-    return p
+    return await _product_out(session, p)
+
+
+@router.put("/products/{product_id}/image", response_model=ProductOut)
+async def set_product_image(product_id: uuid.UUID, admin: AdminUser, session: Session, file: UploadFile = File(...)):
+    """Attach (or replace) the product's picture. JPG, PNG or WebP; stored as sanitised WebP renditions (``core.imaging``)."""
+    limit = get_settings().max_upload_bytes
+    data = await read_limited(file, limit, too_large=f"حجم تصویر زیاد است؛ حداکثر {limit // (1024 * 1024)} مگابایت.")
+    p = await session.get(Product, product_id, with_for_update=True)  # one upload at a time per product
+    if not p:
+        raise NotFound("محصول")
+    await product_images.set_image(session, p, actor_id=admin.id, data=data)
+    return await _product_out(session, p)
+
+
+@router.delete("/products/{product_id}/image", response_model=ProductOut)
+async def delete_product_image(product_id: uuid.UUID, admin: AdminUser, session: Session):
+    """Remove the product's picture (idempotent: a product without one is returned as it is)."""
+    p = await session.get(Product, product_id, with_for_update=True)
+    if not p:
+        raise NotFound("محصول")
+    await product_images.remove_image(session, p, actor_id=admin.id)
+    return await _product_out(session, p)
 
 
 @router.get("/products/{product_id}/availability", response_model=dict)
@@ -233,6 +269,8 @@ async def delete_product(product_id: uuid.UUID, admin: AdminUser, session: Sessi
         entity_id=p.id,
         data={"code": p.code, "name": p.name},
     )
+    picture_keys = await product_images.detach(session, p.id)  # the picture goes with the product
     await session.delete(p)
     await _commit_or_conflict(session, "این محصول")
+    await product_images.delete_blobs(picture_keys or [])
     return {"ok": True}

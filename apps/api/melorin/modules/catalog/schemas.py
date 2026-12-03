@@ -6,6 +6,17 @@ from pydantic import BaseModel, Field
 from melorin.core.limits import MAX_COUNT, MAX_MONEY
 
 
+class ProductImageOut(BaseModel):
+    """A product's picture as the admin and the storefront see it. The URLs are root-relative and carry ``?v=`` (the picture's version)."""
+
+    url: str  # full rendition, longest side <= 1280 px
+    thumb_url: str  # list thumbnail, longest side <= 480 px
+    width: int  # of the full rendition
+    height: int
+    version: str
+    updated_at: dt.datetime
+
+
 class CatalogItem(BaseModel):
     product_id: uuid.UUID
     code: str
@@ -17,6 +28,8 @@ class CatalogItem(BaseModel):
     max_devices: int | None
     price: int
     currency: str
+    image_url: str | None = None  # the picture the admin gave this package (full rendition); None = no picture yet
+    thumb_url: str | None = None
 
 
 class QuoteRequest(BaseModel):
