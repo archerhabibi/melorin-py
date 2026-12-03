@@ -499,6 +499,1032 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-12-03 09:37 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Browser e2e: the admin product drawer uploads, refuses, re-frames and removes a product picture (real file chooser and decode)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `e2e/tests/admin.product-image.spec.js`
+- **Ref:** `535dd13`
+
+### 2026-12-03 06:07 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Browser e2e: the storefront shows, frames and falls back on product pictures (real decode, lazy load, level cards)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `e2e/tests/helpers.js`, `e2e/tests/store.product-image.spec.js`
+- **Ref:** `6d5cf0a`
+
+### 2026-12-03 06:02 UTC - archerhabibi - scripts  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Smoke test: cover the product picture on the real stack (upload, refusals, public catalog, renditions, caching, framing, replace, remove)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `scripts/e2e_smoke.py`
+- **Ref:** `59533fd`
+
+### 2026-12-03 05:53 UTC - archerhabibi - other, api  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Changelog and storage note: product pictures are framed, live in product_images, and are the one public file purpose
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `CHANGELOG.md`, `apps/api/melorin/core/storage.py`
+- **Ref:** `ec20e86`
+
+### 2026-12-03 05:48 UTC - archerhabibi - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Help center: explain how the store frames a product picture (fill or whole, focus point); name the framing control the way the help does
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/admin-web/src/features/catalog/ProductImage.tsx`, `apps/admin-web/src/help/content/catalog.ts`, `apps/admin-web/tests/product-image.test.jsx`
+- **Ref:** `5c4e22d`
+
+### 2026-12-03 05:40 UTC - archerhabibi - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Tests: create the product_images tables where a test builds a table subset; use a valid product code
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/tests/contracts/test_sales_bundles.py`, `apps/api/tests/unit/test_admin_safe_delete.py`
+- **Ref:** `deb8c0c`
+
+### 2026-12-03 05:39 UTC - archerhabibi - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Admin panel tests: cover the image object, framing controls and PATCH-only framing saves
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/tests/product-image.test.jsx`
+- **Ref:** `f28d326`
+
+### 2026-12-03 05:37 UTC - archerhabibi - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Admin panel: read the product picture from the new image object and let the admin frame it (fill or whole, focus point)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (5):** `apps/admin-web/src/features/catalog/ProductDrawer.tsx`, `apps/admin-web/src/features/catalog/ProductImage.tsx`, `apps/admin-web/src/features/catalog/ProductParts.tsx`, `apps/admin-web/src/features/catalog/ProductsView.tsx`, `apps/admin-web/src/features/catalog/productImage.ts`
+- **Ref:** `3079995`
+
+### 2026-12-03 05:09 UTC - Claude - store-web  _(auto)_
+- **Before:** every card cut the centre of the picture to 4:3 and assumed renditions 800 and 1600 px wide
+- **Problem:** portrait subjects and wide logos were cut off; portrait and small uploads were announced with wrong widths, so the browser could pick the wrong file
+- **Action:** PlanImage takes the product's `image` object (typed from the OpenAPI snapshot): cover keeps the chosen focus point in view (hover zoom grows from it), contain shows the whole picture over a blurred copy of itself (one download), srcset carries the real widths and a wide picture that fills the box a…
+- **After:** plan-image tests (15) and the full store-web suite pass; lint, typecheck, prettier and build clean
+- **Files (3):** `apps/store-web/src/PlanImage.tsx`, `apps/store-web/src/PlansSection.tsx`, `apps/store-web/tests/plan-image.test.jsx`
+- **Ref:** `6cfc628`
+
+### 2026-12-03 05:07 UTC - Claude - api  _(auto)_
+- **Before:** three picture columns on products (with deferred foreign keys in the baseline), flat image_url/image_full_url fields, and a store card that always cut the centre of the picture
+- **Problem:** in a real run a portrait picture lost its subject and a wide logo lost both ends, the admin had no say; the srcset widths of a portrait picture were also wrong because renditions bound the longest side
+- **Action:** new product_images table (a row exists exactly while there is a picture; fit cover|contain and focus_x/focus_y with CHECK constraints; real rendition widths); catalog items and admin products carry one `image` object; PUT takes the framing with the file; new PATCH /admin/products/{id}/image changes…
+- **After:** picture, imaging, authz and public-surface tests pass (88); PostgreSQL 16 upgrade + alembic check show no diff; baseline downgrade/upgrade test passes; ruff, mypy, lint-imports clean. The web apps are adapted in the next commits. An existing development database must be recreated
+- **Files (13):** `apps/api/alembic/versions/0001_initial_baseline.py`, `apps/api/melorin/core/imaging.py`, `apps/api/melorin/kernel/models/catalog.py`, `apps/api/melorin/modules/admin/products.py`, `apps/api/melorin/modules/admin/schemas.py`, `apps/api/melorin/modules/catalog/images.py`, `apps/api/melorin/modules/catalog/router.py`, `apps/api/melorin/modules/catalog/schemas.py` (+5 more)
+- **Ref:** `f632d7b`
+
+### 2026-12-03 04:38 UTC - Claude - admin-web  _(auto)_
+- **Before:** the API now refuses a PNG/WebP above 16 MP (and any picture above 40 MP) because it cannot decode those at reduced scale, but the picker only knew the type, the 5 MB size and the 200 px minimum
+- **Problem:** a flat, large screenshot is a PNG under 5 MB yet above 16 MP, so the admin saved the product and only then got "too big" from the picture upload (a half-done save)
+- **Action:** checkImageSides takes the file type and applies the same pixel limits (16 MP PNG/WebP with a hint to send JPG, 40 MP JPEG) before anything is sent; help-center FAQ and CHANGELOG state the limits
+- **After:** 505 admin-web tests pass (2 new); tsc, eslint, prettier clean
+- **Files (5):** `CHANGELOG.md`, `apps/admin-web/src/features/catalog/ProductImage.tsx`, `apps/admin-web/src/features/catalog/productImage.ts`, `apps/admin-web/src/help/content/catalog.ts`, `apps/admin-web/tests/product-image.test.jsx`
+- **Ref:** `c4320cb`
+
+### 2026-12-03 04:37 UTC - Claude - api tests  _(auto)_
+- **Before:** ruff check reported F811 (redefinition of unused `world`) in tests/http/test_admin_as_customer_http.py, so the lint gate was red; the file comes from main, not from this branch
+- **Problem:** a red lint gate hides new findings and blocks the merge of any branch
+- **Action:** noqa F811 on the one test that takes the imported pytest fixture as its parameter (the standard idiom); no behaviour change
+- **After:** ruff check and ruff format --check clean; the test passes
+- **Files (1):** `apps/api/tests/http/test_admin_as_customer_http.py`
+- **Ref:** `dea6817`
+
+### 2026-12-03 04:32 UTC - Claude - api  _(auto)_
+- **Before:** a 40 MP upload was decoded in full and copied for each step; an embedded ICC profile was dropped without converting
+- **Problem:** measured peak memory was 585 MiB for an 840 KB JPEG and 736 MiB for a 161 KB PNG, against a 768 MiB cap shared by two workers, so one upload could get the API container OOM-killed; photos in Display-P3 (every recent phone) came out dull
+- **Action:** decode a JPEG at reduced scale (Image.draft), shrink to the largest rendition before the orientation and colour steps, bound PNG/WebP/CMYK by 16 MP (they cannot be decoded small), convert a non-sRGB ICC profile to sRGB (alpha kept, a broken profile falls back), report the upload's real size
+- **After:** peak memory 128 MiB for the 40 MP JPEG (0.3 s), at most about 310 MiB for the largest allowed WebP; a 40 MP PNG is refused with IMAGE_TOO_BIG 413; 8 new unit tests, 5 of which fail on the old code
+- **Files (2):** `apps/api/melorin/core/imaging.py`, `apps/api/tests/unit/test_imaging.py`
+- **Ref:** `0ed0281`
+
+### 2026-12-03 04:31 UTC - Claude - docs  _(auto)_
+- **Before:** help center and changelog said a product without a picture shows only text
+- **Problem:** no longer true when other products have a picture
+- **Action:** products help topic and CHANGELOG describe the same-size placeholder and when it appears
+- **After:** help-* tests pass
+- **Files (2):** `CHANGELOG.md`, `apps/admin-web/src/help/content/catalog.ts`
+- **Ref:** `a5cc05b`
+
+### 2026-12-03 04:31 UTC - Claude - store-web  _(auto)_
+- **Before:** a package card without a picture rendered no image box; grid cards stretch to the tallest one, so in a row where only some products had a picture the bare card was left with ~250 px of empty space between its features and its price (seen in a real-browser run right after uploading the first picture)
+- **Problem:** the admin uploads pictures one product at a time, so this uneven state is exactly what the first uploads look like
+- **Action:** PlanImage takes `reserve` (some card of the grid has a picture, decided with the same assetUrl check that refuses unsafe URLs); then a card without a picture, or whose file cannot be loaded, gets a same-size 4:3 placeholder (quiet gradient, faint icon, aria-hidden) instead of nothing; while no prod…
+- **After:** plan-image tests (11 cases) and the full store-web suite (180) pass; tsc, eslint, prettier clean; bundle budget ok; checked in Chromium (desktop, phone, selected-card state)
+- **Files (3):** `apps/store-web/src/PlanImage.tsx`, `apps/store-web/src/PlansSection.tsx`, `apps/store-web/tests/plan-image.test.jsx`
+- **Ref:** `fb2ce31`
+
+### 2026-12-03 04:25 UTC - Claude - api tests  _(auto)_
+- **Before:** test_the_public_surface_is_exactly_the_reviewed_list failed in the full suite (1 failed, 3422 passed)
+- **Problem:** GET /products/{product_id}/image/{variant} is public by design but was missing from PUBLIC_ROUTES
+- **Action:** list it there with the reason (read-only WebP renditions, metadata stripped; changing a picture needs /admin catalog write)
+- **After:** tests/service/test_channel_binding.py passes (28)
+- **Files (1):** `apps/api/tests/service/test_channel_binding.py`
+- **Ref:** `e72a483`
+
+### 2026-12-03 04:24 UTC - Claude - api  _(auto)_
+- **Before:** the catalog had no image field and the admin could not upload anything for a product
+- **Problem:** the store page showed packages as bare text
+- **Action:** PUT/DELETE /admin/products/{id}/image (admin only, product row locked, new blobs written first and old ones deleted after commit, audited); public GET /products/{id}/image serves WebP with ETag and a one-year immutable cache for the current version; catalog items and the admin product list carry im…
+- **After:** 15 HTTP tests cover upload, replace, remove, product deletion, refused files leaving nothing behind, authorisation and the store catalog
+- **Files (6):** `apps/api/melorin/modules/admin/products.py`, `apps/api/melorin/modules/admin/schemas.py`, `apps/api/melorin/modules/catalog/product_images.py`, `apps/api/melorin/modules/catalog/router.py`, `apps/api/melorin/modules/catalog/schemas.py`, `apps/api/tests/http/test_product_images_http.py`
+- **Ref:** `868ca38`
+
+### 2026-12-03 04:24 UTC - Claude - api  _(auto)_
+- **Before:** a product had no picture
+- **Problem:** the storefront card could not show what a package looks like
+- **Action:** ProductImage (one per product, unique product_id) points at two FileObject rows, full and thumb; version is a SHA-256 prefix used for cache-busting URLs; the table goes into the single pre-release baseline migration
+- **After:** deleting a product or a file row cascades; no separate migration file, as the baseline is the only revision until release
+- **Files (3):** `apps/api/alembic/versions/0001_initial_baseline.py`, `apps/api/melorin/kernel/models/catalog.py`, `apps/api/melorin/kernel/models/system.py`
+- **Ref:** `dff4b3c`
+
+### 2026-12-03 04:24 UTC - Claude - api  _(auto)_
+- **Before:** uploads were stored byte-for-byte, nothing could decode or limit a picture
+- **Problem:** a phone photo carries GPS in EXIF, a rotation flag, Display-P3 colours and megabytes of pixels, and would be served as it is on a public page
+- **Action:** core/imaging.py decodes only JPEG/PNG/WebP, bounds the pixel count, applies rotation, converts to sRGB and re-encodes two metadata-free WebP renditions (1280 px and 480 px); storage.read_limited reads an upload in chunks and stops at the size limit
+- **After:** 18 unit tests cover EXIF stripping, rotation, ICC, alpha, CMYK, SVG/HTML/GIF/PDF, truncated, tiny and canvas-bomb files
+- **Files (3):** `apps/api/melorin/core/imaging.py`, `apps/api/melorin/core/storage.py`, `apps/api/tests/unit/test_product_imaging.py`
+- **Ref:** `2e8400f`
+
+### 2026-12-02 20:57 UTC - Claude - docs  _(auto)_
+- **Before:** the release summary did not mention product pictures
+- **Problem:** the picture feature spans API, admin panel, store and help center and should be findable in one place
+- **Action:** CHANGELOG.md gets a "Product pictures" entry (admin editor, store cards, API and the baseline note)
+- **After:** documentation only
+- **Files (1):** `CHANGELOG.md`
+- **Ref:** `3aa13c3`
+
+### 2026-12-02 20:56 UTC - Claude - admin-web  _(auto)_
+- **Before:** the product drawer gained a picture section that the help center did not mention
+- **Problem:** every control of the admin panel must be explained in the help center (the field-coverage and label locks)
+- **Action:** help topic "products" now documents the picture buttons, the limits (JPG/PNG/WebP, 5 MB, 200 px, 4:3 crop, metadata removed), that the change is applied by the drawer's save button, what happens when the picture fails after the product was saved, a step-by-step task and two FAQ entries (upload erro…
+- **After:** help-* tests (88) and the full admin-web suite pass; eslint, prettier and tsc clean
+- **Files (1):** `apps/admin-web/src/help/content/catalog.ts`
+- **Ref:** `0860de1`
+
+### 2026-12-02 20:55 UTC - Claude - store-web  _(auto)_
+- **Before:** package cards on the storefront were text only; the API already returned image_url / image_full_url
+- **Problem:** the admin can attach a picture to a product but customers never saw it
+- **Action:** PlanImage renders the picture edge to edge at the top of each package card in a reserved 4:3 box (no layout jump), lazy and async, with srcset/sizes choosing the 800 px or the 1600 px WebP rendition by screen; a product without a picture or a file that fails to load renders nothing (no broken-image…
+- **After:** tests/plan-image.test.jsx (8 cases) passes; tsc, eslint, prettier and the full store-web suite pass
+- **Files (4):** `apps/store-web/src/PlanImage.tsx`, `apps/store-web/src/PlansSection.tsx`, `apps/store-web/src/coreApi.ts`, `apps/store-web/tests/plan-image.test.jsx`
+- **Ref:** `f99a445`
+
+### 2026-12-02 20:53 UTC - Claude - admin-web  _(auto)_
+- **Before:** the product API could store a picture but the admin panel had no way to choose, replace or remove it
+- **Problem:** the admin must be able to give every product a picture for the store's main page without using the API by hand
+- **Action:** new "تصویر محصول" section in the product drawer (ProductImage): choose or drop a JPG/PNG/WebP, 4:3 preview exactly as the store crops it, replace, remove, back out; size/type/minimum-side checks run before upload (the API stays the authority); the change is applied with the drawer's save button (PU…
+- **After:** tests/product-image.test.jsx (15 cases) passes; tsc, eslint, prettier and the full admin-web suite (503 tests) pass
+- **Files (6):** `apps/admin-web/src/features/catalog/ProductDrawer.tsx`, `apps/admin-web/src/features/catalog/ProductImage.tsx`, `apps/admin-web/src/features/catalog/ProductParts.tsx`, `apps/admin-web/src/features/catalog/ProductsView.tsx`, `apps/admin-web/src/features/catalog/productImage.ts`, `apps/admin-web/tests/product-image.test.jsx`
+- **Ref:** `cc9b1dd`
+
+### 2026-12-02 20:42 UTC - Claude - api  _(auto)_
+- **Before:** a product had no picture and the storefront catalog had nothing to show
+- **Problem:** the admin needs to attach one picture per product that the store's main page can display
+- **Action:** PUT/DELETE /admin/products/{id}/image (catalog write, row-locked, audited, files cleaned up on replace/remove/product delete/refused upload); GET /products/{id}/image/{card|full}?v= serves the WebP renditions publicly with ETag and a one-year immutable cache per version; CatalogItem gets image_url …
+- **After:** tests/http/test_product_images_http.py (18 cases), test_authz_matrix, test_imaging pass; gen_docs --check and gen_api_client --check pass; api-client typecheck and tests pass
+- **Files (11):** `apps/api/melorin/modules/admin/products.py`, `apps/api/melorin/modules/admin/schemas.py`, `apps/api/melorin/modules/catalog/images.py`, `apps/api/melorin/modules/catalog/router.py`, `apps/api/melorin/modules/catalog/schemas.py`, `apps/api/tests/http/test_authz_matrix.py`, `apps/api/tests/http/test_product_images_http.py`, `docs/API.md` (+3 more)
+- **Ref:** `d79d2d4`
+
+### 2026-12-02 20:34 UTC - Claude - api  _(auto)_
+- **Before:** a product had no picture; file_objects only knew receipt and ticket files
+- **Problem:** the storefront and the admin need one picture per product, found without extra queries
+- **Action:** products gets image_version (NULL = no picture, else the cache-buster of the public URL) and image_card_file_id / image_full_file_id (file_objects, ON DELETE SET NULL); the single baseline is edited in place (pre-release owner decision), the two FKs are created after both tables exist like the orde…
+- **After:** tests/postgres/test_migration_baseline.py passes on PostgreSQL 16 (upgrade, downgrade, upgrade, zero schema diff); catalog tests pass on SQLite. An existing development database must be recreated
+- **Files (3):** `apps/api/alembic/versions/0001_initial_baseline.py`, `apps/api/melorin/kernel/models/catalog.py`, `apps/api/melorin/kernel/models/system.py`
+- **Ref:** `a8bb4e2`
+
+### 2026-12-02 20:31 UTC - Claude - api  _(auto)_
+- **Before:** uploads were stored byte-for-byte after a magic-byte check
+- **Problem:** a file that only starts like a PNG, an oversized pixel bomb, or EXIF/GPS metadata would reach customers unchanged
+- **Action:** add core/imaging.py - fully decode, refuse non JPEG/PNG/WebP and truncated files, bound pixels (40 MP) and minimum side (200 px), apply EXIF orientation, drop all metadata, re-encode to WebP renditions card (800 px) and full (1600 px), never enlarge; version = hash of the full rendition
+- **After:** tests/unit/test_imaging.py passes (20 cases); ruff and lint-imports clean
+- **Files (2):** `apps/api/melorin/core/imaging.py`, `apps/api/tests/unit/test_imaging.py`
+- **Ref:** `0eb74ea`
+
+### 2026-12-02 20:12 UTC - Claude - api  _(auto)_
+- **Before:** the API had no image library, uploads were stored byte-for-byte
+- **Problem:** product pictures need decoding, size limits, metadata stripping and resizing, which magic-byte checks cannot do
+- **Action:** add Pillow 13.0.0 to requirements.in and pyproject, hash-locked in requirements.txt and requirements-dev.txt
+- **After:** scripts/lock_requirements.sh --check passes; only the pillow pin is new
+- **Files (4):** `apps/api/pyproject.toml`, `apps/api/requirements-dev.txt`, `apps/api/requirements.in`, `apps/api/requirements.txt`
+- **Ref:** `7a41c87`
+
+
+### 2026-12-01 12:59 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): event center — debt alerts are plain bold text, not a quoted UI label (the label lock rejected it)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/communication.ts`
+- **Ref:** `d35107c`
+
+### 2026-12-01 12:57 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): event center — what each topic really announces (manual and test orders, the two debt alerts, customer-only ticket messages, errors incl. 5-time outbox failures), nightly report contents, deleted-topic fallback and re-creation
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/communication.ts`
+- **Ref:** `ffe55b1`
+
+### 2026-12-01 12:56 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): tickets — 500-ticket list cap (cards, filters, search), «فوری» counts any non-closed ticket, five fixed quick replies explained, staff reply reopens a closed ticket, 10k/200 char limits, 5 MB image; broadcasts — history shows only the last 30
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/communication.ts`
+- **Ref:** `baf1d0a`
+
+### 2026-12-01 12:38 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): explain the last three unexplained buttons — «نمایش همه سفارش‌ها» (empty orders search), «رفتن به صفحه‌ی ورود» (invalid invitation page), «تلاش دوباره» (target list could not be read from the panel)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/admin-web/src/help/content/guides.ts`, `apps/admin-web/src/help/content/panels.ts`, `apps/admin-web/src/help/content/sales.ts`
+- **Ref:** `8231d15`
+
+### 2026-12-01 12:17 UTC - Claude - ci  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** `npm audit --include=dev --audit-level=critical` (run_quality_gate.sh) fails on a newly published critical advisory in cross-spawn 7.0.0-7.0.6, pulled in only by eslint (dev tooling, Windows-only impact). The lockfiles are identical to main, so main fails the same check when re-run; it is unrelated…
+- **Action:** lockfile-only bump of the one transitive package (3 lines per lockfile, within eslint's ^7 range); no package.json change.
+- **After:** locally in both apps `npm audit --include=dev --audit-level=critical` and `--omit=dev --audit-level=high` report 0 vulnerabilities; admin-web lint, typecheck, format:check and the full vitest suite (63 files / 488 tests) pass; store-web lint and format:check pass. The CI job log was not readable fr…
+- **Files (2):** `apps/admin-web/package-lock.json`, `apps/store-web/package-lock.json`
+- **Ref:** `17a42af`
+
+### 2026-12-01 12:05 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-web): WCAG AA contrast — muted text token --mu and the sidebar group labels reach 4.5:1 (axe found them at 2.2-4.4:1 in the help panel, the help center and the menu)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/admin-web/src/app/AdminNavigation.tsx`, `apps/admin-web/src/styles.css`
+- **Ref:** `c77ab6a`
+
+### 2026-12-01 11:51 UTC - Claude - admin-web  _(auto)_
+- **Before:** tests proved every quoted «label» exists in the product, but not the reverse; a new form field could ship with no help at all (5 controls already had none)
+- **Problem:** target picker (نوع مقصد, حجم و مدت از), wizard test-account toggle, duplicate-receipt policy and the invite link had no help text
+- **Action:** add tests/help-field-coverage.test.js (every Field/Toggle/Segmented label must appear in the help, PENDING ratchet is empty) and document the 5 controls in panels, payments and admin-team help
+- **After:** help-field-coverage, help-content, help-registry, help-search and help-ui tests pass; tsc clean
+- **Files (4):** `apps/admin-web/src/help/content/panels.ts`, `apps/admin-web/src/help/content/sales.ts`, `apps/admin-web/src/help/content/system.ts`, `apps/admin-web/tests/help-field-coverage.test.js`
+- **Ref:** `9f0668d`
+
+### 2026-12-01 11:19 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-web): audit hook uses a real AuditEvent type (typing ratchet back within budget); null store_id no longer indexes the store map
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/admin-web/src/features/settings/AuditView.tsx`, `apps/admin-web/src/features/settings/useAuditPages.ts`
+- **Ref:** `feea356`
+
+### 2026-12-01 11:16 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(admin-web): audit screen loads history in pages — 'N of M loaded' line and «بارگذاری رویدادهای قدیمی‌تر»; help rewritten to match (cap note, new task, KPI meaning)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `apps/admin-web/src/features/settings/AuditView.tsx`, `apps/admin-web/src/features/settings/useAuditPages.ts`, `apps/admin-web/src/help/content/system.ts`, `apps/admin-web/tests/data-screens.test.jsx`
+- **Ref:** `ec3dfd9`
+
+### 2026-12-01 11:13 UTC - Claude - api, tests, shared  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(api): paginate the admin audit log — GET /admin/audit?limit&offset returns {total, items} (newest first, stable tie-break on id); openapi + client types regenerated
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `apps/api/melorin/modules/admin/settings.py`, `apps/api/tests/http/test_admin_ops_http.py`, `packages/api-client/openapi.json`, `packages/api-client/src/schema.d.ts`
+- **Ref:** `c95b0b6`
+
+### 2026-12-01 06:10 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): audit — the 500-event cap also limits the period filter, search and CSV; none of them reaches older events (the help said they did)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/system.ts`
+- **Ref:** `041a832`
+
+### 2026-12-01 06:09 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): store panel access — sub-branding card when the panel is unreachable and when «اعمال روی پنل» stays off
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/stores.ts`
+- **Ref:** `aab5ae4`
+
+### 2026-12-01 06:08 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): orders — action buttons are shown (not greyed out) per status; OCR settings — «ذخیره» also stays off while nothing changed
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/sales.ts`
+- **Ref:** `814c451`
+
+### 2026-12-01 06:05 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): reports — the «بازه‌ی قبلی» comparison exists only for the «فروش» and «سفارش» metrics
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/overview.ts`
+- **Ref:** `4475972`
+
+### 2026-12-01 06:04 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): identity — the 4th KPI card «ادغام خودکار (۳۰ روز)», what an «empty» account means for an auto-merge, and how to read a merge row
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/customers.ts`
+- **Ref:** `1f8d878`
+
+### 2026-12-01 04:59 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): no «back to the help of what is open» box before sign-in; a short UI label stays one chip - Found by looking at the real page in a browser (desktop, mobile, dark): on the sign-in and invitation pages the standalone help offered to go back to the help of «داشبورد» although no screen…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (5):** `apps/admin-web/src/help/HelpPanel.tsx`, `apps/admin-web/src/help/RichText.tsx`, `apps/admin-web/src/help/help.css`, `apps/admin-web/tests/help-richtext.test.jsx`, `apps/admin-web/tests/help-standalone.test.jsx`
+- **Ref:** `259dd7e`
+
+### 2026-12-01 04:56 UTC - Claude - other, docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(admin-help): 11 guides, the invitation page entry point and the standalone help mode (docs/09, CHANGELOG)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `CHANGELOG.md`, `docs/09-ADMIN-UI-ARCHITECTURE.md`
+- **Ref:** `b03cd6a`
+
+### 2026-12-01 04:56 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(admin-help): invitation guide and a help button on the invitation page - An invited admin had no help at all: the Help Center covered only the owner's side. New guide «اولین ورود: پذیرش دعوت‌نامه» (the three steps, what each field is, the password rules shared with My account, the 72 h / one-t…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (5):** `apps/admin-web/src/features/auth/AcceptInvite.tsx`, `apps/admin-web/src/help/content/guides.ts`, `apps/admin-web/src/help/content/system.ts`, `apps/admin-web/src/help/icons.ts`, `apps/admin-web/tests/accept-invite-help.test.jsx`
+- **Ref:** `8370f31`
+
+### 2026-11-30 22:34 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** refactor(admin-help): the admin password rules live in one module (My account and the coming invitation guide share them)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/admin-web/src/help/content/system.ts`, `apps/admin-web/src/help/passwordRules.ts`
+- **Ref:** `d6e8354`
+
+### 2026-11-30 22:33 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): help opened before sign-in is standalone — no links to the Help Center, no «go to the screen» button, no F1 hint - On the invitation page the one-time token lives in the URL hash and the half-finished set-up (QR, password) in the page's memory; the panel's «show in Help Center» lin…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (5):** `apps/admin-web/src/app/AdminAuth.tsx`, `apps/admin-web/src/help/HelpPanel.tsx`, `apps/admin-web/src/help/HelpTopicView.tsx`, `apps/admin-web/tests/admin-auth.test.jsx`, `apps/admin-web/tests/help-standalone.test.jsx`
+- **Ref:** `ba5c8fb`
+
+### 2026-11-30 22:22 UTC - archerhabibi - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): payments gateways — Merchant ID is the required Zarinpal field, Access Token only enables automatic refunds - The «زرین‌پال را فعال کنم» task named only the Access Token, but the form needs the Merchant ID (the save button stays disabled without it and the «زرین‌پال فعال» badge dep…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/sales.ts`
+- **Ref:** `c512574`
+
+### 2026-11-30 22:18 UTC - archerhabibi - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(admin-help): audit shows the payment «needs review» events in Persian and counts them as sensitive - payment.reconcile_needs_review (the gateway inquiry could not settle a pending payment) and payment.refund_needs_review (the gateway refunded but the books disagree) were shown with an English …
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/admin-web/src/features/settings/AuditView.tsx`, `apps/admin-web/tests/data-screens.test.jsx`
+- **Ref:** `f4233bf`
+
+### 2026-11-30 22:09 UTC - Claude - admin-web  _(auto)_
+- **Before:** the panel footer told phone users to press F1 or ? to open and close it
+- **Problem:** a touch screen without a keyboard cannot use either key, so the hint is noise
+- **Action:** the hint carries a class and is hidden under (hover: none) and (pointer: coarse); a narrow desktop window still shows it
+- **After:** help tests pass; checked in a headless browser at 390px, no horizontal overflow
+- **Files (2):** `apps/admin-web/src/help/HelpPanel.tsx`, `apps/admin-web/src/help/help.css`
+- **Ref:** `343c734`
+
+### 2026-11-30 22:09 UTC - Claude - admin-web  _(auto)_
+- **Before:** the help told the admin to search an older customer by name or email, which cannot work
+- **Problem:** GET /admin/users is ORDER BY created_at DESC LIMIT 500 with no query parameter, and the screen searches, filters and counts in memory over those rows
+- **Action:** warn note states the limit and the on-screen message, find-user task and a new FAQ say not-found is not not-registered, two pitfalls (not-found meaning, card total is not the platform total)
+- **After:** help-content, help-registry and the other help tests pass; lint, typecheck, prettier clean
+- **Files (1):** `apps/admin-web/src/help/content/customers.ts`
+- **Ref:** `7827e0e`
+
+### 2026-11-30 21:49 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(reports): the live-status card no longer claims every cell is independent of range and store - «سفارش نیازمند توجه» is counted by the API from the orders created in the chosen range (and store), so the cell is renamed «سفارش نیازمند توجه در این بازه» and the card hint and the footnote name the …
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/admin-web/src/features/reports/ReportsBreakdowns.tsx`, `apps/admin-web/src/features/reports/ReportsView.tsx`, `apps/admin-web/tests/reports-view.test.jsx`
+- **Ref:** `7c607c1`
+
+### 2026-11-30 21:47 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** style(reports): prettier on the reports view test
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/tests/reports-view.test.jsx`
+- **Ref:** `b3b381d`
+
+### 2026-11-30 21:47 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(reports): the operational card shows the volume SOLD to active accounts, not a usage figure Melorin does not have - The API returns traffic_used_bytes = null (usage belongs to the panel). The card still rendered «مصرف ترافیک فعال‌ها: ۰ B از …», which reads as a real zero. It now says «حجم فروخت…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/admin-web/src/features/reports/ReportsBreakdowns.tsx`, `apps/admin-web/tests/reports-view.test.jsx`
+- **Ref:** `fcd5b33`
+
+### 2026-11-30 21:28 UTC - Claude - admin-web  _(auto)_
+- **Before:** the dashboard help described the operations center only in general; none of its ten rows was explained, and the FAQ claimed the dashboard changes with the role.
+- **Problem:** an admin seeing «مغایرت اکانت با پنل» or «رویدادهای ناموفق پنل» had no way to learn what it counts, where it is fixed or who can fix it. Cards are filled by separate calls, so a role without reports/infrastructure access sees a silent zero or empty card.
+- **Action:** new part «مرکز عملیات» (10 rows in 3 groups: what it counts as the API defines it, link, next step), task to clear the center in order, task to retry failed panel events, note on why «نیازمند توجه» differs from the center total, FAQ rewritten from the real permission areas; parts heading is now «بخ…
+- **After:** help-content/registry/ui tests (88), lint, typecheck and prettier pass; counts and links checked against operations_center.py and admin_access.py.
+- **Files (2):** `apps/admin-web/src/help/HelpTopicView.tsx`, `apps/admin-web/src/help/content/overview.ts`
+- **Ref:** `458ea10`
+
+### 2026-11-30 21:19 UTC - archerhabibi - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): store daily digest — off by default, one-click switch, 20:30 Tehran, what it contains and when it is skipped; panel indicators go stale after 15 minutes
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/admin-web/src/help/content/panels.ts`, `apps/admin-web/src/help/content/stores.ts`
+- **Ref:** `b99b218`
+
+### 2026-11-30 21:14 UTC - archerhabibi - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-help): upstream bot — required safety cap, renewal button texts, service button, timing ranges and defaults, never-pay-twice note; panel indicators list CPU and the 3 s latency alarm
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/src/help/content/panels.ts`
+- **Ref:** `71ed2bf`
+
+
+### 2026-11-30 03:38 UTC - Claude - other, api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(wallet): read-only ledger audit and daily audit job (PRE-007) - ledger_audit checks balanced transactions, wallet balance == sum(entries) and exact reversal negation; ledger_audit_job logs LEDGER AUDIT FAILED on findings. Covered on SQLite and on real PostgreSQL after concurrent refunds.
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (10):** `CHANGELOG.md`, `apps/api/melorin/modules/wallet/service.py`, `apps/api/melorin/worker/arq_app.py`, `apps/api/melorin/worker/jobs.py`, `apps/api/melorin/worker/jobs_payments.py`, `apps/api/tests/postgres/test_refund_concurrency_postgres.py`, `apps/api/tests/service/test_ledger_audit.py`, `apps/api/tests/unit/test_job_wrapper_uniform.py` (+2 more)
+- **Ref:** `11e857c`
+
+### 2026-11-30 03:36 UTC - Claude - other, db, api  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(db): enforce ledger and payment invariants in PostgreSQL (PRE-007) - CHECKs for non-zero ledger lines, no self-reversal, positive payment amounts and known payment/wallet statuses, plus a deferred constraint trigger that rejects any unbalanced ledger transaction at COMMIT. Verified on real Pos…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (8):** `CHANGELOG.md`, `apps/api/alembic/versions/0001_initial_baseline.py`, `apps/api/melorin/kernel/models/payments.py`, `apps/api/melorin/kernel/models/wallet.py`, `apps/api/tests/postgres/test_ledger_db_constraints.py`, `apps/api/tests/postgres/test_migration_baseline.py`, `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`, `docs/19-DATABASE-MIGRATIONS.md`
+- **Ref:** `7ac3826`
+
+### 2026-11-30 03:25 UTC - Claude - ci-deploy, other, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(release): tag-gated release workflow with checksums and verified install docs (PRE-011) - release.yml publishes get.sh, melorin.sh and SHA256SUMS for plain vX.Y.Z tags after check_release_version.py proves tag == canonical API version. READMEs now document download -> sha256sum -c -> get.sh --…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (7):** `.github/workflows/release.yml`, `CHANGELOG.md`, `README.fa.md`, `README.md`, `apps/api/tests/unit/test_release_version_guard.py`, `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`, `scripts/check_release_version.py`
+- **Ref:** `3969a8f`
+
+### 2026-11-29 19:32 UTC - Claude - other, api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(payments): periodic reconciliation of gateway payments without callback (PRE-006) - payment_inquiry_reconcile_job runs a read-only provider inquiry for old pending gateway payments. Only the shared verify path (handle_callback) can credit, once; FAILED closes the payment; REVERSED/unknown/stal…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (9):** `CHANGELOG.md`, `apps/api/melorin/modules/payments/service.py`, `apps/api/melorin/worker/arq_app.py`, `apps/api/melorin/worker/jobs.py`, `apps/api/melorin/worker/jobs_payments.py`, `apps/api/tests/service/test_payment_inquiry_reconcile.py`, `apps/api/tests/unit/test_job_wrapper_uniform.py`, `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md` (+1 more)
+- **Ref:** `ef10a6b`
+
+### 2026-11-29 19:32 UTC - Claude - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test(payments): use a structurally valid PNG in the OCR settings test - The OCR image-dimension guard (PRE-009) rejects headers whose size it cannot read, so the old 20-byte filler made the vision engine skip and the test fail on the branch.
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/unit/test_receipt_ocr_settings.py`
+- **Ref:** `e0e7a91`
+
+### 2026-11-29 19:16 UTC - Claude - api, tests, shared  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(release): derive API version from pyproject as single source (PRE-010) - app.version and OpenAPI info.version were hardcoded 1.0.0 while the package declared 0.1.0. melorin._version now reads [project].version; a unit test asserts pyproject, app and the committed OpenAPI snapshot agree.
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `apps/api/melorin/_version.py`, `apps/api/melorin/app.py`, `apps/api/tests/unit/test_version_single_source.py`, `packages/api-client/openapi.json`
+- **Ref:** `a268767`
+
+### 2026-11-29 17:49 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): record deferred license decision
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`
+- **Ref:** `e07a759`
+
+### 2026-11-29 17:48 UTC - archerhabibi - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(payments): validate Zarinpal inquiry response code
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/melorin/modules/payments/adapters/zarinpal.py`, `apps/api/tests/adapters/test_zarinpal_adapter_contract.py`
+- **Ref:** `fe00aec`
+
+### 2026-11-29 17:47 UTC - archerhabibi - api  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** style(payments): simplify OCR image parser dispatch
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/melorin/modules/payments/receipt_ocr.py`
+- **Ref:** `43ffce4`
+
+### 2026-11-29 17:46 UTC - archerhabibi - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test(payments): use a valid PNG fixture for receipt OCR
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/http/test_bank_sms_auto_verify.py`
+- **Ref:** `4063f71`
+
+### 2026-11-29 17:44 UTC - archerhabibi - api, other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(payments): allow common 12 MP phone receipt dimensions
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/api/melorin/modules/payments/receipt_ocr.py`, `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`, `audit/reports/integrations/REPORT.md`
+- **Ref:** `8278d85`
+
+### 2026-11-29 17:43 UTC - archerhabibi - api  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(payments): retain store id before OCR rollback
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/melorin/modules/payments/ocr_job.py`
+- **Ref:** `e4f77fb`
+
+### 2026-11-29 17:42 UTC - archerhabibi - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(payments): normalize OCR image header escape sequences
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/melorin/modules/payments/receipt_ocr.py`, `apps/api/tests/unit/test_receipt_ocr_image_limits.py`
+- **Ref:** `a6f307f`
+
+### 2026-11-29 17:42 UTC - archerhabibi - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(payments): correct OCR image signature byte literals
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/melorin/modules/payments/receipt_ocr.py`, `apps/api/tests/unit/test_receipt_ocr_image_limits.py`
+- **Ref:** `c2d0df2`
+
+### 2026-11-29 17:42 UTC - archerhabibi - api, tests, other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(payments): bound receipt OCR image dimensions
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (6):** `apps/api/melorin/modules/payments/ocr_job.py`, `apps/api/melorin/modules/payments/receipt_ocr.py`, `apps/api/tests/unit/test_receipt_ocr_image_limits.py`, `audit/AUDIT-TRACKER.md`, `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`, `audit/reports/integrations/REPORT.md`
+- **Ref:** `4dff0d5`
+
+### 2026-11-29 17:37 UTC - archerhabibi - api, tests, other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(payments): query Zarinpal transaction state via inquiry API
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (5):** `apps/api/melorin/modules/payments/adapters/zarinpal.py`, `apps/api/tests/adapters/test_zarinpal_adapter_contract.py`, `audit/AUDIT-TRACKER.md`, `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`, `audit/reports/integrations/REPORT.md`
+- **Ref:** `06b619c`
+
+### 2026-11-29 16:53 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): record security policy remediation
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`
+- **Ref:** `5b756d4`
+
+### 2026-11-29 16:53 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(security): add private vulnerability reporting policy
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `SECURITY.md`
+- **Ref:** `5cbc4d6`
+
+### 2026-11-29 16:52 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): record prelaunch review and CI gate decision
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `audit/AUDIT-TRACKER.md`
+- **Ref:** `37d34e7`
+
+### 2026-11-29 16:52 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): index the prelaunch architecture review
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `audit/README.md`
+- **Ref:** `1392a9c`
+
+### 2026-11-29 16:52 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): add prelaunch architecture and release readiness review
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`
+- **Ref:** `15bec40`
+
+### 2026-11-29 16:49 UTC - archerhabibi - scripts  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** ci: correct aggregate gate guard matching
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `scripts/check_quality_config.py`
+- **Ref:** `e7ef0b8`
+
+### 2026-11-29 16:48 UTC - archerhabibi - scripts  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** ci: guard the aggregate required quality check
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `scripts/check_quality_config.py`
+- **Ref:** `30e069d`
+
+### 2026-11-29 16:48 UTC - archerhabibi - ci-deploy  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** ci: make quality the aggregate required release gate
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `.github/workflows/ci.yml`
+- **Ref:** `f8c95e1`
+
+
+### 2026-11-29 15:46 UTC - Claude - bot  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** style(bot): format the account-on-site bot files to the repo's 140-column style (the branch had re-wrapped them at 88, burying the real change in noise)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/telegram-main/tests/test_account_on_site_screen.py`, `apps/telegram-main/tgmain/handlers/identity.py`
+- **Ref:** `e58b529`
+
+### 2026-11-29 12:49 UTC - Claude - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test: allowlist the fake Client Secret fixture for the secrets guard
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/contracts/test_google_settings.py`
+- **Ref:** `5f7fb87`
+
+### 2026-11-29 12:44 UTC - Claude - other, docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs: describe the Google redirect flow behind the bot's account button (changelog, identity docs)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `CHANGELOG.md`, `docs/07-DOMAIN-DATA-MODEL.md`, `docs/08-IDENTITY-ACCOUNT-PERSON.md`
+- **Ref:** `593bf5f`
+
+### 2026-11-29 12:43 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(admin-web): Google settings for the account-page flow (Client Secret, redirect_login, Redirect URIs) - - write-only Client Secret (stored encrypted; null keeps it, empty string clears it) - redirect_login switch and a live status line saying whether the bot's account button reaches Google's pa…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/admin-web/src/features/settings/GoogleLoginSettings.tsx`, `apps/admin-web/tests/google-login-settings.test.jsx`
+- **Ref:** `b4c2a0d`
+
+### 2026-11-29 12:41 UTC - Claude - docs, shared  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** chore(api): regenerate OpenAPI snapshot, typed client and docs for the Google redirect flow
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `docs/API.md`, `docs/STATUS.md`, `packages/api-client/openapi.json`, `packages/api-client/src/schema.d.ts`
+- **Ref:** `3f60205`
+
+### 2026-11-29 12:40 UTC - Claude - store-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(store-web): come back from Google's account page as a guest or a confirmed account - - ?g=<reason> shows why Google did not open an account; the visitor keeps the guest shop (no forced login pop-up) - #/auth/google-confirm: first link of a Google account names BOTH accounts and asks once (pend…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (7):** `apps/store-web/src/App.tsx`, `apps/store-web/src/GoogleConfirm.tsx`, `apps/store-web/src/googleRedirect.ts`, `apps/store-web/src/linkingTab.ts`, `apps/store-web/tests/google-confirm.test.jsx`, `apps/store-web/tests/google-redirect.test.js`, `apps/store-web/tests/handoff-hash.test.js`
+- **Ref:** `010ccb9`
+
+### 2026-11-29 07:41 UTC - Claude - bot  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(bot): one «🌐 حساب من در سایت» button that opens Google's account page - - account_url no longer takes next=; the single destination is decided by Core - the separate «افزودن ایمیل» / «اتصال Google» variants are gone: one button, one token - the screen says what happens (Google page, guest with…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/telegram-main/tests/test_account_on_site_screen.py`, `apps/telegram-main/tgmain/handlers/identity.py`, `apps/telegram-main/tgmain/ui.py`
+- **Ref:** `0e48ef0`
+
+### 2026-11-29 07:41 UTC - Claude - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(identity): Sign in with Google by redirect (account chooser) behind the bot's account button - - google_oidc: OAuth authorization code + PKCE, signed HttpOnly flow cookie (state/nonce/verifier/hand-off user) - /auth/google/start|callback: the hand-off token proves the Telegram account, Google …
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (15):** `apps/api/melorin/core/integrations.py`, `apps/api/melorin/modules/admin/integrations/__init__.py`, `apps/api/melorin/modules/admin/integrations/google_login.py`, `apps/api/melorin/modules/admin/integrations/schemas.py`, `apps/api/melorin/modules/identity/google.py`, `apps/api/melorin/modules/identity/google_oidc.py`, `apps/api/melorin/modules/identity/router.py`, `apps/api/melorin/modules/identity/routes/account.py` (+7 more)
+- **Ref:** `356402c`
+
+### 2026-11-29 06:55 UTC - Claude - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test(identity): nonce cookie test follows the Path change to /api/v1 (CI was red on the branch head)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/unit/test_google_token_verification.py`
+- **Ref:** `6c00ec0`
+
+### 2026-11-29 06:44 UTC - archerhabibi - api  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** style(identity): ruff format for the nonce cookie lines (quality gate)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/melorin/modules/identity/routes/_common.py`, `apps/api/melorin/modules/identity/routes/sign_in.py`
+- **Ref:** `2093d4a`
+
+### 2026-11-29 06:44 UTC - archerhabibi - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(identity): the Google nonce cookie now reaches the link routes (Path /api/v1, was /api/v1/auth/google) - Sign-in saw the cookie but POST /identity/link/google and /me/identities/google never did, so every connect-Google from a signed-in session failed with GOOGLE_NONCE_INVALID in a real browser…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/api/melorin/modules/identity/routes/_common.py`, `apps/api/melorin/modules/identity/routes/sign_in.py`, `apps/api/tests/http/test_google_nonce_cookie_reach.py`
+- **Ref:** `cb81f92`
+
+
+### 2026-11-29 05:19 UTC - archerhabibi - store-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(store-web): hand-off hash comment describes the single account button, not the removed Mini App pop-up
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/store-web/src/linkingTab.ts`
+- **Ref:** `524225e`
+
+### 2026-11-29 05:13 UTC - Claude - store-web (dashboard profile tab, Google link dialog)  _(auto)_
+- **Before:** the profile card had its own Google button; on «this Google belongs to another profile» it only said "go to the linking tab" and dropped the operation, while the dialog from the bot button confirmed in place
+- **Problem:** a second entry doing the same job, reacting differently to the same answer
+- **Action:** GoogleLinkFlow (ask -> working -> confirm -> done, reject, re-login) is the single implementation; GoogleLinkDialog and the profile card are thin hosts, googleLinkedNotice() is the one success sentence; Dashboard gets onGoogleRelogin from App so the folded-away empty account can sign in again
+- **After:** tsc, eslint, prettier clean; vitest 162 passed (7 new component tests for confirm / reject / re-login / error / Telegram-choice / offline)
+- **Files (6):** `apps/store-web/src/App.tsx`, `apps/store-web/src/Dashboard.tsx`, `apps/store-web/src/GoogleLinkFlow.tsx`, `apps/store-web/src/StoreDialogs.tsx`, `apps/store-web/src/googleLink.ts`, `apps/store-web/tests/google-link-flow.test.jsx`
+- **Ref:** `751c890`
+
+### 2026-11-29 05:10 UTC - Claude - shared  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** chore(api-client): regenerate the OpenAPI snapshot for the hand-off docstring (CI snapshot guard)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `packages/api-client/openapi.json`, `packages/api-client/src/schema.d.ts`
+- **Ref:** `c8c7f05`
+
+### 2026-11-29 05:08 UTC - Claude - docs, api (docstrings)  _(auto)_
+- **Before:** CHANGELOG and docs 07/08 still described the «👤 حساب من» hub, the linking screen and the Mini App pop-up
+- **Problem:** the documentation contradicted the code on this branch
+- **Action:** one changelog section and rewritten bot paragraphs: one button, hand-off next=dashboard|linking|google, the in-place confirm/merge/re-login, keyboard refresh, the admin «هویت» sync; stale Mini App wording removed from the hand-off docstrings
+- **After:** docs guard and api-client snapshot unchanged
+- **Files (4):** `CHANGELOG.md`, `apps/api/melorin/modules/identity/routes/account.py`, `docs/07-DOMAIN-DATA-MODEL.md`, `docs/08-IDENTITY-ACCOUNT-PERSON.md`
+- **Ref:** `faf9e01`
+
+### 2026-11-29 05:08 UTC - Claude - admin-web, identity hub  _(auto)_
+- **Before:** a review closed because the customer confirmed the link (or an admin linked the persons) showed «متصل شده» with no reason, and the raw note person_link:user sat in the disabled note field
+- **Problem:** the admin could not tell a customer's own one-tap confirmation from an admin decision
+- **Action:** linked reviews show «مشتری خودش تأیید کرد…» / «با تصمیم یک مدیر…» on the card and in the drawer; the raw note is never shown; the note field only carries an admin's dismissal note
+- **After:** tsc, lint, prettier clean; new test in identity-hub; full admin-web suite incl. typing ratchet passes
+- **Files (3):** `apps/admin-web/src/features/identity/IdentityReviewDrawer.tsx`, `apps/admin-web/src/features/identity/IdentityReviewParts.tsx`, `apps/admin-web/tests/identity-hub.test.jsx`
+- **Ref:** `f50088b`
+
+### 2026-11-29 05:08 UTC - Claude - telegram-main  _(auto)_
+- **Before:** a phone that still showed the old reply keyboard («👤 حساب من», «🔗 اتصال حساب‌های من») kept showing the old label for ever; tapping it worked but the label never changed
+- **Problem:** the customer keeps seeing two or three different names for the one account button until they happen to send /start
+- **Action:** when one of LEGACY_ACCOUNT_BUTTONS arrives, the current main menu is sent first (one short line + the new keyboard), then the account screen, so the screen is the last thing above the keyboard
+- **After:** 3 new tests (each legacy text; the current button does not resend the menu); telegram-main + telegram-reseller 137 passed
+- **Files (2):** `apps/telegram-main/tests/test_account_on_site_screen.py`, `apps/telegram-main/tgmain/core.py`
+- **Ref:** `3a2da44`
+
+### 2026-11-29 04:55 UTC - Claude - store-web (landing step of the bot's «🌐 حساب من در سایت»), dashboard linking tab  _(auto)_
+- **Before:** the dialog posted the credential to /me/identities/google and could only say "ok" or "linked elsewhere"; a Google that already owned a shop profile ended in a dead end
+- **Problem:** the one tap from Telegram could not finish the job when the Google account already had a profile (the main case when a customer bought on the site first)
+- **Action:** googleLink.ts classifies every answer in one place (linked / merged / confirm / relogin / error); GoogleLinkDialog shows the confirm-or-reject step in place, folds a merged account in and signs in again when the empty account was merged; Profile and the linking tab react to the same classification …
+- **After:** tsc, eslint, prettier clean; vitest 155 passed (7 new for the classifier)
+- **Files (6):** `apps/store-web/src/App.tsx`, `apps/store-web/src/Dashboard.tsx`, `apps/store-web/src/StoreDialogs.tsx`, `apps/store-web/src/dashboard/DashboardLinking.tsx`, `apps/store-web/src/googleLink.ts`, `apps/store-web/tests/google-link.test.js`
+- **Ref:** `294c301`
+
+### 2026-11-29 04:49 UTC - Claude - identity, admin «هویت»  _(auto)_
+- **Before:** a Google conflict queued an open «نیاز به بررسی» review AND an operation the customer can confirm; confirming merged the persons but left the review open
+- **Problem:** the admin queue kept showing conflicts the customer had already settled, and the one-tap Google dialog could not tell the customer what happened
+- **Action:** link_persons closes every open review between the two persons' accounts (status linked, note person_link:<actor>), whoever linked them; POST /me/identities/google answers {ok, outcome} like POST /identity/link/google
+- **After:** new contract test (conflict -> confirm -> review linked); identity, consolidation, linking and auto-link suites pass (76)
+- **Files (3):** `apps/api/melorin/modules/identity/account_linking/linking.py`, `apps/api/melorin/modules/identity/routes/account.py`, `apps/api/tests/contracts/test_google_signin.py`
+- **Ref:** `ce32274`
+
+### 2026-11-29 04:47 UTC - Claude - telegram-main, api (button registry), admin-web (preview)  _(auto)_
+- **Before:** «👤 حساب من» opened a hub with a site button plus a second «اتصال Google و ایمیل» screen (and, after #214, a pop-up)
+- **Problem:** two buttons for one job and an extra screen between the tap and the browser
+- **Action:** the reply/inline entry is «🌐 حساب من در سایت» again. It lists the logins Core reports and gives ONE link button: Google missing -> «🔗 اتصال Google و ورود به حساب» (hand-off next=google); linked -> «🌐 باز کردن حساب در سایت», plus «✉️ افزودن ایمیل» only while e-mail is missing. The old texts (👤 حساب …
+- **After:** telegram-main + telegram-reseller + button-style tests pass (190)
+- **Files (17):** `apps/admin-web/src/features/settings/buttonStyles.ts`, `apps/api/melorin/domain/button_style.py`, `apps/api/tests/unit/test_button_style.py`, `apps/telegram-main/tests/test_account_on_site_screen.py`, `apps/telegram-main/tests/test_button_styles.py`, `apps/telegram-main/tests/test_link_accounts_screen.py`, `apps/telegram-main/tests/test_referral_screen.py`, `apps/telegram-main/tests/test_ticket_pictures.py` (+9 more)
+- **Ref:** `ae8ee79`
+
+### 2026-11-29 04:44 UTC - Claude - bot, store-web, infra, api  _(auto)_
+- **Before:** PR #214 added a /tg/ Mini App, a web_app bot button, GET /me/mini-app and a second CSP on /tg/
+- **Problem:** the pop-up is the wrong design: the customer wants the bot button to open the site in the default browser straight on the Google step, not a second screen inside Telegram
+- **Action:** removed /me/mini-app (+schema, tests), the store-web MiniApp/miniApp files and the /tg/ route, the Caddy/nginx /tg/ exceptions and their contract test; generated docs and the api-client snapshot follow. Kept: next=google hand-off destination and the existing /auth/telegram/webapp endpoint
+- **After:** ruff, mypy, identity/header contract tests and store-web tsc/vitest pass
+- **Files (15):** `apps/api/melorin/modules/identity/routes/account.py`, `apps/api/melorin/modules/identity/schemas.py`, `apps/api/tests/contracts/test_google_signin.py`, `apps/api/tests/contracts/test_web_security_headers.py`, `apps/api/tests/http/test_identity_account_http.py`, `apps/store-web/nginx.conf`, `apps/store-web/src/MiniApp.tsx`, `apps/store-web/src/main.tsx` (+7 more)
+- **Ref:** `853b4b5`
+
+
+### 2026-11-28 20:32 UTC - Claude - identity  _(auto)_
+- **Before:** mypy failed in CI: routes/account.py:134 create_web_handoff got UUID | None
+- **Problem:** the helper checked store_id is None but mypy cannot see that through the call, so the callers still held an optional
+- **Action:** _bot_customer_claims returns (claims, store_id: UUID); both routes use that store id
+- **After:** mypy clean (396 files), ruff check/format, lint-imports, identity http + contract tests pass; behaviour unchanged
+- **Files (1):** `apps/api/melorin/modules/identity/routes/account.py`
+- **Ref:** `960d0a8`
+
+### 2026-11-28 20:11 UTC - Claude - ci  _(auto)_
+- **Before:** quality gate stopped at 'ruff format --check' (test_web_security_headers.py)
+- **Problem:** formatting only; prettier would have failed next on MiniApp.tsx and the two new/updated tests
+- **Action:** ruff format and prettier --write on exactly those files
+- **After:** ruff format --check (710 files), eslint --max-warnings 0, prettier format:check, tsc and store-web vitest pass; every script of the gate that I can run locally passes
+- **Files (4):** `apps/api/tests/contracts/test_web_security_headers.py`, `apps/store-web/src/MiniApp.tsx`, `apps/store-web/tests/handoff-hash.test.js`, `apps/store-web/tests/mini-app.test.js`
+- **Ref:** `5688604`
+
+### 2026-11-28 19:55 UTC - Claude - ci, docs  _(auto)_
+- **Before:** quality failed gen_docs --check (docs/API.md route block, STATUS rows 'API operations' and 'API paths'); postgres-lane failed two header contracts that count exactly three Content-Security-Policy lines in the Caddyfile
+- **Problem:** the pop-up added a route and a second, deliberately different CSP (telegram.org script, Telegram framing) on /tg/ for the main and reseller sites
+- **Action:** scripts/gen_docs.py regenerated; the site-wide CSP contracts now count the three site policies (those without frame-ancestors); new contract pins the pop-up policy (script-src 'self' https://telegram.org only, frame-ancestors Telegram, identical in both Caddy sites and the store-web nginx /tg/ bloc…
+- **After:** test_web_security_headers and test_google_signin pass (18 passed, 2 skipped); gen_docs --check clean
+- **Files (4):** `apps/api/tests/contracts/test_google_signin.py`, `apps/api/tests/contracts/test_web_security_headers.py`, `docs/API.md`, `docs/STATUS.md`
+- **Ref:** `35ce4e3`
+
+### 2026-11-28 19:37 UTC - Claude - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(changelog): account pop-up (Telegram Mini App), /tg/ policy and the google hand-off destination
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `CHANGELOG.md`
+- **Ref:** `75d43c2`
+
+### 2026-11-28 19:36 UTC - Claude - store-web, infra  _(auto)_
+- **Before:** the bot had no in-Telegram screen; linking meant leaving the chat for the website first
+- **Problem:** connecting Google/e-mail should start where the person already is, but Telegram's embedded browser cannot run Google sign-in
+- **Action:** /tg/ renders MiniApp (signs in from signed initData via /auth/telegram/webapp, lists linked logins, refreshes when the person comes back); Google/e-mail open the site in the system browser through /me/web-handoff next=google|linking; Caddy and nginx give /tg/ a CSP that allows telegram.org's script…
+- **After:** tsc, eslint and vitest (151 tests, incl. new mini-app helpers) pass, vite build ok, Caddyfile validates, nginx -t ok
+- **Files (6):** `apps/store-web/nginx.conf`, `apps/store-web/src/MiniApp.tsx`, `apps/store-web/src/main.tsx`, `apps/store-web/src/miniApp.ts`, `apps/store-web/tests/mini-app.test.js`, `infra/Caddyfile`
+- **Ref:** `e0da9b1`
+
+### 2026-11-28 19:32 UTC - Claude - telegram-main  _(auto)_
+- **Before:** the hub had a site button plus a separate link button; the home card said nothing about linking
+- **Problem:** two overlapping paths to one goal, and both needed a browser round trip first
+- **Action:** ui.webapp() builds a web_app button; the hub shows ONE pop-up button while Google/e-mail is missing (classic buttons stay as fallback when Core gives no public https pop-up address); the home card gets the same button right after /start
+- **After:** new tests for the pop-up button, its fallbacks and the fully-linked case; telegram-main suite 129 passed
+- **Files (4):** `apps/telegram-main/tests/test_link_accounts_screen.py`, `apps/telegram-main/tgmain/core.py`, `apps/telegram-main/tgmain/handlers/identity.py`, `apps/telegram-main/tgmain/ui.py`
+- **Ref:** `2b23a3c`
+
+### 2026-11-28 19:31 UTC - Claude - store-web  _(auto)_
+- **Before:** parseHandoffHash knew dashboard and linking only
+- **Problem:** the account pop-up hands the person to the system browser straight onto the connect-Google card
+- **Action:** closed destination set is now dashboard|linking|google; result carries dest; google keeps the existing one-tap Google dialog after the automatic sign-in
+- **After:** handoff-hash tests cover the new destination and still reject every other value
+- **Files (2):** `apps/store-web/src/linkingTab.ts`, `apps/store-web/tests/handoff-hash.test.js`
+- **Ref:** `8140834`
+
+### 2026-11-28 19:27 UTC - Claude - identity  _(auto)_
+- **Before:** the bot hand-off had two destinations (dashboard, linking tab) and the bot had no way to learn the store's pop-up address
+- **Problem:** Telegram's embedded browser cannot run Google sign-in (disallowed_useragent), so an in-Telegram account pop-up must hand the person to the system browser, straight onto a "connect Google" card
+- **Action:** next=google joins the closed destination set (&n=google beside the same single-use token); GET /me/mini-app returns {base}/tg/?s=<store id> for bot-channel customer sessions only; base-URL and session checks shared with the hand-off; openapi + client types regenerated
+- **After:** tests/http/test_identity_account_http.py (hand-off google destination, mini-app url, session guards) pass; lint-imports and ruff clean
+- **Files (5):** `apps/api/melorin/modules/identity/routes/account.py`, `apps/api/melorin/modules/identity/schemas.py`, `apps/api/tests/http/test_identity_account_http.py`, `packages/api-client/openapi.json`, `packages/api-client/src/schema.d.ts`
+- **Ref:** `32328a5`
+
+
+### 2026-11-28 17:30 UTC - Claude - other, docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs: describe the unified account hub and the handoff destination (docs 07/08, changelog)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `CHANGELOG.md`, `docs/07-DOMAIN-DATA-MODEL.md`, `docs/08-IDENTITY-ACCOUNT-PERSON.md`
+- **Ref:** `d8dad32`
+
+### 2026-11-28 17:30 UTC - Claude - admin-web, api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** chore(button-styles): follow the merged account button (registry, admin preview, tests) - The styled reply button is now "👤 حساب من"; the link-button sample reads "🌐 باز کردن حساب در سایت" (all URL buttons keep the single @url style key).
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/admin-web/src/features/settings/buttonStyles.ts`, `apps/api/melorin/domain/button_style.py`, `apps/api/tests/unit/test_button_style.py`
+- **Ref:** `fd4a0cf`
+
+### 2026-11-28 17:29 UTC - Claude - bot  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(bot): one account hub instead of two overlapping buttons - "حساب من در سایت" and "اتصال حساب‌های من" both minted the same handoff and landed on the same page. Now: - one menu entry "👤 حساب من" (reply menu + inline menu + /me) shows who you are, which logins (Telegram, Google, e-mail) are linke…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `apps/telegram-main/tests/test_link_accounts_screen.py`, `apps/telegram-main/tgmain/core.py`, `apps/telegram-main/tgmain/handlers/identity.py`, `apps/telegram-main/tgmain/ui.py`
+- **Ref:** `4a6c6b3`
+
+### 2026-11-28 17:28 UTC - Claude - store-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(store-web): honour the bot handoff's linking destination - #/auth/handoff?t=...&n=linking signs the person in and opens the dashboard on the linked-accounts tab (and skips the stacked Google dialog, since that tab already offers Google). The hash is parsed by a pure function with a closed dest…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/store-web/src/App.tsx`, `apps/store-web/src/linkingTab.ts`, `apps/store-web/tests/handoff-hash.test.js`
+- **Ref:** `4383473`
+
+### 2026-11-28 17:27 UTC - Claude - api, tests, shared  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(api): web handoff can open the linked-accounts tab (closed-set next=dashboard|linking) - The bot's account hub needs one deep link into the site's linking tab so the person does not have to find it after the automatic sign-in. The destination is a closed Literal (never a free path), carried as…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (5):** `apps/api/melorin/modules/identity/routes/account.py`, `apps/api/melorin/modules/identity/schemas.py`, `apps/api/tests/http/test_identity_account_http.py`, `packages/api-client/openapi.json`, `packages/api-client/src/schema.d.ts`
+- **Ref:** `19f4d0e`
+
+
+### 2026-11-28 16:29 UTC - Claude - tests, scripts  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(installer): strip a single backslash from the store name (ADR-R3 review) - normalize_store_name() in scripts/install_server.sh listed '\\' in its removal loop. In single quotes that is TWO literal backslashes, so only a double-backslash sequence was removed: "A\B" and a trailing "Shop\" went in…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/tests/unit/test_brand.py`, `scripts/install_server.sh`
+- **Ref:** `b866da3`
+
+### 2026-11-27 07:28 UTC - archerhabibi - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test(worker): notices without a title are headed by the store's name (ADR-R3)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/service/test_worker_runner_db.py`
+- **Ref:** `30aec90`
+
+### 2026-11-27 07:03 UTC - archerhabibi - api, tests, docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(api): store-aware authenticator issuer and notice title; regenerate docs (ADR-R3 on current main)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (8):** `apps/api/melorin/core/brand.py`, `apps/api/melorin/modules/identity/admin_team.py`, `apps/api/melorin/modules/identity/routes/account.py`, `apps/api/melorin/worker/runner.py`, `apps/api/tests/http/test_identity_account_http.py`, `apps/api/tests/unit/test_brand.py`, `docs/API.md`, `docs/STATUS.md`
+- **Ref:** `3c666aa`
+
+### 2026-11-27 07:00 UTC - archerhabibi - other, scripts  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(installer): ask for the store name in the redesigned installer (--store-name / MAIN_STORE_NAME)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `get.sh`, `melorin.sh`, `scripts/install_server.sh`
+- **Ref:** `9b65cef`
+
+### 2026-11-27 06:57 UTC - Claude - api  _(auto)_
+- **Before:** only the main store's name went through normalize_store_name; a reseller's name was stored as submitted (admin edit: strip only; application form: length only)
+- **Problem:** a reseller's name now appears in login-code e-mail subjects and on the Zarinpal payment page, so control characters or odd whitespace in it reached customers; the ADR says core/brand.py is the single place for the rules
+- **Action:** PATCH /admin/resellers/{id} and the reseller application schema use normalize_store_name (whitespace collapsed, control characters refused with 422 INVALID_STORE_NAME / a validation error, ZWNJ kept); tests added
+- **After:** ruff, lint-imports, mypy, make guards and the full API suite pass (3131 passed); store-web, admin-web, api-client and both bot suites pass
+- **Files (3):** `apps/api/melorin/modules/admin/resellers.py`, `apps/api/melorin/modules/reseller/schemas.py`, `apps/api/tests/http/test_store_identity_http.py`
+- **Ref:** `99b18a5`
+
+### 2026-11-27 06:57 UTC - Claude - other, admin-web, store-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(web,bot): show the store's own name instead of "Melorin" (ADR-R3) - Follow-up to the API change: the customer-facing apps used the platform's name as if it were every store's. store-web - storeBrand.tsx: one context carrying the store's name. useStoreCatalog now keeps `store.name` (it used to …
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (18):** `CHANGELOG.md`, `apps/admin-web/src/features/stores/StoresView.tsx`, `apps/admin-web/tests/stores-rename.test.jsx`, `apps/store-web/index.html`, `apps/store-web/src/App.tsx`, `apps/store-web/src/InfoSections.tsx`, `apps/store-web/src/PlansSection.tsx`, `apps/store-web/src/SiteFooter.tsx` (+10 more)
+- **Ref:** `5c557d8`
+
+
+### 2026-11-27 22:10 UTC - archerhabibi - other, api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(identity): admins shop in the main store (bot + website) as customers, and that session can never re-key the account (#212) - One admin account is both a platform admin and an ordinary customer of the main store (main bot, Mini App, web handoff, Telegram website login / OIDC, e-mail code): own…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (29):** `CHANGELOG.md`, `apps/api/melorin/channels/telegram/oidc_router.py`, `apps/api/melorin/channels/telegram/web.py`, `apps/api/melorin/core/admin_telegram.py`, `apps/api/melorin/core/deps.py`, `apps/api/melorin/core/integrations.py`, `apps/api/melorin/domain/admin_access.py`, `apps/api/melorin/modules/identity/account_linking/router.py` (+21 more)
+- **Ref:** `7804abf`
+
+
+### 2026-11-26 14:03 UTC - Claude - admin, api-client  _(auto)_
+- **Before:** the channel-join admin routes had untyped responses and no admin UI
+- **Problem:** the owner needs a switch in the panel to enable/disable mandatory channel membership
+- **Action:** typed response models (ChannelJoinView, ChannelJoinCheck) + regenerated OpenAPI/schema.d.ts; new page under «سیستم و امنیت» (system permission): switch, up to 5 channels (public @username/t.me link or private -100 id + invite link), ordering, message with default, membership cache, live bot preview…
+- **After:** admin-web vitest (48 files) incl. tests/channel-join.test.jsx and nav-structure pass; lint, typecheck, prettier, build pass; gen_api_client --check passes
+- **Files (10):** `apps/admin-web/src/app/AdminExtra.tsx`, `apps/admin-web/src/app/adminAccess.ts`, `apps/admin-web/src/app/adminNav.ts`, `apps/admin-web/src/features/settings/ChannelJoinView.tsx`, `apps/admin-web/src/features/settings/channelJoin.ts`, `apps/admin-web/tests/channel-join.test.jsx`, `apps/admin-web/tests/nav-structure.test.js`, `apps/api/melorin/modules/admin/channel_join.py` (+2 more)
+- **Ref:** `18b0895`
+
+### 2026-11-26 06:10 UTC - Claude - telegram  _(auto)_
+- **Before:** a 403 from /auth/telegram/bot other than ADMIN_USE_PANEL was dropped silently
+- **Problem:** gated users must see which channels to join and be able to retry
+- **Action:** CoreError carries details; core_login maps CHANNEL_JOIN_REQUIRED; new ChannelJoinMixin draws the admin's message with one URL button per missing channel and "✅ عضو شدم" (join:check) - still missing -> alert pop-up, joined -> confirmation, gate message deleted and a /start deep link that arrived whi…
+- **After:** apps/telegram-main/tests (110+ tests incl. test_channel_join_gate.py) and telegram-reseller tests pass
+- **Files (6):** `apps/telegram-main/tests/test_channel_join_gate.py`, `apps/telegram-main/tgmain/client.py`, `apps/telegram-main/tgmain/core.py`, `apps/telegram-main/tgmain/errors.py`, `apps/telegram-main/tgmain/handlers/channel_join.py`, `apps/telegram-main/tgmain/ui.py`
+- **Ref:** `8bc914f`
+
+### 2026-11-26 06:10 UTC - Claude - admin, api-client  _(auto)_
+- **Before:** the new admin schema had unbounded request integers and the OpenAPI snapshot/API.md did not list the channel-join routes
+- **Problem:** tests/contracts/test_openapi_input_bounds.py failed; gen_api_client/gen_docs --check would fail in CI
+- **Action:** bound ChannelIn/ChannelJoinIn fields; ran scripts/gen_api_client.py --write, npm run generate and scripts/gen_docs.py
+- **After:** tests/contracts pass; gen_docs --check passes
+- **Files (5):** `apps/api/melorin/modules/admin/channel_join.py`, `docs/API.md`, `docs/STATUS.md`, `packages/api-client/openapi.json`, `packages/api-client/src/schema.d.ts`
+- **Ref:** `0fc091b`
+
+### 2026-11-26 06:07 UTC - Claude - telegram, identity, admin  _(auto)_
+- **Before:** every Telegram user got a Core session from POST /auth/telegram/bot unconditionally
+- **Problem:** no switch to require joining the store's channel(s) before using the main bot
+- **Action:** new module modules/channel_gate (getChatMember with the main bot token, positive answers cached per user+channel set, negative never cached, fail-open on unreadable channels/Telegram outage with metrics); /auth/telegram/bot keeps the sign-up and referral but answers 403 CHANNEL_JOIN_REQUIRED with t…
+- **After:** tests/http/test_channel_join_http.py and tests/unit/test_admin_access.py pass; lint-imports 8 kept
+- **Files (9):** `apps/api/melorin/core/integrations.py`, `apps/api/melorin/modules/admin/channel_join.py`, `apps/api/melorin/modules/admin/router.py`, `apps/api/melorin/modules/channel_gate/__init__.py`, `apps/api/melorin/modules/channel_gate/service.py`, `apps/api/melorin/modules/identity/routes/sign_in.py`, `apps/api/pyproject.toml`, `apps/api/tests/http/test_channel_join_http.py` (+1 more)
+- **Ref:** `fc97aed`
+
+### 2026-11-26 06:07 UTC - Claude - telegram  _(auto)_
+- **Before:** the main bot had no way to require users to join a channel
+- **Problem:** the store owner wants bot users to be members of the store's channel(s) before using the bot
+- **Action:** pure domain module domain/channel_join.py - config validation (up to 5 channels, @username / t.me link / -100 id, invite link for private channels, message, cache TTL), the ChatMember membership rule, a channel-set fingerprint and the public projection shown to a refused user
+- **After:** tests/unit/test_channel_join_domain.py passes
+- **Files (2):** `apps/api/melorin/domain/channel_join.py`, `apps/api/tests/unit/test_channel_join_domain.py`
+- **Ref:** `231018a`
+
+
 ###### 2026-11-26 - Claude (with owner) - Mandatory channel membership (force join) for the main bot
 - **Before:** every Telegram user got a Core session from `POST /auth/telegram/bot`; there was no way to require joining the store's channel.
 - **Problem:** the owner wants main-bot users to join one or more channels first, switchable from the admin panel.
