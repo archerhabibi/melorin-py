@@ -5,7 +5,7 @@ the uploaded files and (by default) the Fernet keys that make the encrypted colu
 secret-free ``.meta.json`` and a ``.sha256`` sit next to it so the server and the admin panel can list and checksum backups
 without holding the age identity.
 
-Import rule: this package imports only ``melorin.core`` and ``melorin.kernel`` (enforced by import-linter), so the CLI can run in a
+Import rule: this package imports nothing else of Melorin (enforced by import-linter), so the CLI can run in a
 one-off container without starting the application.
 """
 

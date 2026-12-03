@@ -128,3 +128,29 @@ async def test_retention_keeps_newest_pinned_and_safety_kinds_separately(env: En
     remaining = {e.name for e in catalog.list_backups(cfg.backup_dir)}
     assert remaining == {made[0].name, made[3].name, made[4].name}
     assert not any(p.name.startswith(made[1].name) for p in cfg.backup_dir.iterdir())
+
+
+async def test_adopt_rebuilds_the_sidecars_of_a_bare_bundle(env: Env, tmp_path):
+    from melorin.backup.adopt import adopt_bundle
+
+    original = (await create.create_backup(env.cfg)).entry
+    bare = tmp_path / "copied-from-offsite.age"
+    bare.write_bytes(original.path.read_bytes())
+    fresh_cfg = dataclasses.replace(env.cfg, backup_dir=tmp_path / "new-server-backups")
+    entry = adopt_bundle(fresh_cfg, bare, env.identity)
+    assert entry.name.startswith("melorin-") and entry.meta["rows_total"] == original.meta["rows_total"]
+    catalog.verify_checksum(catalog.resolve(fresh_cfg.backup_dir, "latest"))
+    assert adopt_bundle(fresh_cfg, bare, env.identity).name == entry.name  # idempotent
+    assert len(catalog.list_backups(fresh_cfg.backup_dir)) == 1
+
+
+async def test_adopt_refuses_a_bundle_the_identity_cannot_open(env: Env, tmp_path):
+    from melorin.backup.adopt import adopt_bundle
+
+    original = (await create.create_backup(env.cfg)).entry
+    other = tmp_path / "other.txt"
+    subprocess.run(["age-keygen", "-o", str(other)], check=True, capture_output=True)
+    fresh_cfg = dataclasses.replace(env.cfg, backup_dir=tmp_path / "nb")
+    with pytest.raises(BackupError) as exc:
+        adopt_bundle(fresh_cfg, original.path, other)
+    assert exc.value.code == "identity_mismatch" and catalog.list_backups(fresh_cfg.backup_dir) == []

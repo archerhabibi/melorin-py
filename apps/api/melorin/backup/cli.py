@@ -12,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-from melorin.backup import catalog, create, restore
+from melorin.backup import adopt, catalog, create, restore
 from melorin.backup.config import BackupConfig
 from melorin.backup.errors import BackupError
 from melorin.backup.manifest import KINDS
@@ -94,6 +94,13 @@ def _cmd_verify(args: argparse.Namespace, cfg: BackupConfig) -> int:
     return EXIT_OK
 
 
+def _cmd_import(args: argparse.Namespace, cfg: BackupConfig) -> int:
+    entry = adopt.adopt_bundle(cfg, Path(args.file), Path(args.identity))
+    _err(f"imported {entry.name} ({_human_size(entry.size)}, created {entry.created_at:%Y-%m-%d %H:%M}Z)")
+    print(entry.name, flush=True)
+    return EXIT_OK
+
+
 def _cmd_prune(args: argparse.Namespace, cfg: BackupConfig) -> int:
     for e in catalog.prune(cfg, dry_run=args.dry_run):
         _err(("would remove " if args.dry_run else "removed ") + e.name)
@@ -137,8 +144,12 @@ def _cmd_restore(args: argparse.Namespace, cfg: BackupConfig) -> int:
         return EXIT_ROLLED_BACK if exc.rolled_back else EXIT_ROLLBACK_FAILED
     for w in result.warnings:
         _err(f"warning: {w}")
-    # the LAST stdout line is machine-readable: melorin.sh applies env_updates to .env before it starts the services
-    print(json.dumps({"status": "swapped", **{k: v for k, v in result.__dict__.items()}}), flush=True)
+    # machine-readable stdout for melorin.sh (no JSON parser needed on the host): `ENV KEY=VALUE` lines to put into .env before the
+    # services start, then one `RESULT {json}` line. Key VALUES are secrets: they appear only in the ENV lines.
+    for key, value in result.env_updates.items():
+        print(f"ENV {key}={value}")
+    public = {k: v for k, v in result.__dict__.items() if k != "env_updates"}
+    print("RESULT " + json.dumps({"status": "swapped", "env_update_keys": sorted(result.env_updates), **public}), flush=True)
     return EXIT_OK
 
 
@@ -157,6 +168,9 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--identity")
     v.add_argument("--drill", action="store_true", help="also restore into a throw-away database and compare every row count")
     v.add_argument("--max-age-hours", type=float, default=None, help="with --drill: fail when the backup is older than this (RPO check)")
+    im = sub.add_parser("import", help="add a bundle file that has no sidecars (e.g. copied from off-site storage) to the catalog")
+    im.add_argument("file")
+    im.add_argument("--identity", required=True)
     pr = sub.add_parser("prune", help="apply the retention policy")
     pr.add_argument("--dry-run", action="store_true")
     for name in ("pin", "unpin"):
