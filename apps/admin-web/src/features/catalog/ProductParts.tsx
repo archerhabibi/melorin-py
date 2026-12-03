@@ -7,6 +7,7 @@ import { Switches } from './ProductSwitches';
 
 export function ProductCard({
   p,
+  base,
   idx,
   busy,
   hasResellers,
@@ -16,6 +17,7 @@ export function ProductCard({
   onDelete,
 }: {
   p?: Json;
+  base?: string;
   idx?: Json;
   busy?: Json;
   hasResellers?: Json;
@@ -33,7 +35,7 @@ export function ProductCard({
       style={{ '--stripe': state === 'ok' ? 'var(--ok)' : state === 'bd' ? 'var(--bd)' : 'var(--ln)' }}
     >
       <div className={`flex items-start gap-3 ${dim}`}>
-        <ProductThumb p={p} size={56} warn={!!p.is_test} />
+        <ProductThumb p={p} base={base} size={56} warn={!!p.is_test} />
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-base font-extrabold" title={p.name}>
             {p.name}
@@ -91,6 +93,7 @@ export function ProductCard({
 
 export function ProductTable({
   rows,
+  base,
   idx,
   busy,
   hasResellers,
@@ -103,6 +106,7 @@ export function ProductTable({
   setDraft,
 }: {
   rows?: Json;
+  base?: string;
   idx?: Json;
   busy?: Json;
   hasResellers?: Json;
@@ -144,7 +148,7 @@ export function ProductTable({
                 <tr key={p.id} className={`${p.is_active ? '' : 'opacity-60'} ${dirty ? '!bg-[var(--wnb)]' : ''}`}>
                   <td>
                     <div className="flex items-center gap-3">
-                      <ProductThumb p={p} size={40} warn={!!p.is_test} />
+                      <ProductThumb p={p} base={base} size={40} warn={!!p.is_test} />
                       <div className="min-w-0">
                         <div className="font-bold">
                           {p.name}

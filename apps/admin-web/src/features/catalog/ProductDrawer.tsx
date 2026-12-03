@@ -17,10 +17,12 @@ export function ProductDrawer({
   onSubmit,
   onDelete,
   call,
+  apiBase,
   stores,
   toast,
 }: {
   call?: CallFn;
+  apiBase?: string;
   stores?: StoreRow[];
   toast?: (m: string) => void;
   product?: Json;
@@ -60,7 +62,7 @@ export function ProductDrawer({
   }, [f.duration_days, f.traffic_gb, f.unlimited_traffic, codeTouched, edit, taken]); // eslint-disable-line react-hooks/exhaustive-deps
   const err = useMemo(() => validate(f), [f]);
   const fieldsChanged = JSON.stringify(f) !== base.current;
-  const dirty = fieldsChanged || imageChanged(img);
+  const dirty = fieldsChanged || imageChanged(img, product?.image);
   const submit = async () => {
     setTried(true);
     if (Object.keys(err).length) {
@@ -152,9 +154,16 @@ export function ProductDrawer({
       </Section>
       <Section
         title="تصویر محصول"
-        hint="اختیاری. روی کارت این محصول در صفحه‌ی اصلی فروشگاه نمایش داده می‌شود؛ JPG، PNG یا WebP، حداکثر ۵ مگابایت و دست‌کم ۲۰۰ پیکسل در هر ضلع. تصویر با نسبت ۴ به ۳ نمایش داده می‌شود و ممکن است لبه‌ها کمی بریده شود."
+        hint="اختیاری. روی کارت این محصول در صفحه‌ی اصلی فروشگاه نمایش داده می‌شود؛ JPG، PNG یا WebP، حداکثر ۵ مگابایت و دست‌کم ۲۰۰ پیکسل در هر ضلع. کادر کارت ۴ به ۳ است؛ می‌توانید تصویر را در کادر پر کنید (و تعیین کنید کدام قسمت بماند) یا کامل نشان دهید."
       >
-        <ProductImage current={product?.image_url} name={f.name.trim()} edit={edit} change={img} onChange={setImg} />
+        <ProductImage
+          current={product?.image}
+          base={apiBase}
+          name={f.name.trim()}
+          edit={edit}
+          change={img}
+          onChange={setImg}
+        />
       </Section>
       <Section
         title="قیمت فروشگاه"

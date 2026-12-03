@@ -1,7 +1,20 @@
 // Product picture rules shared by the picker and its tests. The API is the authority (apps/api/melorin/core/imaging.py):
 // it decodes the file, bounds the pixels, strips metadata and builds the WebP renditions. These checks only tell the admin
 // early - before an upload - what the server would refuse anyway, so a wrong file never costs a round trip.
+import type { components } from '@melorin/api-client';
 import { num } from '../../shared/kit.tsx';
+
+/** A product's picture as the API returns it (``ProductOut.image``); null/absent while the product has none. */
+export type ProductPicture = components['schemas']['ProductImageOut'];
+
+/** How the store's card frames a picture: ``cover`` fills the 4:3 box and crops, ``contain`` shows the whole picture. */
+export interface Framing {
+  fit: 'cover' | 'contain';
+  focus_x: number; // percent from the left: the point a "cover" crop keeps (CSS object-position)
+  focus_y: number; // percent from the top
+}
+export const DEFAULT_FRAMING: Framing = { fit: 'cover', focus_x: 50, focus_y: 50 };
+export const CARD_RATIO = 4 / 3; // the store card's picture box
 
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024; // melorin.core.config max_upload_bytes
 export const IMAGE_MIN_SIDE = 200; // imaging.MIN_SIDE
@@ -31,6 +44,30 @@ export function checkImageSides(width: number, height: number, type?: string): s
         : ''
     }.`;
   return '';
+}
+
+/** The framing a saved picture currently has. */
+export const framingOf = (image?: ProductPicture | null): Framing =>
+  image ? { fit: image.fit, focus_x: image.focus_x, focus_y: image.focus_y } : DEFAULT_FRAMING;
+
+export const sameFraming = (a: Framing, b: Framing) =>
+  a.fit === b.fit && a.focus_x === b.focus_x && a.focus_y === b.focus_y;
+
+/**
+ * Which axes a ``cover`` crop actually cuts for a picture of this size in the 4:3 box. A wider picture loses its left/right
+ * edges (only the horizontal focus matters), a taller one its top/bottom, and one that is already 4:3 loses nothing.
+ */
+export function cropAxes(width: number, height: number): { x: boolean; y: boolean } {
+  if (!(width > 0 && height > 0)) return { x: false, y: false };
+  const ratio = width / height;
+  return { x: ratio > CARD_RATIO + 0.005, y: ratio < CARD_RATIO - 0.005 };
+}
+
+/** Browser URL of a picture the API serves: ``/api/...`` paths are resolved against the same base as every API call. */
+export function pictureSrc(base: string | null | undefined, path: string | null | undefined): string | undefined {
+  if (!path) return undefined;
+  if (/^https?:\/\//i.test(path)) return path;
+  return path.startsWith('/api/') ? `${(base ?? '').replace(/\/$/, '')}${path}` : undefined;
 }
 
 export interface ImagePreview {
