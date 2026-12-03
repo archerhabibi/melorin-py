@@ -5,6 +5,8 @@ import { num } from '../../shared/kit.tsx';
 
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024; // melorin.core.config max_upload_bytes
 export const IMAGE_MIN_SIDE = 200; // imaging.MIN_SIDE
+export const IMAGE_MAX_PIXELS = 40_000_000; // imaging.MAX_PIXELS: a JPEG is decoded at reduced scale, so it may be big
+export const IMAGE_MAX_PIXELS_FULL_DECODE = 16_000_000; // imaging.MAX_PIXELS_FULL_DECODE: PNG and WebP are decoded in full
 export const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp';
 const TYPES = new Set(IMAGE_ACCEPT.split(','));
 
@@ -17,11 +19,18 @@ export function checkImageFile(file: { type: string; size: number }): string {
   return '';
 }
 
-/** '' when both sides are long enough for a sharp store card. */
-export function checkImageSides(width: number, height: number): string {
-  return Math.min(width, height) < IMAGE_MIN_SIDE
-    ? `تصویر خیلی کوچک است؛ هر ضلع باید دست‌کم ${num(IMAGE_MIN_SIDE)} پیکسل باشد.`
-    : '';
+/** '' when the picture is neither too small for a sharp store card nor too large for the server to decode safely. */
+export function checkImageSides(width: number, height: number, type?: string): string {
+  if (Math.min(width, height) < IMAGE_MIN_SIDE)
+    return `تصویر خیلی کوچک است؛ هر ضلع باید دست‌کم ${num(IMAGE_MIN_SIDE)} پیکسل باشد.`;
+  const limit = type === 'image/jpeg' || type === undefined ? IMAGE_MAX_PIXELS : IMAGE_MAX_PIXELS_FULL_DECODE;
+  if (width * height > limit)
+    return `ابعاد تصویر بیش از حد بزرگ است؛ حداکثر ${num(limit / 1_000_000)} مگاپیکسل${
+      limit === IMAGE_MAX_PIXELS_FULL_DECODE
+        ? ' برای PNG و WebP (حدود ۴۰۰۰×۴۰۰۰)؛ عکس بزرگ‌تر را به‌صورت JPG بفرستید'
+        : ''
+    }.`;
+  return '';
 }
 
 export interface ImagePreview {

@@ -40,7 +40,7 @@ export function ProductImage({
     if (bad) return setError(bad);
     try {
       const preview = await readPreview(file);
-      const small = checkImageSides(preview.width, preview.height);
+      const small = checkImageSides(preview.width, preview.height, file.type);
       if (small) return setError(small);
       setError('');
       onChange({ file, preview, remove: false });

@@ -66,6 +66,15 @@ describe('product picture rules', () => {
     expect(checkImageFile({ type: 'image/png', size: IMAGE_MAX_BYTES })).toBe('');
     expect(checkImageFile({ type: 'image/png', size: IMAGE_MAX_BYTES + 1 })).toContain('حجم تصویر زیاد است');
   });
+  it('refuses a picture the server could not decode safely: 16 MP for PNG/WebP, 40 MP for JPEG', () => {
+    expect(checkImageSides(4000, 4000, 'image/png')).toBe(''); // exactly 16 MP
+    expect(checkImageSides(4001, 4000, 'image/png')).toContain('۱۶ مگاپیکسل');
+    expect(checkImageSides(5000, 4000, 'image/webp')).toContain('JPG');
+    expect(checkImageSides(8000, 5000, 'image/jpeg')).toBe(''); // exactly 40 MP: a 50 MP phone photo is fine only below that
+    expect(checkImageSides(8001, 5000, 'image/jpeg')).toContain('۴۰ مگاپیکسل');
+    expect(checkImageSides(6000, 6000)).toBe(''); // no type given: the JPEG limit
+    expect(checkImageSides(150, 9000, 'image/png')).toContain('دست‌کم'); // too small wins over too big
+  });
   it('wants at least 200 px on the short side', () => {
     expect(checkImageSides(200, 5000)).toBe('');
     expect(checkImageSides(199, 600)).toContain('دست‌کم');
@@ -95,6 +104,14 @@ describe('ProductImage picker', () => {
     await userEvent.upload(input, file('x.gif', 'image/gif'), { applyAccept: false });
     expect(await screen.findByRole('alert')).toHaveTextContent('JPG، PNG یا WebP');
     expect(readPreview).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('refuses a PNG with too many pixels before uploading anything', async () => {
+    const onChange = mount();
+    readPreview.mockResolvedValueOnce({ url: 'data:x', width: 5000, height: 4000 });
+    await userEvent.upload(screen.getByLabelText('فایل تصویر محصول'), file('big.png', 'image/png'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('بیش از حد بزرگ');
     expect(onChange).not.toHaveBeenCalled();
   });
 
