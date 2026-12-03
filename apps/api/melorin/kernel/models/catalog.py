@@ -32,6 +32,23 @@ class Product(IdMixin, TimestampMixin, Base):
     )
 
 
+class ProductImage(IdMixin, TimestampMixin, Base):
+    """The one picture an admin attached to a product (shown on the package card of every store that sells it).
+
+    The bytes live in two ``FileObject`` rows (purpose ``product_image``): ``file_id`` is the full rendition and ``thumb_file_id`` the
+    list thumbnail, both WebP written by ``core.imaging``. ``version`` is a prefix of the full file's SHA-256: it goes into the public URL
+    (``?v=``), so a replaced picture gets a new URL and can be cached for a year.
+    """
+
+    __tablename__ = "product_images"
+    product_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("products.id", ondelete="CASCADE"), unique=True)
+    file_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("file_objects.id", ondelete="CASCADE"), index=True)
+    thumb_file_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("file_objects.id", ondelete="CASCADE"), index=True)
+    version: Mapped[str] = mapped_column(String(16))
+    width: Mapped[int] = mapped_column(Integer)  # of the full rendition
+    height: Mapped[int] = mapped_column(Integer)
+
+
 class StoreProduct(IdMixin, TimestampMixin, Base):
     """Admin controls availability per store; reseller sets customer_price for allowed products."""
 
