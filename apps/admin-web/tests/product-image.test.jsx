@@ -1,8 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ProductsView from '../src/features/catalog/ProductsView.tsx';
-import { ProductImage, ProductThumb, NO_IMAGE_CHANGE } from '../src/features/catalog/ProductImage.tsx';
+import {
+  ProductImage,
+  ProductThumb,
+  NO_IMAGE_CHANGE,
+  effectiveFraming,
+  framingChanged,
+  imageChanged,
+} from '../src/features/catalog/ProductImage.tsx';
 import { IMAGE_MAX_BYTES, checkImageFile, checkImageSides, readPreview } from '../src/features/catalog/productImage.ts';
 import { DialogHost } from '../src/shared/ui.tsx';
 
@@ -29,10 +36,21 @@ const PRODUCT = {
   is_active: true,
   is_test: false,
   reseller_enabled: true,
-  image_version: null,
-  image_url: null,
+  image: null,
 };
-const WITH_PICTURE = { ...PRODUCT, image_version: 'abc123', image_url: '/api/v1/products/p1/image/card?v=abc123' };
+const PICTURE = {
+  version: 'abc123',
+  url: '/api/v1/products/p1/image/card?v=abc123',
+  full_url: '/api/v1/products/p1/image/full?v=abc123',
+  url_width: 800,
+  width: 1600,
+  height: 900, // wider than the 4:3 card: a crop cuts the left and right edges
+  fit: 'cover',
+  focus_x: 50,
+  focus_y: 50,
+};
+const WITH_PICTURE = { ...PRODUCT, image: PICTURE };
+const COVER = { fit: 'cover', focus_x: 50, focus_y: 50 };
 
 function mockFetch(products, extra = {}) {
   const calls = [];
@@ -95,7 +113,9 @@ describe('ProductImage picker', () => {
     expect(screen.queryByRole('button', { name: 'حذف تصویر' })).not.toBeInTheDocument();
     const f = file();
     await userEvent.upload(screen.getByLabelText('فایل تصویر محصول'), f);
-    await waitFor(() => expect(onChange).toHaveBeenCalledWith({ file: f, preview: PREVIEW, remove: false }));
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith({ file: f, preview: PREVIEW, remove: false, framing: COVER }),
+    );
   });
 
   it('refuses a wrong file type before reading it', async () => {
@@ -127,16 +147,16 @@ describe('ProductImage picker', () => {
   });
 
   it('shows the current picture and marks it for removal; the removal can be undone', async () => {
-    const onChange = mount({ current: WITH_PICTURE.image_url, name: PRODUCT.name });
-    expect(screen.getByRole('img', { name: `تصویر ${PRODUCT.name}` })).toHaveAttribute('src', WITH_PICTURE.image_url);
+    const onChange = mount({ current: PICTURE, name: PRODUCT.name });
+    expect(screen.getByRole('img', { name: `تصویر ${PRODUCT.name}` })).toHaveAttribute('src', PICTURE.url);
     expect(screen.getByRole('button', { name: 'تغییر تصویر' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'حذف تصویر' }));
-    expect(onChange).toHaveBeenCalledWith({ file: null, preview: null, remove: true });
+    expect(onChange).toHaveBeenCalledWith({ file: null, preview: null, remove: true, framing: null });
   });
 
   it('says what saving will do, and lets the admin back out', async () => {
     const onChange = vi.fn();
-    const pending = { file: file(), preview: PREVIEW, remove: false };
+    const pending = { file: file(), preview: PREVIEW, remove: false, framing: null };
     const { rerender } = render(<ProductImage edit current={null} change={pending} onChange={onChange} />);
     expect(screen.getByRole('img')).toHaveAttribute('src', PREVIEW.url);
     expect(screen.getByText(/با «ذخیره تغییرات» در فروشگاه نمایش داده می‌شود/)).toBeInTheDocument();
@@ -144,7 +164,11 @@ describe('ProductImage picker', () => {
     expect(onChange).toHaveBeenLastCalledWith(NO_IMAGE_CHANGE);
 
     rerender(
-      <ProductImage current="/x.webp" change={{ file: null, preview: null, remove: true }} onChange={onChange} />,
+      <ProductImage
+        current={PICTURE}
+        change={{ file: null, preview: null, remove: true, framing: null }}
+        onChange={onChange}
+      />,
     );
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     expect(screen.getByText('تصویر با «ساخت محصول» حذف می‌شود.')).toBeInTheDocument();
@@ -155,7 +179,7 @@ describe('ProductImage picker', () => {
   it('falls back to the plan icon when a thumbnail cannot be loaded', () => {
     const { container } = render(<ProductThumb p={WITH_PICTURE} />);
     const img = container.querySelector('img');
-    expect(img).toHaveAttribute('src', WITH_PICTURE.image_url);
+    expect(img).toHaveAttribute('src', PICTURE.url);
     img.dispatchEvent(new Event('error'));
     return waitFor(() => expect(container.querySelector('img')).toBeNull());
   });
@@ -175,11 +199,11 @@ describe('products screen: saving the picture', () => {
   };
   const pickFile = (f = file()) => userEvent.upload(screen.getByLabelText('فایل تصویر محصول'), f);
 
-  it('shows the picture in the product list', async () => {
+  it('shows the picture in the product list, resolved against the API base', async () => {
     mockFetch([WITH_PICTURE]);
     const { container } = render(<ProductsView api={api} toast={vi.fn()} />);
     await screen.findByText(PRODUCT.name);
-    expect(container.querySelector(`img[src="${WITH_PICTURE.image_url}"]`)).not.toBeNull();
+    expect(container.querySelector(`img[src="${api.base}${PICTURE.url}"]`)).not.toBeNull();
   });
 
   it('uploads a picked picture with PUT and sends no product update when only the picture changed', async () => {
@@ -192,6 +216,8 @@ describe('products screen: saving the picture', () => {
     const put = calls.find((c) => c.method === 'PUT');
     expect(put.body).toBeInstanceOf(FormData);
     expect(put.body.get('file')).toBe(f);
+    // a new picture is framed by what the form says: fill the card, centred, until the admin changes it
+    expect([put.body.get('fit'), put.body.get('focus_x'), put.body.get('focus_y')]).toEqual(['cover', '50', '50']);
   });
 
   it('updates the fields first and then the picture when both changed', async () => {
@@ -272,5 +298,162 @@ describe('products screen: saving the picture', () => {
     expect(await screen.findByText(/تصویر ذخیره نشد: فایل، تصویر معتبری نیست/)).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(writes(calls)).toEqual(['PUT /api/v1/admin/products/p1/image']);
+  });
+});
+
+describe('ProductImage framing controls', () => {
+  const mount = (props = {}) => {
+    const onChange = vi.fn();
+    render(<ProductImage edit current={PICTURE} change={NO_IMAGE_CHANGE} onChange={onChange} {...props} />);
+    return onChange;
+  };
+  const SLIDER_X = 'موقعیت افقی تصویر';
+  const SLIDER_Y = 'موقعیت عمودی تصویر';
+
+  it('offers no framing controls while the product has no picture', () => {
+    mount({ current: null });
+    expect(screen.queryByRole('radiogroup', { name: 'نحوه‌ی نمایش تصویر' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+  });
+
+  it('shows only the slider of the axis a crop really cuts: a wide picture loses its sides, a tall one top and bottom', () => {
+    const wide = render(<ProductImage edit current={PICTURE} change={NO_IMAGE_CHANGE} onChange={vi.fn()} />);
+    expect(screen.getByRole('slider', { name: SLIDER_X })).toBeInTheDocument();
+    expect(screen.queryByRole('slider', { name: SLIDER_Y })).not.toBeInTheDocument();
+    wide.unmount();
+    const tall = render(
+      <ProductImage
+        edit
+        current={{ ...PICTURE, width: 900, height: 1600 }}
+        change={NO_IMAGE_CHANGE}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('slider', { name: SLIDER_Y })).toBeInTheDocument();
+    expect(screen.queryByRole('slider', { name: SLIDER_X })).not.toBeInTheDocument();
+    tall.unmount();
+  });
+
+  it('says nothing is cut for a picture that already is 4:3', () => {
+    mount({ current: { ...PICTURE, width: 1200, height: 900 } });
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    expect(screen.getByText(/هم‌نسبت کادر ۴ به ۳ است/)).toBeInTheDocument();
+  });
+
+  it('reports the focus point the admin chooses, keeping the rest of the framing', () => {
+    const onChange = mount();
+    fireEvent.change(screen.getByRole('slider', { name: SLIDER_X }), { target: { value: '20' } });
+    expect(onChange).toHaveBeenLastCalledWith({
+      file: null,
+      preview: null,
+      remove: false,
+      framing: { fit: 'cover', focus_x: 20, focus_y: 50 },
+    });
+  });
+
+  it('switches between filling the card and showing the picture whole; whole needs no focus point', async () => {
+    const onChange = mount();
+    expect(screen.getByRole('radio', { name: 'پر کردن کادر' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByRole('radio', { name: 'نمایش کامل تصویر' }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      file: null,
+      preview: null,
+      remove: false,
+      framing: { fit: 'contain', focus_x: 50, focus_y: 50 },
+    });
+  });
+
+  it('draws the preview the way the store does', () => {
+    const { container, rerender } = render(
+      <ProductImage edit current={{ ...PICTURE, focus_x: 20 }} change={NO_IMAGE_CHANGE} onChange={vi.fn()} />,
+    );
+    const shown = screen.getByRole('img');
+    expect(shown.style.objectPosition).toBe('20% 50%');
+    expect(shown.className).toContain('object-cover');
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+    rerender(
+      <ProductImage edit current={{ ...PICTURE, fit: 'contain' }} change={NO_IMAGE_CHANGE} onChange={vi.fn()} />,
+    );
+    expect(screen.getByRole('img').className).toContain('object-contain');
+    expect(container.querySelectorAll('img')).toHaveLength(2); // the blurred backdrop of the whole picture
+  });
+
+  it('tells the admin when only the framing changes that no new upload happens', () => {
+    mount({ change: { ...NO_IMAGE_CHANGE, framing: { ...COVER, focus_x: 10 } } });
+    expect(screen.getByText(/نحوه‌ی نمایش جدید با «ذخیره تغییرات» در فروشگاه اعمال می‌شود/)).toBeInTheDocument();
+  });
+});
+
+describe('what counts as a picture change', () => {
+  it('counts a new file, a removal and a framing that differs from the saved one - nothing else', () => {
+    expect(imageChanged(NO_IMAGE_CHANGE, PICTURE)).toBe(false);
+    expect(imageChanged({ ...NO_IMAGE_CHANGE, framing: COVER }, PICTURE)).toBe(false); // touched, but the same as saved
+    expect(imageChanged({ ...NO_IMAGE_CHANGE, framing: { ...COVER, focus_y: 10 } }, PICTURE)).toBe(true);
+    expect(imageChanged({ ...NO_IMAGE_CHANGE, remove: true }, PICTURE)).toBe(true);
+    expect(imageChanged({ ...NO_IMAGE_CHANGE, file: file(), preview: PREVIEW, framing: COVER }, null)).toBe(true);
+    // without a saved picture there is nothing to re-frame
+    expect(framingChanged({ ...NO_IMAGE_CHANGE, framing: { ...COVER, fit: 'contain' } }, null)).toBe(false);
+  });
+
+  it("gives a replacement the framing sent with it and never the old picture's", () => {
+    const saved = { ...PICTURE, fit: 'contain', focus_x: 10, focus_y: 90 };
+    expect(effectiveFraming(NO_IMAGE_CHANGE, saved)).toEqual({ fit: 'contain', focus_x: 10, focus_y: 90 });
+    expect(effectiveFraming({ ...NO_IMAGE_CHANGE, file: file(), preview: PREVIEW }, saved)).toEqual(COVER);
+  });
+});
+
+describe('products screen: framing a saved picture', () => {
+  const openEdit = async (product) => {
+    render(
+      <>
+        <DialogHost />
+        <ProductsView api={api} toast={vi.fn()} />
+      </>,
+    );
+    await screen.findByText(product.name);
+    await userEvent.click(screen.getByRole('button', { name: 'ویرایش' }));
+    return screen.findByRole('dialog');
+  };
+
+  it('sends only what changed, with PATCH, and uploads nothing', async () => {
+    const calls = mockFetch([WITH_PICTURE]);
+    await openEdit(WITH_PICTURE);
+    await userEvent.click(screen.getByRole('radio', { name: 'نمایش کامل تصویر' }));
+    await userEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }));
+    await waitFor(() => expect(writes(calls)).toEqual(['PATCH /api/v1/admin/products/p1/image']));
+    expect(JSON.parse(calls.find((c) => c.method === 'PATCH').body)).toEqual({ fit: 'contain' });
+  });
+
+  it('saves a moved focus point without touching the product fields', async () => {
+    const calls = mockFetch([WITH_PICTURE]);
+    await openEdit(WITH_PICTURE);
+    fireEvent.change(screen.getByRole('slider', { name: 'موقعیت افقی تصویر' }), { target: { value: '15' } });
+    await userEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }));
+    await waitFor(() => expect(writes(calls)).toEqual(['PATCH /api/v1/admin/products/p1/image']));
+    expect(JSON.parse(calls.find((c) => c.method === 'PATCH').body)).toEqual({ focus_x: 15 });
+  });
+
+  it('uploads a new file with the framing the admin chose for it', async () => {
+    const calls = mockFetch([{ ...WITH_PICTURE, image: { ...PICTURE, fit: 'contain', focus_x: 10 } }]);
+    await openEdit(WITH_PICTURE);
+    await userEvent.upload(screen.getByLabelText('فایل تصویر محصول'), file());
+    // the replacement starts from the default framing, not from the old picture's
+    expect(await screen.findByRole('radio', { name: 'پر کردن کادر' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }));
+    await waitFor(() => expect(writes(calls)).toEqual(['PUT /api/v1/admin/products/p1/image']));
+    const put = calls.find((c) => c.method === 'PUT').body;
+    expect([put.get('fit'), put.get('focus_x'), put.get('focus_y')]).toEqual(['cover', '50', '50']);
+  });
+
+  it('keeps the drawer open with the reason when the framing is refused', async () => {
+    const calls = mockFetch([WITH_PICTURE], {
+      'PATCH /api/v1/admin/products/p1/image': () => json({ error: { message: 'تصویری برای این محصول نیست.' } }, 404),
+    });
+    await openEdit(WITH_PICTURE);
+    await userEvent.click(screen.getByRole('radio', { name: 'نمایش کامل تصویر' }));
+    await userEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }));
+    expect(await screen.findByText(/تصویر ذخیره نشد: تصویری برای این محصول نیست/)).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(writes(calls)).toEqual(['PATCH /api/v1/admin/products/p1/image']);
   });
 });
