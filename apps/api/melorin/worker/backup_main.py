@@ -19,6 +19,7 @@ import datetime as dt
 import logging
 import signal
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
@@ -34,6 +35,7 @@ from melorin.worker import jobs
 log = logging.getLogger("melorin.backup")
 
 POLL_SECONDS = 10.0
+HEARTBEAT_FILE = ".scheduler-heartbeat"
 PANEL_SLOT = (2, 40)  # UTC
 QUEUE_EXPIRY = dt.timedelta(hours=1)
 INTERRUPTED = "no final result was recorded (the backup service stopped, or this row came back with a restored database)"
@@ -88,7 +90,18 @@ async def run_scheduled(now: dt.datetime) -> bool:
     return True
 
 
+def heartbeat() -> None:
+    """The admin panel shows "backup service not running" when this file goes stale."""
+    try:
+        folder = Path(get_settings().backup_dir)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / HEARTBEAT_FILE).touch()
+    except OSError as exc:
+        log.warning("could not write the heartbeat: %s", exc)
+
+
 async def tick(now: dt.datetime) -> None:
+    heartbeat()
     if not await run_queued():
         await run_scheduled(now)
 
