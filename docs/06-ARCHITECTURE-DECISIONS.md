@@ -499,6 +499,223 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-12-03 09:37 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Browser e2e: the admin product drawer uploads, refuses, re-frames and removes a product picture (real file chooser and decode)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `e2e/tests/admin.product-image.spec.js`
+- **Ref:** `535dd13`
+
+### 2026-12-03 06:07 UTC - archerhabibi - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Browser e2e: the storefront shows, frames and falls back on product pictures (real decode, lazy load, level cards)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `e2e/tests/helpers.js`, `e2e/tests/store.product-image.spec.js`
+- **Ref:** `6d5cf0a`
+
+### 2026-12-03 06:02 UTC - archerhabibi - scripts  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Smoke test: cover the product picture on the real stack (upload, refusals, public catalog, renditions, caching, framing, replace, remove)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `scripts/e2e_smoke.py`
+- **Ref:** `59533fd`
+
+### 2026-12-03 05:53 UTC - archerhabibi - other, api  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Changelog and storage note: product pictures are framed, live in product_images, and are the one public file purpose
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `CHANGELOG.md`, `apps/api/melorin/core/storage.py`
+- **Ref:** `ec20e86`
+
+### 2026-12-03 05:48 UTC - archerhabibi - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Help center: explain how the store frames a product picture (fill or whole, focus point); name the framing control the way the help does
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/admin-web/src/features/catalog/ProductImage.tsx`, `apps/admin-web/src/help/content/catalog.ts`, `apps/admin-web/tests/product-image.test.jsx`
+- **Ref:** `5c4e22d`
+
+### 2026-12-03 05:40 UTC - archerhabibi - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Tests: create the product_images tables where a test builds a table subset; use a valid product code
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/tests/contracts/test_sales_bundles.py`, `apps/api/tests/unit/test_admin_safe_delete.py`
+- **Ref:** `deb8c0c`
+
+### 2026-12-03 05:39 UTC - archerhabibi - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Admin panel tests: cover the image object, framing controls and PATCH-only framing saves
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/admin-web/tests/product-image.test.jsx`
+- **Ref:** `f28d326`
+
+### 2026-12-03 05:37 UTC - archerhabibi - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** Admin panel: read the product picture from the new image object and let the admin frame it (fill or whole, focus point)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (5):** `apps/admin-web/src/features/catalog/ProductDrawer.tsx`, `apps/admin-web/src/features/catalog/ProductImage.tsx`, `apps/admin-web/src/features/catalog/ProductParts.tsx`, `apps/admin-web/src/features/catalog/ProductsView.tsx`, `apps/admin-web/src/features/catalog/productImage.ts`
+- **Ref:** `3079995`
+
+### 2026-12-03 05:09 UTC - Claude - store-web  _(auto)_
+- **Before:** every card cut the centre of the picture to 4:3 and assumed renditions 800 and 1600 px wide
+- **Problem:** portrait subjects and wide logos were cut off; portrait and small uploads were announced with wrong widths, so the browser could pick the wrong file
+- **Action:** PlanImage takes the product's `image` object (typed from the OpenAPI snapshot): cover keeps the chosen focus point in view (hover zoom grows from it), contain shows the whole picture over a blurred copy of itself (one download), srcset carries the real widths and a wide picture that fills the box a…
+- **After:** plan-image tests (15) and the full store-web suite pass; lint, typecheck, prettier and build clean
+- **Files (3):** `apps/store-web/src/PlanImage.tsx`, `apps/store-web/src/PlansSection.tsx`, `apps/store-web/tests/plan-image.test.jsx`
+- **Ref:** `6cfc628`
+
+### 2026-12-03 05:07 UTC - Claude - api  _(auto)_
+- **Before:** three picture columns on products (with deferred foreign keys in the baseline), flat image_url/image_full_url fields, and a store card that always cut the centre of the picture
+- **Problem:** in a real run a portrait picture lost its subject and a wide logo lost both ends, the admin had no say; the srcset widths of a portrait picture were also wrong because renditions bound the longest side
+- **Action:** new product_images table (a row exists exactly while there is a picture; fit cover|contain and focus_x/focus_y with CHECK constraints; real rendition widths); catalog items and admin products carry one `image` object; PUT takes the framing with the file; new PATCH /admin/products/{id}/image changes…
+- **After:** picture, imaging, authz and public-surface tests pass (88); PostgreSQL 16 upgrade + alembic check show no diff; baseline downgrade/upgrade test passes; ruff, mypy, lint-imports clean. The web apps are adapted in the next commits. An existing development database must be recreated
+- **Files (13):** `apps/api/alembic/versions/0001_initial_baseline.py`, `apps/api/melorin/core/imaging.py`, `apps/api/melorin/kernel/models/catalog.py`, `apps/api/melorin/modules/admin/products.py`, `apps/api/melorin/modules/admin/schemas.py`, `apps/api/melorin/modules/catalog/images.py`, `apps/api/melorin/modules/catalog/router.py`, `apps/api/melorin/modules/catalog/schemas.py` (+5 more)
+- **Ref:** `f632d7b`
+
+### 2026-12-03 04:38 UTC - Claude - admin-web  _(auto)_
+- **Before:** the API now refuses a PNG/WebP above 16 MP (and any picture above 40 MP) because it cannot decode those at reduced scale, but the picker only knew the type, the 5 MB size and the 200 px minimum
+- **Problem:** a flat, large screenshot is a PNG under 5 MB yet above 16 MP, so the admin saved the product and only then got "too big" from the picture upload (a half-done save)
+- **Action:** checkImageSides takes the file type and applies the same pixel limits (16 MP PNG/WebP with a hint to send JPG, 40 MP JPEG) before anything is sent; help-center FAQ and CHANGELOG state the limits
+- **After:** 505 admin-web tests pass (2 new); tsc, eslint, prettier clean
+- **Files (5):** `CHANGELOG.md`, `apps/admin-web/src/features/catalog/ProductImage.tsx`, `apps/admin-web/src/features/catalog/productImage.ts`, `apps/admin-web/src/help/content/catalog.ts`, `apps/admin-web/tests/product-image.test.jsx`
+- **Ref:** `c4320cb`
+
+### 2026-12-03 04:37 UTC - Claude - api tests  _(auto)_
+- **Before:** ruff check reported F811 (redefinition of unused `world`) in tests/http/test_admin_as_customer_http.py, so the lint gate was red; the file comes from main, not from this branch
+- **Problem:** a red lint gate hides new findings and blocks the merge of any branch
+- **Action:** noqa F811 on the one test that takes the imported pytest fixture as its parameter (the standard idiom); no behaviour change
+- **After:** ruff check and ruff format --check clean; the test passes
+- **Files (1):** `apps/api/tests/http/test_admin_as_customer_http.py`
+- **Ref:** `dea6817`
+
+### 2026-12-03 04:32 UTC - Claude - api  _(auto)_
+- **Before:** a 40 MP upload was decoded in full and copied for each step; an embedded ICC profile was dropped without converting
+- **Problem:** measured peak memory was 585 MiB for an 840 KB JPEG and 736 MiB for a 161 KB PNG, against a 768 MiB cap shared by two workers, so one upload could get the API container OOM-killed; photos in Display-P3 (every recent phone) came out dull
+- **Action:** decode a JPEG at reduced scale (Image.draft), shrink to the largest rendition before the orientation and colour steps, bound PNG/WebP/CMYK by 16 MP (they cannot be decoded small), convert a non-sRGB ICC profile to sRGB (alpha kept, a broken profile falls back), report the upload's real size
+- **After:** peak memory 128 MiB for the 40 MP JPEG (0.3 s), at most about 310 MiB for the largest allowed WebP; a 40 MP PNG is refused with IMAGE_TOO_BIG 413; 8 new unit tests, 5 of which fail on the old code
+- **Files (2):** `apps/api/melorin/core/imaging.py`, `apps/api/tests/unit/test_imaging.py`
+- **Ref:** `0ed0281`
+
+### 2026-12-03 04:31 UTC - Claude - docs  _(auto)_
+- **Before:** help center and changelog said a product without a picture shows only text
+- **Problem:** no longer true when other products have a picture
+- **Action:** products help topic and CHANGELOG describe the same-size placeholder and when it appears
+- **After:** help-* tests pass
+- **Files (2):** `CHANGELOG.md`, `apps/admin-web/src/help/content/catalog.ts`
+- **Ref:** `a5cc05b`
+
+### 2026-12-03 04:31 UTC - Claude - store-web  _(auto)_
+- **Before:** a package card without a picture rendered no image box; grid cards stretch to the tallest one, so in a row where only some products had a picture the bare card was left with ~250 px of empty space between its features and its price (seen in a real-browser run right after uploading the first picture)
+- **Problem:** the admin uploads pictures one product at a time, so this uneven state is exactly what the first uploads look like
+- **Action:** PlanImage takes `reserve` (some card of the grid has a picture, decided with the same assetUrl check that refuses unsafe URLs); then a card without a picture, or whose file cannot be loaded, gets a same-size 4:3 placeholder (quiet gradient, faint icon, aria-hidden) instead of nothing; while no prod…
+- **After:** plan-image tests (11 cases) and the full store-web suite (180) pass; tsc, eslint, prettier clean; bundle budget ok; checked in Chromium (desktop, phone, selected-card state)
+- **Files (3):** `apps/store-web/src/PlanImage.tsx`, `apps/store-web/src/PlansSection.tsx`, `apps/store-web/tests/plan-image.test.jsx`
+- **Ref:** `fb2ce31`
+
+### 2026-12-03 04:25 UTC - Claude - api tests  _(auto)_
+- **Before:** test_the_public_surface_is_exactly_the_reviewed_list failed in the full suite (1 failed, 3422 passed)
+- **Problem:** GET /products/{product_id}/image/{variant} is public by design but was missing from PUBLIC_ROUTES
+- **Action:** list it there with the reason (read-only WebP renditions, metadata stripped; changing a picture needs /admin catalog write)
+- **After:** tests/service/test_channel_binding.py passes (28)
+- **Files (1):** `apps/api/tests/service/test_channel_binding.py`
+- **Ref:** `e72a483`
+
+### 2026-12-03 04:24 UTC - Claude - api  _(auto)_
+- **Before:** the catalog had no image field and the admin could not upload anything for a product
+- **Problem:** the store page showed packages as bare text
+- **Action:** PUT/DELETE /admin/products/{id}/image (admin only, product row locked, new blobs written first and old ones deleted after commit, audited); public GET /products/{id}/image serves WebP with ETag and a one-year immutable cache for the current version; catalog items and the admin product list carry im…
+- **After:** 15 HTTP tests cover upload, replace, remove, product deletion, refused files leaving nothing behind, authorisation and the store catalog
+- **Files (6):** `apps/api/melorin/modules/admin/products.py`, `apps/api/melorin/modules/admin/schemas.py`, `apps/api/melorin/modules/catalog/product_images.py`, `apps/api/melorin/modules/catalog/router.py`, `apps/api/melorin/modules/catalog/schemas.py`, `apps/api/tests/http/test_product_images_http.py`
+- **Ref:** `868ca38`
+
+### 2026-12-03 04:24 UTC - Claude - api  _(auto)_
+- **Before:** a product had no picture
+- **Problem:** the storefront card could not show what a package looks like
+- **Action:** ProductImage (one per product, unique product_id) points at two FileObject rows, full and thumb; version is a SHA-256 prefix used for cache-busting URLs; the table goes into the single pre-release baseline migration
+- **After:** deleting a product or a file row cascades; no separate migration file, as the baseline is the only revision until release
+- **Files (3):** `apps/api/alembic/versions/0001_initial_baseline.py`, `apps/api/melorin/kernel/models/catalog.py`, `apps/api/melorin/kernel/models/system.py`
+- **Ref:** `dff4b3c`
+
+### 2026-12-03 04:24 UTC - Claude - api  _(auto)_
+- **Before:** uploads were stored byte-for-byte, nothing could decode or limit a picture
+- **Problem:** a phone photo carries GPS in EXIF, a rotation flag, Display-P3 colours and megabytes of pixels, and would be served as it is on a public page
+- **Action:** core/imaging.py decodes only JPEG/PNG/WebP, bounds the pixel count, applies rotation, converts to sRGB and re-encodes two metadata-free WebP renditions (1280 px and 480 px); storage.read_limited reads an upload in chunks and stops at the size limit
+- **After:** 18 unit tests cover EXIF stripping, rotation, ICC, alpha, CMYK, SVG/HTML/GIF/PDF, truncated, tiny and canvas-bomb files
+- **Files (3):** `apps/api/melorin/core/imaging.py`, `apps/api/melorin/core/storage.py`, `apps/api/tests/unit/test_product_imaging.py`
+- **Ref:** `2e8400f`
+
+### 2026-12-02 20:57 UTC - Claude - docs  _(auto)_
+- **Before:** the release summary did not mention product pictures
+- **Problem:** the picture feature spans API, admin panel, store and help center and should be findable in one place
+- **Action:** CHANGELOG.md gets a "Product pictures" entry (admin editor, store cards, API and the baseline note)
+- **After:** documentation only
+- **Files (1):** `CHANGELOG.md`
+- **Ref:** `3aa13c3`
+
+### 2026-12-02 20:56 UTC - Claude - admin-web  _(auto)_
+- **Before:** the product drawer gained a picture section that the help center did not mention
+- **Problem:** every control of the admin panel must be explained in the help center (the field-coverage and label locks)
+- **Action:** help topic "products" now documents the picture buttons, the limits (JPG/PNG/WebP, 5 MB, 200 px, 4:3 crop, metadata removed), that the change is applied by the drawer's save button, what happens when the picture fails after the product was saved, a step-by-step task and two FAQ entries (upload erro…
+- **After:** help-* tests (88) and the full admin-web suite pass; eslint, prettier and tsc clean
+- **Files (1):** `apps/admin-web/src/help/content/catalog.ts`
+- **Ref:** `0860de1`
+
+### 2026-12-02 20:55 UTC - Claude - store-web  _(auto)_
+- **Before:** package cards on the storefront were text only; the API already returned image_url / image_full_url
+- **Problem:** the admin can attach a picture to a product but customers never saw it
+- **Action:** PlanImage renders the picture edge to edge at the top of each package card in a reserved 4:3 box (no layout jump), lazy and async, with srcset/sizes choosing the 800 px or the 1600 px WebP rendition by screen; a product without a picture or a file that fails to load renders nothing (no broken-image…
+- **After:** tests/plan-image.test.jsx (8 cases) passes; tsc, eslint, prettier and the full store-web suite pass
+- **Files (4):** `apps/store-web/src/PlanImage.tsx`, `apps/store-web/src/PlansSection.tsx`, `apps/store-web/src/coreApi.ts`, `apps/store-web/tests/plan-image.test.jsx`
+- **Ref:** `f99a445`
+
+### 2026-12-02 20:53 UTC - Claude - admin-web  _(auto)_
+- **Before:** the product API could store a picture but the admin panel had no way to choose, replace or remove it
+- **Problem:** the admin must be able to give every product a picture for the store's main page without using the API by hand
+- **Action:** new "تصویر محصول" section in the product drawer (ProductImage): choose or drop a JPG/PNG/WebP, 4:3 preview exactly as the store crops it, replace, remove, back out; size/type/minimum-side checks run before upload (the API stays the authority); the change is applied with the drawer's save button (PU…
+- **After:** tests/product-image.test.jsx (15 cases) passes; tsc, eslint, prettier and the full admin-web suite (503 tests) pass
+- **Files (6):** `apps/admin-web/src/features/catalog/ProductDrawer.tsx`, `apps/admin-web/src/features/catalog/ProductImage.tsx`, `apps/admin-web/src/features/catalog/ProductParts.tsx`, `apps/admin-web/src/features/catalog/ProductsView.tsx`, `apps/admin-web/src/features/catalog/productImage.ts`, `apps/admin-web/tests/product-image.test.jsx`
+- **Ref:** `cc9b1dd`
+
+### 2026-12-02 20:42 UTC - Claude - api  _(auto)_
+- **Before:** a product had no picture and the storefront catalog had nothing to show
+- **Problem:** the admin needs to attach one picture per product that the store's main page can display
+- **Action:** PUT/DELETE /admin/products/{id}/image (catalog write, row-locked, audited, files cleaned up on replace/remove/product delete/refused upload); GET /products/{id}/image/{card|full}?v= serves the WebP renditions publicly with ETag and a one-year immutable cache per version; CatalogItem gets image_url …
+- **After:** tests/http/test_product_images_http.py (18 cases), test_authz_matrix, test_imaging pass; gen_docs --check and gen_api_client --check pass; api-client typecheck and tests pass
+- **Files (11):** `apps/api/melorin/modules/admin/products.py`, `apps/api/melorin/modules/admin/schemas.py`, `apps/api/melorin/modules/catalog/images.py`, `apps/api/melorin/modules/catalog/router.py`, `apps/api/melorin/modules/catalog/schemas.py`, `apps/api/tests/http/test_authz_matrix.py`, `apps/api/tests/http/test_product_images_http.py`, `docs/API.md` (+3 more)
+- **Ref:** `d79d2d4`
+
+### 2026-12-02 20:34 UTC - Claude - api  _(auto)_
+- **Before:** a product had no picture; file_objects only knew receipt and ticket files
+- **Problem:** the storefront and the admin need one picture per product, found without extra queries
+- **Action:** products gets image_version (NULL = no picture, else the cache-buster of the public URL) and image_card_file_id / image_full_file_id (file_objects, ON DELETE SET NULL); the single baseline is edited in place (pre-release owner decision), the two FKs are created after both tables exist like the orde…
+- **After:** tests/postgres/test_migration_baseline.py passes on PostgreSQL 16 (upgrade, downgrade, upgrade, zero schema diff); catalog tests pass on SQLite. An existing development database must be recreated
+- **Files (3):** `apps/api/alembic/versions/0001_initial_baseline.py`, `apps/api/melorin/kernel/models/catalog.py`, `apps/api/melorin/kernel/models/system.py`
+- **Ref:** `a8bb4e2`
+
+### 2026-12-02 20:31 UTC - Claude - api  _(auto)_
+- **Before:** uploads were stored byte-for-byte after a magic-byte check
+- **Problem:** a file that only starts like a PNG, an oversized pixel bomb, or EXIF/GPS metadata would reach customers unchanged
+- **Action:** add core/imaging.py - fully decode, refuse non JPEG/PNG/WebP and truncated files, bound pixels (40 MP) and minimum side (200 px), apply EXIF orientation, drop all metadata, re-encode to WebP renditions card (800 px) and full (1600 px), never enlarge; version = hash of the full rendition
+- **After:** tests/unit/test_imaging.py passes (20 cases); ruff and lint-imports clean
+- **Files (2):** `apps/api/melorin/core/imaging.py`, `apps/api/tests/unit/test_imaging.py`
+- **Ref:** `0eb74ea`
+
+### 2026-12-02 20:12 UTC - Claude - api  _(auto)_
+- **Before:** the API had no image library, uploads were stored byte-for-byte
+- **Problem:** product pictures need decoding, size limits, metadata stripping and resizing, which magic-byte checks cannot do
+- **Action:** add Pillow 13.0.0 to requirements.in and pyproject, hash-locked in requirements.txt and requirements-dev.txt
+- **After:** scripts/lock_requirements.sh --check passes; only the pillow pin is new
+- **Files (4):** `apps/api/pyproject.toml`, `apps/api/requirements-dev.txt`, `apps/api/requirements.in`, `apps/api/requirements.txt`
+- **Ref:** `7a41c87`
+
+
 ### 2026-12-01 12:59 UTC - Claude - admin-web  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
