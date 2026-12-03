@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # `melorin backup ...` and `melorin restore ...` (sourced by melorin.sh; docs/designs/backup-restore-v1.md).
 # All real work is done by the Python engine `python -m melorin.backup` inside a one-off container of the `backup` service (it has the
-# pg clients, age, the volumes and the network). This file only orchestrates the HOST side: which services to stop, the age identity
-# mount, the .env updates the engine asks for, the health check afterwards, and the way back when anything fails.
+# pg clients, age, the volumes and the network). This file only orchestrates the HOST side: which services to stop, handing over the
+# age identity, the .env updates the engine asks for, the health check afterwards, and the way back when anything fails.
+# The identity and a --from file reach the container on STDIN, never as bind mounts: on the host they are root:root 0600, while the
+# container runs as an unprivileged user that could not read them.
 # Needs from the caller: compose, env_get, env_set, installed, info, ok, warn, err, pause, APP_DIR (ASSUME_YES / NONINTERACTIVE optional).
 
-BK_ID_IN=/run/melorin-backup/identity.txt
-BK_RUN_OPTS=()
+BK_INCOMING=/app/var/backups/.incoming.part
 BK_WRITERS=(api worker telegram_main telegram_reseller backup)
 
-bk_engine() { compose run -T --rm --no-deps "${BK_RUN_OPTS[@]}" backup python -m melorin.backup "$@" </dev/null; }
+bk_engine() { compose run -T --rm --no-deps backup python -m melorin.backup "$@" </dev/null; }
+bk_engine_id() { local idf="$1"; shift; compose run -T --rm --no-deps backup python -m melorin.backup "$@" --identity - <"$idf"; }
 
 bk_identity() { # bk_identity [FILE] -> prints the identity file path to use, or fails with an explanation
   local f="${1:-$APP_DIR/secrets/backup/age-identity.txt}"
@@ -25,7 +27,10 @@ bk_json_get() { # bk_json_get KEY < pretty-printed json -> first scalar value of
   sed -n "s/^ *\"$1\": \"\{0,1\}\([^\",]*\)\"\{0,1\},\{0,1\}\$/\1/p" | head -n1
 }
 
-bk_writers_stop() { info "Stopping the services that write data (${BK_WRITERS[*]})..."; compose stop "${BK_WRITERS[@]}" >/dev/null 2>&1 || true; }
+bk_writers_stop() {
+  info "Stopping the services that write data (${BK_WRITERS[*]})..."
+  compose stop "${BK_WRITERS[@]}" >/dev/null 2>&1 || { err "Could not stop the services; nothing was changed."; return 1; }
+}
 bk_writers_start() { compose up -d --remove-orphans >/dev/null 2>&1; }
 
 bk_ready() { # exit 0 when the API reports ready
@@ -67,7 +72,6 @@ HELP
 do_backup() {
   installed || { err "Not installed yet."; return 1; }
   local sub="${1:-now}"; [ $# -gt 0 ] && shift
-  BK_RUN_OPTS=()
   case "$sub" in
     now) info "Creating a backup (this can take a while for a big database)..."; bk_engine create --kind manual ${1:+--note "$*"} ;;
     list) bk_engine list ;;
@@ -95,10 +99,11 @@ bk_verify() {
   done
   if [ "$deep" = 1 ] || [ "$drill" = 1 ]; then
     idf="$(bk_identity "$idf")" || return 1
-    BK_RUN_OPTS=(-v "$idf:$BK_ID_IN:ro"); args=(--identity "$BK_ID_IN")
     if [ "$drill" = 1 ]; then args+=(--drill); fi
+    bk_engine_id "$idf" verify "$name" "${args[@]}"
+    return
   fi
-  bk_engine verify "$name" "${args[@]}"
+  bk_engine verify "$name"
 }
 
 bk_download() {
@@ -131,9 +136,18 @@ bk_key() {
 }
 
 # ---------------------------------------------------------------- restore
-bk_rollback_now() { # the services must already be stopped by the caller
-  BK_RUN_OPTS=()
-  bk_engine restore rollback
+bk_rollback_now() { bk_engine restore rollback; } # the services must already be stopped by the caller
+
+bk_restore_env() { if [ -f var/env.before-restore ]; then cp -p var/env.before-restore .env && info "Restored .env from before the restore."; fi; }
+
+bk_pending_phase() { bk_engine restore status 2>/dev/null | bk_json_get phase; }
+
+bk_import() { # bk_import IDENTITY FILE -> prints the catalog name of the imported bundle
+  local name rc=0
+  compose run -T --rm --no-deps backup sh -c "mkdir -p \"\$(dirname $BK_INCOMING)\" && umask 077 && cat > $BK_INCOMING" <"$2" || return 1
+  name="$(bk_engine_id "$1" import "$BK_INCOMING" | tail -n1)" || rc=1
+  compose run -T --rm --no-deps backup rm -f "$BK_INCOMING" </dev/null >/dev/null 2>&1 || true
+  [ "$rc" = 0 ] && [ -n "$name" ] && printf '%s\n' "$name"
 }
 
 do_restore() {
@@ -154,32 +168,29 @@ do_restore() {
     esac
     shift
   done
-  BK_RUN_OPTS=()
   case "$action" in
     status) bk_engine restore status; return $? ;;
     commit) bk_engine restore commit; return $? ;;
     rollback)
-      bk_writers_stop
+      bk_writers_stop || return 1
       if bk_rollback_now; then
-        if [ -f var/env.before-restore ]; then cp -p var/env.before-restore .env && info "Restored .env from before the restore."; fi
+        bk_restore_env
         bk_writers_start; ok "Rolled back; the previous data is live again."; return 0
       fi
       err "Rollback failed. The services stay stopped. Check: melorin restore --status"; return 2 ;;
   esac
 
   idf="$(bk_identity "$idf")" || return 1
-  BK_RUN_OPTS=(-v "$idf:$BK_ID_IN:ro")
+  compose up -d --wait postgres redis >/dev/null 2>&1 || { err "PostgreSQL / Redis could not be started."; return 1; }
   if [ -n "$from" ]; then
     [ -f "$from" ] || { err "file not found: $from"; return 1; }
-    BK_RUN_OPTS+=(-v "$(readlink -f "$from"):/restore-input/bundle.age:ro")
     info "Importing $from ..."
-    ref="$(bk_engine import /restore-input/bundle.age --identity "$BK_ID_IN" | tail -n1)"
-    [ -n "$ref" ] || { err "Could not import that file (wrong key, or not a Melorin backup)."; return 1; }
+    ref="$(bk_import "$idf" "$from")" || { err "Could not import that file (wrong key, or not a Melorin backup)."; return 1; }
   fi
 
   info "Checking the backup (decrypting and verifying everything; nothing is changed yet)..."
   local plan
-  plan="$(bk_engine restore plan "$ref" --identity "$BK_ID_IN" "${flags[@]}")" || { err "The backup was refused (reason above). Nothing was changed."; return 1; }
+  plan="$(bk_engine_id "$idf" restore plan "$ref" "${flags[@]}")" || { err "The backup was refused (reason above). Nothing was changed."; return 1; }
   echo
   echo "  Backup        $(printf '%s' "$plan" | bk_json_get backup)"
   echo "  Taken         $(printf '%s' "$plan" | bk_json_get created_at)  ($(printf '%s' "$plan" | bk_json_get age_hours) hours ago)"
@@ -198,16 +209,19 @@ do_restore() {
     [ "$ans" = "RESTORE" ] || { info "Cancelled; nothing changed."; return 1; }
   fi
 
-  bk_writers_stop
+  bk_writers_stop || return 1
+  # a dropped SSH session must not leave the system half-restored with its services stopped
+  trap '' HUP
   ( umask 077; mkdir -p var; cp -p .env var/env.before-restore )
-  local out rc
-  out="$(bk_engine restore apply "$ref" --identity "$BK_ID_IN" "${flags[@]}")"; rc=$?
+  local out rc=0
+  out="$(bk_engine_id "$idf" restore apply "$ref" "${flags[@]}")" || rc=$?
   case "$rc" in
     0) ;;
     4) err "The restore failed after switching and the PREVIOUS state was put back."; bk_writers_start; return 1 ;;
     5) err "The restore failed AND the automatic rollback failed. The services stay stopped."
        err "Look at: melorin restore --status ; then try: melorin restore --rollback"; return 2 ;;
-    *) err "The restore was refused or failed before anything changed."; bk_writers_start; return 1 ;;
+    2) err "The restore was refused or failed before anything changed."; bk_writers_start; return 1 ;;
+    *) bk_after_crash "$rc"; return $? ;;
   esac
   local line k v
   while IFS= read -r line; do
@@ -230,12 +244,26 @@ do_restore() {
     return 0
   fi
   err "The restored system did not become healthy - rolling back."
-  bk_writers_stop
+  bk_writers_stop || return 2
   if bk_rollback_now; then
-    if [ -f var/env.before-restore ]; then cp -p var/env.before-restore .env; fi
+    bk_restore_env
     bk_writers_start; err "Rolled back: the system runs on the previous data again."; return 1
   fi
   err "Rollback failed. The services stay stopped. Check: melorin restore --status"; return 2
+}
+
+# The engine ended in a way it does not report itself (killed, out of memory, Docker error): ask it what state it left behind.
+bk_after_crash() {
+  err "The restore process stopped unexpectedly (exit $1)."
+  local phase; phase="$(bk_pending_phase)" || phase=""
+  case "$phase" in
+    none) info "Nothing was switched."; bk_writers_start; return 1 ;;
+    swapping|swapped)
+      info "It had started switching; putting the previous data back..."
+      if bk_rollback_now; then bk_restore_env; bk_writers_start; err "Rolled back: the system runs on the previous data again."; return 1; fi ;;
+  esac
+  err "The state could not be repaired automatically. The services stay stopped. Check: melorin restore --status"
+  return 2
 }
 
 backup_menu() {

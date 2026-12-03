@@ -31,7 +31,9 @@ PLAN='{
 }'
 compose() { # fake: logs every call, behaviour chosen by scenario variables
   echo "compose $*" >> "$LOG"
+  case "$*" in *"--identity -"*) cat > "$T/identity.received" ;; esac
   case "$*" in
+    *"restore status"*) printf '{\n  "phase": "%s"\n}\n' "${PHASE:-none}" ;;
     *"restore plan"*) [ "${PLAN_RC:-0}" = 0 ] && printf '%s\n' "$PLAN"; return "${PLAN_RC:-0}" ;;
     *"restore apply"*)
       if [ "${APPLY_RC:-0}" = 0 ]; then
@@ -51,7 +53,7 @@ order() { # order A B -> A appears before B in the log
   local a b; a="$(grep -n -- "$1" "$LOG" | head -n1 | cut -d: -f1)"; b="$(grep -n -- "$2" "$LOG" | head -n1 | cut -d: -f1)"
   [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]
 }
-reset() { unset PLAN_RC APPLY_RC VERIFY_RC ROLLBACK_RC READY_RC; cp "$T/env.orig" .env 2>/dev/null || true; rm -f var/env.before-restore; }
+reset() { unset PLAN_RC APPLY_RC VERIFY_RC ROLLBACK_RC READY_RC PHASE; cp "$T/env.orig" .env 2>/dev/null || true; rm -f var/env.before-restore; }
 
 # 1 a refused plan changes nothing: the services are never stopped
 PLAN_RC=2 run do_restore latest --yes
@@ -62,7 +64,7 @@ echo "ok  1 refused backup: nothing stopped, nothing changed"; reset
 # 2 a good restore: stop -> apply -> .env updated -> start -> verify -> commit
 run do_restore latest --yes
 [ "$RC" = 0 ] || fail "good restore returned $RC: $(cat "$T/err.log")"
-order "compose stop" "restore apply" && order "restore apply" "compose up" && order "compose up" "restore commit" || fail "wrong order: $(cat "$LOG")"
+order "compose stop" "restore apply" && order "restore apply" "compose up -d --remove-orphans" && order "compose up -d --remove-orphans" "restore commit" || fail "wrong order: $(cat "$LOG")"
 grep -q '^MELORIN_ENCRYPTION_KEY_PREVIOUS=old1,old2$' .env || fail "engine's .env update was not applied"
 grep -q '^OTHER=1$' .env || fail ".env lost another setting"
 [ -f var/env.before-restore ] || fail "no copy of .env made before the restore"
@@ -77,18 +79,18 @@ echo "ok  3 --keep-previous does not commit"; reset
 
 # 4 engine says: failed after the swap, previous state restored (exit 4) -> services restarted, error status
 APPLY_RC=4 run do_restore latest --yes
-[ "$RC" = 1 ] && called "compose up" && ! called "restore commit" || fail "exit 4 handling wrong (rc=$RC)"
+[ "$RC" = 1 ] && called "compose up -d --remove-orphans" && ! called "restore commit" || fail "exit 4 handling wrong (rc=$RC)"
 grep -q "PREVIOUS state was put back" "$T/err.log" || fail "no explanation for exit 4"
 echo "ok  4 failure after swap is rolled back by the engine: services restarted"; reset
 
 # 5 engine says: rollback failed too (exit 5) -> services stay stopped, status 2
 APPLY_RC=5 run do_restore latest --yes
-[ "$RC" = 2 ] && ! called "compose up" || fail "exit 5 must leave the services stopped (rc=$RC)"
+[ "$RC" = 2 ] && ! called "compose up -d --remove-orphans" || fail "exit 5 must leave the services stopped (rc=$RC)"
 echo "ok  5 rollback failure leaves everything stopped"; reset
 
 # 6 refused by apply before any change (exit 2) -> services restarted
 APPLY_RC=2 run do_restore latest --yes
-[ "$RC" = 1 ] && called "compose up" || fail "apply refusal should restart services (rc=$RC)"
+[ "$RC" = 1 ] && called "compose up -d --remove-orphans" || fail "apply refusal should restart services (rc=$RC)"
 echo "ok  6 apply refusal restarts the services"; reset
 
 # 7 restored system unhealthy -> rollback, old .env back, services started again
@@ -112,21 +114,39 @@ NONINTERACTIVE=1 run do_restore latest
 [ "$RC" = 1 ] && ! called "compose stop" || fail "must refuse without --yes when non-interactive"
 echo "ok 10 no destructive step without confirmation"; reset
 
-# 11 the identity file is mounted read-only and required
+# 11 the identity is required, is handed over on stdin and is never bind-mounted
 mv secrets/backup/age-identity.txt "$T/id.txt"
 run do_restore latest --yes
 [ "$RC" = 1 ] && grep -q "identity" "$T/err.log" && ! called "compose stop" || fail "missing identity must stop before touching anything"
+printf 'AGE-SECRET-KEY-1OTHER\n' > "$T/id.txt"
 run do_restore latest --yes --identity "$T/id.txt"
-[ "$RC" = 0 ] && grep -q -- "-v $T/id.txt:/run/melorin-backup/identity.txt:ro" "$LOG" || fail "identity not mounted read-only: $(cat "$LOG")"
-echo "ok 11 identity required, mounted read-only"; reset
+[ "$RC" = 0 ] && cmp -s "$T/id.txt" "$T/identity.received" && ! called " -v " || fail "identity not passed on stdin: $(cat "$LOG")"
+echo "ok 11 identity required, passed on stdin"; reset
 
-# 12 --from imports the file first and restores that backup
+# 12 --from copies the file in, imports it and restores that backup
 printf 'bundle' > "$T/offsite.age"
 fake_import_name="melorin-20261201T020000Z.mbk.age"
 compose_orig="$(declare -f compose)"
-compose() { echo "compose $*" >> "$LOG"; case "$*" in *"melorin.backup import"*) echo "$fake_import_name"; return 0 ;; esac; eval "${compose_orig#compose ()}"; }
+eval "base_${compose_orig}"
+compose() {
+  case "$*" in
+    *"cat > "*) echo "compose $*" >> "$LOG"; cat > "$T/incoming"; return 0 ;;
+    *"melorin.backup import"*) echo "compose $*" >> "$LOG"; cat >/dev/null; echo "$fake_import_name"; return 0 ;;
+  esac
+  base_compose "$@"
+}
 mv "$T/id.txt" secrets/backup/age-identity.txt
 run do_restore --from "$T/offsite.age" --yes
-[ "$RC" = 0 ] && order "melorin.backup import" "restore plan" && grep -q "restore apply $fake_import_name" "$LOG" || fail "--from flow wrong: $(cat "$LOG")"
-echo "ok 12 --from imports then restores"
+[ "$RC" = 0 ] && cmp -s "$T/offsite.age" "$T/incoming" && order "cat > " "melorin.backup import" && order "melorin.backup import" "restore plan" \
+  && grep -q "restore apply $fake_import_name" "$LOG" || fail "--from flow wrong: $(cat "$LOG")"
+echo "ok 12 --from copies, imports then restores"; reset
+
+# 13 the engine is killed after it started switching -> rolled back; killed before -> just restarted
+APPLY_RC=137 PHASE=swapping run do_restore latest --yes
+[ "$RC" = 1 ] && order "restore status" "restore rollback" && order "restore rollback" "compose up -d --remove-orphans" || fail "crash mid-swap (rc=$RC): $(cat "$LOG")"
+APPLY_RC=137 PHASE=none run do_restore latest --yes
+[ "$RC" = 1 ] && ! called "restore rollback" && called "compose up -d --remove-orphans" || fail "crash before the swap (rc=$RC)"
+APPLY_RC=137 PHASE=swapped ROLLBACK_RC=1 run do_restore latest --yes
+[ "$RC" = 2 ] && ! called "compose up -d --remove-orphans" || fail "unrepairable crash must keep services stopped (rc=$RC)"
+echo "ok 13 unexpected engine death is handled by the state it left"
 echo "backup CLI tests passed"

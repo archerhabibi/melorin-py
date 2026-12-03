@@ -32,7 +32,7 @@ from urllib.parse import urlparse, urlunparse
 
 import asyncpg
 
-from melorin.backup import catalog, create
+from melorin.backup import catalog, create, lock
 from melorin.backup.bundle import BundleContents, read_bundle
 from melorin.backup.config import BackupConfig
 from melorin.backup.errors import BackupError
@@ -143,9 +143,15 @@ def _key_plan(
 ) -> tuple[str, dict[str, str], list[str]]:
     host_keys = [k for k in (cfg.encryption_key, *cfg.encryption_key_previous) if k]
     host_prints = {key_fingerprint(k) for k in host_keys}
+    jwt_env: dict[str, str] = {}
+    jwt_warnings: list[str] = []
+    bundle_jwt = str((keys or {}).get("jwt_secret") or "")
+    if bundle_jwt and cfg.jwt_secret and bundle_jwt != cfg.jwt_secret:
+        jwt_env = {"MELORIN_JWT_SECRET": bundle_jwt}
+        jwt_warnings = ["MELORIN_JWT_SECRET will be set to the backup's value: people have to sign in again"]
     needed = manifest.key_fingerprints
     if not needed or all(p in host_prints for p in needed):
-        return "none", {}, []
+        return "none", jwt_env, jwt_warnings
     if keys is None:
         if allow_mismatch:
             return (
@@ -168,9 +174,10 @@ def _key_plan(
             previous.append(k)
     return (
         "add_previous",
-        {"MELORIN_ENCRYPTION_KEY_PREVIOUS": ",".join(previous)},
+        {"MELORIN_ENCRYPTION_KEY_PREVIOUS": ",".join(previous), **jwt_env},
         [
-            "the backup's encryption key(s) will be added to MELORIN_ENCRYPTION_KEY_PREVIOUS; run `rotate-encryption-key` later to re-encrypt under the current key"
+            "the backup's encryption key(s) will be added to MELORIN_ENCRYPTION_KEY_PREVIOUS; run `rotate-encryption-key` later to re-encrypt under the current key",
+            *jwt_warnings,
         ],
     )
 
@@ -342,6 +349,13 @@ def _read_state(cfg: BackupConfig) -> dict[str, Any]:
 async def apply_restore(
     cfg: BackupConfig, ref: str | None, identity: Path, opts: RestoreOptions | None = None, now: dt.datetime | None = None
 ) -> ApplyResult:
+    async with lock.hold(cfg.backup_dir, "restore", wait=0):
+        return await _apply_restore(cfg, ref, identity, opts, now)
+
+
+async def _apply_restore(
+    cfg: BackupConfig, ref: str | None, identity: Path, opts: RestoreOptions | None, now: dt.datetime | None
+) -> ApplyResult:
     opts = opts or RestoreOptions()
     if _state_path(cfg).is_file():
         raise BackupError(
@@ -356,6 +370,9 @@ async def apply_restore(
     stage_root = storage.parent / f".restore-{ts}"
     old_storage = storage.with_name(f"{storage.name}.pre-restore-{ts}")
     warnings: list[str] = []
+    for stale in storage.parent.glob(".restore-*"):  # a killed run leaves its staging area behind; the lock proves nobody uses it
+        if stale.is_dir():
+            shutil.rmtree(stale, ignore_errors=True)
     stage_root.mkdir(parents=True, exist_ok=False, mode=0o700)
     conn: asyncpg.Connection | None = None
     swapped_db = swapped_storage = False
@@ -492,7 +509,9 @@ async def drill(cfg: BackupConfig, ref: str | None, identity: Path, *, max_age_h
         raise BackupError(
             f"newest backup {entry.name} is {age_h:.0f}h old (limit {max_age_hours:.0f}h): are backups still running?", code="backup_stale"
         )
-    work = Path(tempfile.mkdtemp(prefix="melorin-drill-"))
+    # in the backup folder, not /tmp: the containers mount a small tmpfs there and a real dump would not fit
+    cfg.backup_dir.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=".work-drill-", dir=cfg.backup_dir))
     scratch = f"melorin_restore_drill_{secrets.token_hex(6)}"
     conn: asyncpg.Connection | None = None
     try:
@@ -544,45 +563,55 @@ async def verify_live(cfg: BackupConfig) -> dict[str, Any]:
 
 
 async def rollback(cfg: BackupConfig) -> None:
-    state = _read_state(cfg)
-    if state.get("phase") not in {"swapped", "swapping"}:
-        raise BackupError("the pending restore is not in a state that can be rolled back", code="bad_state")
-    conn = await _admin(cfg)
-    try:
-        live, old_db = state["live_db"], state["old_db"]
-        storage, old_storage = Path(state["storage"]), Path(state["old_storage"])
-        names = {r["datname"] for r in await conn.fetch("select datname from pg_database")}
-        if old_db not in names:
-            raise BackupError(
-                f"the previous database {old_db!r} no longer exists; restore the pre-restore backup instead", code="rollback_impossible"
-            )
-        if live in names:
-            failed = f"{live}_restore_failed_{state['ts']}"
-            await _rename(conn, live, failed)
-            await _drop(conn, failed)
-        await _rename(conn, old_db, live)
-        await conn.execute(f"alter database {_quote(live)} allow_connections true")  # noqa: S608
-    finally:
-        await conn.close()
-    if old_storage.exists():
-        if storage.exists():
-            shutil.rmtree(storage, ignore_errors=True)
-        os.rename(old_storage, storage)
-    await _flush_redis(cfg)
-    _state_path(cfg).unlink()
+    """Put the previous database and uploads back. Safe at every point an ``apply`` can die, including before the first rename."""
+    async with lock.hold(cfg.backup_dir, "restore", wait=0):
+        state = _read_state(cfg)
+        phase = state.get("phase")
+        if phase not in {"swapped", "swapping"}:
+            raise BackupError("the pending restore is not in a state that can be rolled back", code="bad_state")
+        conn = await _admin(cfg)
+        try:
+            live, old_db = state["live_db"], state["old_db"]
+            storage, old_storage = Path(state["storage"]), Path(state["old_storage"])
+            names = {r["datname"] for r in await conn.fetch("select datname from pg_database")}
+            if old_db in names:
+                if live in names:
+                    failed = f"{live}_restore_failed_{state['ts']}"
+                    await _rename(conn, live, failed)
+                    await _drop(conn, failed)
+                await _rename(conn, old_db, live)
+            elif phase != "swapping" or live not in names:
+                raise BackupError(
+                    f"the previous database {old_db!r} no longer exists; restore the pre-restore backup instead", code="rollback_impossible"
+                )
+            # else: the run died before the first rename, so the live database is still the original one
+            await conn.execute(f"alter database {_quote(live)} allow_connections true")  # noqa: S608
+            if scratch := state.get("scratch_db"):
+                await _drop(conn, scratch)
+        finally:
+            await conn.close()
+        if old_storage.exists():
+            if storage.exists():
+                shutil.rmtree(storage, ignore_errors=True)
+            os.rename(old_storage, storage)
+        await _flush_redis(cfg)
+        _state_path(cfg).unlink()
 
 
 async def commit(cfg: BackupConfig) -> None:
     """Accept the restore: drop the previous database and uploads that were kept for rollback."""
-    state = _read_state(cfg)
-    conn = await _admin(cfg)
-    try:
-        await _drop(conn, state["old_db"])
-        await _purge_leftovers(conn, state["live_db"])
-    finally:
-        await conn.close()
-    shutil.rmtree(state["old_storage"], ignore_errors=True)
-    _state_path(cfg).unlink()
+    async with lock.hold(cfg.backup_dir, "restore", wait=0):
+        state = _read_state(cfg)
+        if state.get("phase") != "swapped":  # a half-done swap must be rolled back: committing it would drop the only good database
+            raise BackupError("the restore did not finish; run `restore rollback`", code="bad_state")
+        conn = await _admin(cfg)
+        try:
+            await _drop(conn, state["old_db"])
+            await _purge_leftovers(conn, state["live_db"])
+        finally:
+            await conn.close()
+        shutil.rmtree(state["old_storage"], ignore_errors=True)
+        _state_path(cfg).unlink()
 
 
 def pending_state(cfg: BackupConfig) -> dict[str, Any] | None:

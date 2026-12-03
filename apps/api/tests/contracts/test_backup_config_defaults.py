@@ -29,6 +29,7 @@ def test_engine_reads_the_same_variable_names_as_settings():
             "MELORIN_BACKUP_INCLUDE_KEYS": "false",
             "MELORIN_BACKUP_RETENTION_DAYS": "10",
             "MELORIN_BACKUP_KEEP_MIN": "3",
+            "MELORIN_JWT_SECRET": "signing",
         }
     )
     assert (cfg.database_url, str(cfg.backup_dir), str(cfg.storage_dir), str(cfg.recipient_file)) == (
@@ -44,3 +45,4 @@ def test_engine_reads_the_same_variable_names_as_settings():
         10,
         3,
     )
+    assert cfg.jwt_secret == "signing"

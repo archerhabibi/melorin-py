@@ -19,6 +19,7 @@ class BackupConfig:
     encryption_key: str = ""
     encryption_key_previous: tuple[str, ...] = ()
     include_keys: bool = True
+    jwt_secret: str = ""
     retention_days: int = 30
     keep_min: int = 7
     safety_retention_days: int = 14
@@ -56,6 +57,7 @@ class BackupConfig:
             recipient_file=Path(recipient) if recipient else None,
             encryption_key=get("ENCRYPTION_KEY"),
             encryption_key_previous=previous,
+            jwt_secret=get("JWT_SECRET"),
             include_keys=get("BACKUP_INCLUDE_KEYS", "true").lower() not in {"0", "false", "no", "off"},
             retention_days=number("BACKUP_RETENTION_DAYS", 30),
             keep_min=number("BACKUP_KEEP_MIN", 7),

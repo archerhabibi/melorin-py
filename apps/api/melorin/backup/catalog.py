@@ -96,7 +96,8 @@ def resolve(backup_dir: Path, ref: str | None) -> BackupEntry:
     if not entries:
         raise BackupError(f"no backups found in {backup_dir}", code="no_backups")
     if ref in (None, "", "latest"):
-        return entries[0]
+        # a pre-restore safety copy is an undo point, not "the newest backup": restoring `latest` twice must not flip back
+        return next((e for e in entries if e.kind != "pre-restore"), entries[0])
     wanted = Path(str(ref)).name
     if not wanted.endswith(BUNDLE_SUFFIX):
         wanted += BUNDLE_SUFFIX

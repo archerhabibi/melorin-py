@@ -25,7 +25,7 @@ from pathlib import Path
 import asyncpg
 
 from melorin._version import __version__
-from melorin.backup import catalog
+from melorin.backup import catalog, lock
 from melorin.backup.config import BackupConfig
 from melorin.backup.errors import BackupError
 from melorin.backup.manifest import (
@@ -195,11 +195,15 @@ async def _dump(target: DbTarget, snapshot: str, server_major: int, out: Path) -
 
 
 def _keys_payload(cfg: BackupConfig) -> tuple[bytes | None, list[str]]:
+    """The secrets without which the restored data is unusable: the Fernet keys (encrypted columns) and the application signing secret
+    (reseller domain-proof tokens are derived from it)."""
     keys = [k for k in (cfg.encryption_key, *cfg.encryption_key_previous) if k]
     prints = [key_fingerprint(k) for k in keys]
     if not keys or not cfg.include_keys:
         return None, prints
     body = {"format_version": 1, "current": keys[0], "previous": keys[1:], "fingerprints": prints}
+    if cfg.jwt_secret:
+        body["jwt_secret"] = cfg.jwt_secret
     return (json.dumps(body, sort_keys=True, indent=2) + "\n").encode(), prints
 
 
@@ -215,6 +219,12 @@ def _unique_name(backup_dir: Path, stamp: str) -> str:
 async def create_backup(
     cfg: BackupConfig, *, kind: str = "manual", note: str | None = None, now: dt.datetime | None = None
 ) -> CreateResult:
+    """One bundle at a time per backup folder (a second caller waits for the first to finish)."""
+    async with lock.hold(cfg.backup_dir, "create"):
+        return await _create_backup(cfg, kind=kind, note=note, now=now)
+
+
+async def _create_backup(cfg: BackupConfig, *, kind: str, note: str | None, now: dt.datetime | None) -> CreateResult:
     if kind not in KINDS:
         raise BackupError(f"unknown backup kind {kind!r}", code="bad_kind")
     recipients = cfg.require_recipients()

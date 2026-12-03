@@ -8,8 +8,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
+import os
 import sys
+import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 from melorin.backup import adopt, catalog, create, restore
@@ -179,7 +183,7 @@ def build_parser() -> argparse.ArgumentParser:
     r = sub.add_parser("restore", help="restore a backup onto this installation (run by melorin.sh with the services stopped)")
     r.add_argument("action", choices=["plan", "apply", "verify-live", "rollback", "commit", "status"])
     r.add_argument("backup", nargs="?", default="latest")
-    r.add_argument("--identity", help="age identity file (required for plan/apply)")
+    r.add_argument("--identity", help="age identity file, or - for stdin (required for plan/apply)")
     r.add_argument("--no-safety-backup", action="store_true")
     r.add_argument("--allow-key-mismatch", action="store_true")
     return p
@@ -187,6 +191,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 _COMMANDS = {
     "create": _cmd_create,
+    "import": _cmd_import,
     "list": _cmd_list,
     "verify": _cmd_verify,
     "prune": _cmd_prune,
@@ -196,13 +201,37 @@ _COMMANDS = {
 }
 
 
+@contextlib.contextmanager
+def _identity_from_stdin(args: argparse.Namespace) -> Iterator[None]:
+    """``--identity -``: the private key arrives on stdin and lives only in a 0600 temp file (tmpfs in the container).
+
+    The host keeps the key file ``root:root 0600`` while this process runs as an unprivileged user, so a bind mount would be unreadable.
+    """
+    if getattr(args, "identity", None) != "-":
+        yield
+        return
+    data = sys.stdin.buffer.read(64 * 1024)
+    if b"AGE-SECRET-KEY-" not in data:
+        raise BackupError("no age private key was received on stdin", code="identity_missing")
+    fd, name = tempfile.mkstemp(prefix="melorin-identity-")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+        args.identity = name
+        yield
+    finally:
+        with contextlib.suppress(OSError):
+            os.unlink(name)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "restore" and args.action in {"plan", "apply"} and not args.identity:
         parser.error("restore plan/apply need --identity <age identity file>")
     try:
-        return _COMMANDS[args.command](args, BackupConfig.from_env())
+        with _identity_from_stdin(args):
+            return _COMMANDS[args.command](args, BackupConfig.from_env())
     except BackupError as exc:
         _err(f"error [{exc.code}]: {exc}")
         return EXIT_FAILED
