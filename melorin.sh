@@ -462,7 +462,9 @@ do_update() {
   # migrate service must not run before it). Set MELORIN_SKIP_PRE_UPDATE_BACKUP=1 only if you have a fresh backup elsewhere.
   if [ "${MELORIN_SKIP_PRE_UPDATE_BACKUP:-0}" != "1" ]; then
     info "Taking a pre-update backup..."
-    compose run -T --rm --no-deps -e MELORIN_BACKUP_KIND=pre-update backup python -c "import asyncio; from melorin.worker import jobs; print(asyncio.run(jobs.backup_job()))" </dev/null \
+    local brc=0
+    bk_backup_now pre-update || brc=$?   # 3 = the local backup is complete, only the off-site copy failed
+    [ "$brc" = 0 ] || [ "$brc" = 3 ] \
       || { err "Pre-update backup failed - nothing was migrated. Fix the backup (menu: status) or set MELORIN_SKIP_PRE_UPDATE_BACKUP=1."; return 1; }
   fi
   compose run -T --rm api alembic upgrade head </dev/null || { err "Migration failed - services were NOT restarted. Roll back the code with: git checkout --detach $before"; return 1; }

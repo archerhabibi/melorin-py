@@ -6,14 +6,16 @@ two jobs cannot drift apart.
 """
 
 import asyncio
+import datetime as dt
 import logging
 import os
 import signal
 import stat
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from melorin.core import integrations
+from melorin.core import backup_policy, integrations
 from melorin.core.db import session_factory, utcnow
 from melorin.kernel.models.system import BackupRun
 from melorin.modules.eventcenter import rules as event_center_rules
@@ -74,19 +76,44 @@ _PANEL = _BackupSpec(
 )
 
 
-async def _run_backup_script(spec: _BackupSpec) -> str:
+@dataclass(frozen=True)
+class _Request:
+    """Why a run happens. ``run_id`` is the queued row of a "back up now" click that this run fulfils."""
+
+    kind: str = "scheduled"
+    note: str | None = None
+    run_id: uuid.UUID | None = None
+
+
+async def _open_run(spec: _BackupSpec, request: _Request, started: dt.datetime) -> uuid.UUID:
+    """Record the run as ``running`` before the script starts, so the panel shows it and a crash leaves a trace."""
+    async with session_factory()() as session:
+        run = await session.get(BackupRun, request.run_id) if request.run_id else None
+        if run is None:
+            run = BackupRun(target=spec.target, kind=request.kind, note=request.note)
+            session.add(run)
+        run.status, run.created_at = "running", started
+        await session.commit()
+        return run.id
+
+
+async def _run_backup_script(spec: _BackupSpec, request: _Request | None = None) -> str:
+    request = request or _Request()
     root = Path(os.getenv("MELORIN_PROJECT_ROOT", "/app"))
-    started = utcnow()
+    run_id = await _open_run(spec, request, utcnow())
     status, location, details, size = "failed", None, None, None
-    env = dict(os.environ)
+    env = {**os.environ, "MELORIN_BACKUP_KIND": request.kind}
     try:
         async with session_factory()() as session:
             s3 = await integrations.get_backup_s3(session)
+            if spec is _MAIN:
+                backup_policy.mirror(await backup_policy.load(session))  # the engine prunes with the panel's retention
         if integrations.backup_s3_ready(s3):
             env.update(integrations.rclone_env(s3))
             env["MELORIN_BACKUP_OFFSITE_URI"] = integrations.rclone_uri(s3)
         proc = await asyncio.create_subprocess_exec(
             str(root / "scripts" / spec.script),
+            *(["--note", request.note] if request.note and spec is _MAIN else []),
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             cwd=str(root),
@@ -115,8 +142,12 @@ async def _run_backup_script(spec: _BackupSpec) -> str:
     except Exception as exc:
         details = (str(exc) or type(exc).__name__)[:2000]
     async with session_factory()() as session:
-        run = BackupRun(status=status, location=location, size=size, details=details, created_at=started, target=spec.target)
-        session.add(run)
+        run = await session.get(BackupRun, run_id)
+        if run is None:  # the database was replaced under us (a restore): still record the outcome
+            run = BackupRun(id=run_id, target=spec.target, kind=request.kind)
+            session.add(run)
+        run.status, run.location, run.size, run.details, run.finished_at = status, location, size, details, utcnow()
+        run.file_name = Path(location).name[:120] if location else None
         await session.flush()  # the run id is the dedup key of its Event Center notice
         await event_center_rules.notify_backup(session, run)
         await session.commit()
@@ -126,9 +157,10 @@ async def _run_backup_script(spec: _BackupSpec) -> str:
 
 
 @tracked_job(lock_ttl=910)
-async def backup_job(ctx=None):
+async def backup_job(ctx=None, *, kind: str | None = None, note: str | None = None, run_id: uuid.UUID | None = None):
     """Always write an encrypted LOCAL backup; also copy it to S3 when enabled in the Admin panel."""
-    return await _run_backup_script(_MAIN)
+    kind = kind or os.getenv("MELORIN_BACKUP_KIND") or "scheduled"
+    return await _run_backup_script(_MAIN, _Request(kind=kind, note=note, run_id=run_id))
 
 
 @tracked_job(lock_ttl=910)

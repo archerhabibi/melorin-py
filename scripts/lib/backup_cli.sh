@@ -73,7 +73,7 @@ do_backup() {
   installed || { err "Not installed yet."; return 1; }
   local sub="${1:-now}"; [ $# -gt 0 ] && shift
   case "$sub" in
-    now) info "Creating a backup (this can take a while for a big database)..."; bk_engine create --kind manual ${1:+--note "$*"} ;;
+    now) info "Creating a backup (this can take a while for a big database)..."; bk_backup_now manual "$*" ;;
     list) bk_engine list ;;
     prune) bk_engine prune "$@" ;;
     pin|unpin) [ $# -ge 1 ] || { err "usage: melorin backup $sub NAME"; return 2; }; bk_engine "$sub" "$1" ;;
@@ -83,6 +83,13 @@ do_backup() {
     help|-h|--help) usage_backup ;;
     *) usage_backup >&2; return 2 ;;
   esac
+}
+
+# Through the application (not the bare engine) so the run shows in the panel's history and goes off-site like a scheduled one.
+bk_backup_now() { # bk_backup_now KIND [NOTE]
+  local args=(--kind "$1")
+  [ -n "${2:-}" ] && args+=(--note "$2")
+  compose run -T --rm --no-deps backup python -m melorin.worker.backup_run "${args[@]}" </dev/null
 }
 
 bk_verify() {

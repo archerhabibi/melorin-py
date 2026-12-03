@@ -2,12 +2,32 @@
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from melorin.backup.errors import BackupError
+
+
+POLICY_FILE = ".policy.json"  # retention chosen in the admin panel, mirrored next to the backups so the engine needs no application DB
+
+
+def write_policy_file(backup_dir: Path, *, retention_days: int, keep_min: int) -> None:
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    tmp = backup_dir / (POLICY_FILE + ".part")
+    tmp.write_text(json.dumps({"retention_days": retention_days, "keep_min": keep_min}) + "\n", encoding="utf-8")
+    tmp.chmod(0o600)
+    tmp.replace(backup_dir / POLICY_FILE)
+
+
+def _read_policy_file(backup_dir: Path) -> dict[str, int]:
+    try:
+        data = json.loads((backup_dir / POLICY_FILE).read_text(encoding="utf-8"))
+        return {k: v for k, v in data.items() if k in ("retention_days", "keep_min") and type(v) is int and v >= 1}
+    except (OSError, ValueError, AttributeError):
+        return {}
 
 
 @dataclass(frozen=True)
@@ -50,17 +70,19 @@ class BackupConfig:
 
         previous = tuple(k.strip() for k in get("ENCRYPTION_KEY_PREVIOUS").split(",") if k.strip())
         recipient = get("BACKUP_RECIPIENT_FILE")
+        backup_dir = Path(get("BACKUP_DIR", "./var/backups"))
+        policy = _read_policy_file(backup_dir)
         return cls(
             database_url=get("DATABASE_URL"),
             storage_dir=Path(get("STORAGE_DIR", "./var/storage")),
-            backup_dir=Path(get("BACKUP_DIR", "./var/backups")),
+            backup_dir=backup_dir,
             recipient_file=Path(recipient) if recipient else None,
             encryption_key=get("ENCRYPTION_KEY"),
             encryption_key_previous=previous,
             jwt_secret=get("JWT_SECRET"),
             include_keys=get("BACKUP_INCLUDE_KEYS", "true").lower() not in {"0", "false", "no", "off"},
-            retention_days=number("BACKUP_RETENTION_DAYS", 30),
-            keep_min=number("BACKUP_KEEP_MIN", 7),
+            retention_days=policy.get("retention_days", number("BACKUP_RETENTION_DAYS", 30)),
+            keep_min=policy.get("keep_min", number("BACKUP_KEEP_MIN", 7)),
             offsite_uri=get("BACKUP_OFFSITE_URI"),
             redis_url=get("REDIS_URL", "redis://localhost:6379/0"),
         )
