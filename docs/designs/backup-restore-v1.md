@@ -55,6 +55,19 @@ keys/encryption.json   کلید(های) Fernet (اختیاری؛ پیش‌فرض
 
 **D8. اعتبارسنجی دو سطحی.** سطح ۱ (بدون identity): sha256 + سازگاری sidecar. سطح ۲ (با identity): رمزگشایی، `pg_restore --list` و restore تمرینی روی دیتابیس موقت (همان drill فعلی، حالا روی bundle).
 
+## ۳.۱ وضعیت پیشرفت و مالکیت (برای جلوگیری از کار تکراری)
+
+| فاز | وضعیت | برنچ |
+|---|---|---|
+| P1 موتور (create/list/verify/prune/pin) | ✅ انجام شد | `feat/backup-restore-v1` |
+| P2 موتور restore (scratch DB، rename-swap، rollback، کلیدها) | ✅ انجام شد | `feat/backup-restore-v1` |
+| P3 `melorin backup/restore` + اتصال به `update` | ✅ انجام شد | `feat/backup-restore-v1` |
+| **P4 API + worker + زمان‌بندی + مهاجرت** | 🔧 **در حال انجام (نشست B)** | `feat/backup-restore-v1-web` |
+| **P5 پنل ادمین + راهنما** | 🔧 **در حال انجام (نشست B)** | `feat/backup-restore-v1-web` |
+| P6 مستندات ۱۸/۱۹، هشدار تازگی drill، CI | ⏳ بعد از P4/P5 | `feat/backup-restore-v1-web` |
+
+> یادداشت: در همین بازه یک پیاده‌سازی موازی از موتور (P1) روی برنچ `wip/backup-engine-alt` ساخته شد. موتور روی `feat/backup-restore-v1` ملاک است و آن برنچ فقط مرجع است؛ **P1–P3 را دوباره پیاده نکنید**. اگر روی P4/P5 کار می‌کنید لطفاً ابتدا همین جدول را به‌روز کنید.
+
 ## ۳. فازبندی (هر فاز یک یا چند کامیت جدا، فوراً push)
 - **P1** موتور: manifest، ساخت/لیست/اعتبارسنجی/prune + CLI + جایگزینی `backup_secure.sh` + تست.
 - **P2** موتور restore (پیش‌بررسی، swap دیتابیس و storage، کلید) + تست روی PostgreSQL واقعی.
