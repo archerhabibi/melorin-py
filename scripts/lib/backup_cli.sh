@@ -1,0 +1,259 @@
+#!/usr/bin/env bash
+# `melorin backup ...` and `melorin restore ...` (sourced by melorin.sh; docs/designs/backup-restore-v1.md).
+# All real work is done by the Python engine `python -m melorin.backup` inside a one-off container of the `backup` service (it has the
+# pg clients, age, the volumes and the network). This file only orchestrates the HOST side: which services to stop, the age identity
+# mount, the .env updates the engine asks for, the health check afterwards, and the way back when anything fails.
+# Needs from the caller: compose, env_get, env_set, installed, info, ok, warn, err, pause, APP_DIR (ASSUME_YES / NONINTERACTIVE optional).
+
+BK_ID_IN=/run/melorin-backup/identity.txt
+BK_RUN_OPTS=()
+BK_WRITERS=(api worker telegram_main telegram_reseller backup)
+
+bk_engine() { compose run -T --rm --no-deps "${BK_RUN_OPTS[@]}" backup python -m melorin.backup "$@" </dev/null; }
+
+bk_identity() { # bk_identity [FILE] -> prints the identity file path to use, or fails with an explanation
+  local f="${1:-$APP_DIR/secrets/backup/age-identity.txt}"
+  if [ ! -s "$f" ]; then
+    err "The age identity (private key) file was not found: $f"
+    err "  It decrypts backups, so a careful operator keeps it OFF this server. Pass your copy with: --identity /path/to/age-identity.txt"
+    return 1
+  fi
+  readlink -f "$f"
+}
+
+bk_json_get() { # bk_json_get KEY < pretty-printed json -> first scalar value of KEY
+  sed -n "s/^ *\"$1\": \"\{0,1\}\([^\",]*\)\"\{0,1\},\{0,1\}\$/\1/p" | head -n1
+}
+
+bk_writers_stop() { info "Stopping the services that write data (${BK_WRITERS[*]})..."; compose stop "${BK_WRITERS[@]}" >/dev/null 2>&1 || true; }
+bk_writers_start() { compose up -d --remove-orphans >/dev/null 2>&1; }
+
+bk_ready() { # exit 0 when the API reports ready
+  compose exec -T api python - >/dev/null 2>&1 <<'PY'
+import os, urllib.error, urllib.request
+req = urllib.request.Request("http://127.0.0.1:8000/health/ready", headers={"X-Melorin-Health-Token": os.environ.get("MELORIN_HEALTH_TOKEN", "")})
+try:
+    code = urllib.request.urlopen(req, timeout=8).status
+except urllib.error.HTTPError as e:
+    code = e.code
+except Exception:
+    code = 0
+raise SystemExit(0 if code == 200 else 1)
+PY
+}
+
+bk_wait_ready() { # bk_wait_ready SECONDS
+  local deadline=$((SECONDS + ${1:-150}))
+  while [ "$SECONDS" -lt "$deadline" ]; do bk_ready && return 0; sleep "${BK_POLL:-5}"; done
+  return 1
+}
+
+usage_backup() {
+  cat <<'HELP'
+melorin backup [now|list|verify|prune|pin|unpin|download|key]
+  melorin backup [now] [note]        make a complete encrypted backup now (database + uploads + encryption key)
+  melorin backup list                list backups (newest first)
+  melorin backup verify [NAME] [--deep] [--drill] [--identity FILE]
+                                     checksum; --deep also decrypts and checks every file; --drill also restores into a scratch database
+  melorin backup prune [--dry-run]   apply the retention policy now
+  melorin backup pin|unpin NAME      protect / release a backup from automatic deletion
+  melorin backup download NAME [DIR] copy a backup file out of the server (keep one OFF this server!)
+  melorin backup key                 where the decryption key is and how to keep it safe
+melorin restore [NAME|latest] [--from FILE] [--identity FILE] [--yes] [--no-safety-backup] [--allow-key-mismatch] [--keep-previous]
+melorin restore --status | --commit | --rollback
+HELP
+}
+
+do_backup() {
+  installed || { err "Not installed yet."; return 1; }
+  local sub="${1:-now}"; [ $# -gt 0 ] && shift
+  BK_RUN_OPTS=()
+  case "$sub" in
+    now) info "Creating a backup (this can take a while for a big database)..."; bk_engine create --kind manual ${1:+--note "$*"} ;;
+    list) bk_engine list ;;
+    prune) bk_engine prune "$@" ;;
+    pin|unpin) [ $# -ge 1 ] || { err "usage: melorin backup $sub NAME"; return 2; }; bk_engine "$sub" "$1" ;;
+    verify) bk_verify "$@" ;;
+    download) bk_download "$@" ;;
+    key) bk_key ;;
+    help|-h|--help) usage_backup ;;
+    *) usage_backup >&2; return 2 ;;
+  esac
+}
+
+bk_verify() {
+  local name="latest" deep=0 drill=0 idf="" args=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --deep) deep=1 ;;
+      --drill) drill=1 ;;
+      --identity) shift; idf="${1:-}" ;;
+      -*) err "unknown option: $1"; return 2 ;;
+      *) name="$1" ;;
+    esac
+    shift
+  done
+  if [ "$deep" = 1 ] || [ "$drill" = 1 ]; then
+    idf="$(bk_identity "$idf")" || return 1
+    BK_RUN_OPTS=(-v "$idf:$BK_ID_IN:ro"); args=(--identity "$BK_ID_IN")
+    if [ "$drill" = 1 ]; then args+=(--drill); fi
+  fi
+  bk_engine verify "$name" "${args[@]}"
+}
+
+bk_download() {
+  local name="${1:-}" dir="${2:-.}" f
+  [ -n "$name" ] || { err "usage: melorin backup download NAME [DIR]"; return 2; }
+  name="$(basename "$name")"; [[ "$name" == *.mbk.age ]] || name="$name.mbk.age"
+  [ -d "$dir" ] || { err "not a directory: $dir"; return 1; }
+  for f in "$name" "$name.sha256" "$name.meta.json"; do
+    if compose run -T --rm --no-deps backup cat "/app/var/backups/$f" </dev/null > "$dir/$f.part" 2>/dev/null; then
+      mv "$dir/$f.part" "$dir/$f"
+    else
+      rm -f "$dir/$f.part"
+      [ "$f" = "$name" ] && { err "could not read $name (is the name right? melorin backup list)"; return 1; }
+    fi
+  done
+  ( cd "$dir" && sha256sum --check "$name.sha256" >/dev/null 2>&1 ) || warn "the checksum file does not match (or is missing); run: melorin backup verify"
+  ok "Saved $dir/$name  (it is encrypted; the key to open it is secrets/backup/age-identity.txt)"
+}
+
+bk_key() {
+  local id="$APP_DIR/secrets/backup/age-identity.txt"
+  echo "Backups are encrypted to the public key in secrets/backup/recipients.txt."
+  if [ -s "$id" ]; then
+    echo "The private key (needed to restore) is on THIS server: $id"
+    warn "Copy it to a safe place OFF this server (password manager, another machine). A backup is only useful if the key survives the server."
+  else
+    ok "The private key is not on this server - good. Keep your copy safe; restore needs it: melorin restore --identity FILE"
+  fi
+  echo "Each backup also carries this installation's data-encryption key(s), so a restore on a NEW server can read bot tokens and other secrets."
+}
+
+# ---------------------------------------------------------------- restore
+bk_rollback_now() { # the services must already be stopped by the caller
+  BK_RUN_OPTS=()
+  bk_engine restore rollback
+}
+
+do_restore() {
+  installed || { err "Not installed yet. Install first (melorin install), then restore."; return 1; }
+  local ref="latest" idf="" from="" yes="${ASSUME_YES:-0}" keep_prev=0 action="apply" flags=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --identity) shift; idf="${1:-}" ;;
+      --from) shift; from="${1:-}" ;;
+      --yes|-y) yes=1 ;;
+      --no-safety-backup) flags+=(--no-safety-backup) ;;
+      --allow-key-mismatch) flags+=(--allow-key-mismatch) ;;
+      --keep-previous) keep_prev=1 ;;
+      --status|--commit|--rollback) action="${1#--}" ;;
+      -h|--help) usage_backup; return 0 ;;
+      -*) err "unknown option: $1"; return 2 ;;
+      *) ref="$1" ;;
+    esac
+    shift
+  done
+  BK_RUN_OPTS=()
+  case "$action" in
+    status) bk_engine restore status; return $? ;;
+    commit) bk_engine restore commit; return $? ;;
+    rollback)
+      bk_writers_stop
+      if bk_rollback_now; then
+        if [ -f var/env.before-restore ]; then cp -p var/env.before-restore .env && info "Restored .env from before the restore."; fi
+        bk_writers_start; ok "Rolled back; the previous data is live again."; return 0
+      fi
+      err "Rollback failed. The services stay stopped. Check: melorin restore --status"; return 2 ;;
+  esac
+
+  idf="$(bk_identity "$idf")" || return 1
+  BK_RUN_OPTS=(-v "$idf:$BK_ID_IN:ro")
+  if [ -n "$from" ]; then
+    [ -f "$from" ] || { err "file not found: $from"; return 1; }
+    BK_RUN_OPTS+=(-v "$(readlink -f "$from"):/restore-input/bundle.age:ro")
+    info "Importing $from ..."
+    ref="$(bk_engine import /restore-input/bundle.age --identity "$BK_ID_IN" | tail -n1)"
+    [ -n "$ref" ] || { err "Could not import that file (wrong key, or not a Melorin backup)."; return 1; }
+  fi
+
+  info "Checking the backup (decrypting and verifying everything; nothing is changed yet)..."
+  local plan
+  plan="$(bk_engine restore plan "$ref" --identity "$BK_ID_IN" "${flags[@]}")" || { err "The backup was refused (reason above). Nothing was changed."; return 1; }
+  echo
+  echo "  Backup        $(printf '%s' "$plan" | bk_json_get backup)"
+  echo "  Taken         $(printf '%s' "$plan" | bk_json_get created_at)  ($(printf '%s' "$plan" | bk_json_get age_hours) hours ago)"
+  echo "  Contains      $(printf '%s' "$plan" | bk_json_get rows_total) database rows, $(printf '%s' "$plan" | bk_json_get storage_files) uploaded files"
+  echo "  Schema        $(printf '%s' "$plan" | bk_json_get alembic_revision) ($(printf '%s' "$plan" | bk_json_get revision_state))"
+  local live; live="$(printf '%s' "$plan" | bk_json_get live_rows_total)"
+  if [ -n "$live" ] && [ "$live" != "null" ]; then echo "  Replaces      the current system ($live rows) - everything since the backup is lost"; fi
+  case "$(printf '%s' "$plan" | bk_json_get key_action)" in
+    add_previous) echo "  Encryption    the backup's key will be added to MELORIN_ENCRYPTION_KEY_PREVIOUS" ;;
+    unreadable) warn "the encryption key differs and is not in the backup: secrets stored encrypted will be unreadable" ;;
+  esac
+  echo
+  if [ "$yes" != 1 ]; then
+    if [ "${NONINTERACTIVE:-0}" = 1 ]; then err "Refusing to restore without a terminal; add --yes to confirm."; return 1; fi
+    local ans; read -r -p "This REPLACES all current data. Type RESTORE to continue: " ans || return 1
+    [ "$ans" = "RESTORE" ] || { info "Cancelled; nothing changed."; return 1; }
+  fi
+
+  bk_writers_stop
+  ( umask 077; mkdir -p var; cp -p .env var/env.before-restore )
+  local out rc
+  out="$(bk_engine restore apply "$ref" --identity "$BK_ID_IN" "${flags[@]}")"; rc=$?
+  case "$rc" in
+    0) ;;
+    4) err "The restore failed after switching and the PREVIOUS state was put back."; bk_writers_start; return 1 ;;
+    5) err "The restore failed AND the automatic rollback failed. The services stay stopped."
+       err "Look at: melorin restore --status ; then try: melorin restore --rollback"; return 2 ;;
+    *) err "The restore was refused or failed before anything changed."; bk_writers_start; return 1 ;;
+  esac
+  local line k v
+  while IFS= read -r line; do
+    case "$line" in
+      ENV\ *) k="${line#ENV }"; v="${k#*=}"; k="${k%%=*}"; env_set "$k" "$v" && info "Updated $k in .env" ;;
+    esac
+  done <<<"$out"
+
+  info "Starting the services..."
+  bk_writers_start
+  if bk_wait_ready "${BK_READY_TIMEOUT:-180}" && bk_engine restore verify-live >/dev/null; then
+    if [ "$keep_prev" = 1 ]; then
+      ok "Restored. The previous data is kept; accept with 'melorin restore --commit' or undo with 'melorin restore --rollback'."
+    else
+      bk_engine restore commit >/dev/null && info "The previous copy of the database and uploads was removed."
+      ok "Restore complete."
+    fi
+    local safety; safety="$(printf '%s' "$out" | sed -n 's/^RESULT .*"safety_backup": "\([^"]*\)".*/\1/p')"
+    if [ -n "$safety" ]; then info "Undo point: a backup of the state before the restore is $safety (melorin restore $safety)."; fi
+    return 0
+  fi
+  err "The restored system did not become healthy - rolling back."
+  bk_writers_stop
+  if bk_rollback_now; then
+    if [ -f var/env.before-restore ]; then cp -p var/env.before-restore .env; fi
+    bk_writers_start; err "Rolled back: the system runs on the previous data again."; return 1
+  fi
+  err "Rollback failed. The services stay stopped. Check: melorin restore --status"; return 2
+}
+
+backup_menu() {
+  local c
+  while true; do
+    echo
+    echo "   1) Back up now        2) List backups       3) Verify latest (deep)"
+    echo "   4) Restore a backup   5) Where is the key?  0) Back"
+    read -r -p "Select: " c || return 0
+    case "$c" in
+      1) do_backup now; pause ;;
+      2) do_backup list; pause ;;
+      3) do_backup verify latest --deep; pause ;;
+      4) read -r -p "Backup name (Enter = latest, or a path to a file): " c || return 0
+         if [ -f "$c" ]; then do_restore --from "$c"; else do_restore "${c:-latest}"; fi; pause ;;
+      5) bk_key; pause ;;
+      0|q|"") return 0 ;;
+      *) warn "Invalid choice." ;;
+    esac
+  done
+}

@@ -8,9 +8,10 @@
 #   5) Service    status / start / stop / restart / logs
 #   6) Status     health summary
 #   7) Uninstall  full removal
+#   9) Backups    back up now / list / verify / restore
 #   0) Exit
 #
-# Shortcuts:  melorin install|update|status|doctor|restart|logs|panel|help
+# Shortcuts:  melorin install|update|status|doctor|restart|logs|panel|backup|restore|help
 #
 # Unattended install (no questions; for automation, ssh without a terminal, cloud-init):
 #   melorin install --domain shop.example.com --admin-domain admin.example.com --email you@example.com --yes
@@ -32,6 +33,8 @@ if [ ! -f "$APP_DIR/docker-compose.yml" ] || [ ! -f "$APP_DIR/scripts/install_se
 fi
 # shellcheck source=scripts/lib/common.sh
 . "$APP_DIR/scripts/lib/common.sh"
+# shellcheck source=scripts/lib/backup_cli.sh
+. "$APP_DIR/scripts/lib/backup_cli.sh"
 REPO_URL="${MELORIN_REPO_URL:-https://github.com/archerhabibi/melorin-py.git}"
 LINK="/usr/local/bin/melorin"
 trap ':' INT   # Ctrl-C stops a running child (e.g. logs) but keeps the menu alive
@@ -459,7 +462,7 @@ do_update() {
   # migrate service must not run before it). Set MELORIN_SKIP_PRE_UPDATE_BACKUP=1 only if you have a fresh backup elsewhere.
   if [ "${MELORIN_SKIP_PRE_UPDATE_BACKUP:-0}" != "1" ]; then
     info "Taking a pre-update backup..."
-    compose run -T --rm --no-deps backup python -c "import asyncio; from melorin.worker import jobs; print(asyncio.run(jobs.backup_job()))" </dev/null \
+    compose run -T --rm --no-deps -e MELORIN_BACKUP_KIND=pre-update backup python -c "import asyncio; from melorin.worker import jobs; print(asyncio.run(jobs.backup_job()))" </dev/null \
       || { err "Pre-update backup failed - nothing was migrated. Fix the backup (menu: status) or set MELORIN_SKIP_PRE_UPDATE_BACKUP=1."; return 1; }
   fi
   compose run -T --rm api alembic upgrade head </dev/null || { err "Migration failed - services were NOT restarted. Roll back the code with: git checkout --detach $before"; return 1; }
@@ -716,6 +719,8 @@ melorin - manage this Melorin server
   melorin status                health summary
   melorin doctor                read-only check of this server and this installation
   melorin panel                 web panel URLs, health, admin password reset
+  melorin backup [now|list|verify|prune|pin|unpin|download|key]   encrypted backups (melorin backup help)
+  melorin restore [NAME|latest] [--from FILE] [--identity FILE] [--yes]   put a backup back (checks first, rolls back on failure)
   melorin restart | logs [service]
 EOF
 }
@@ -733,6 +738,7 @@ main_menu() {
    ${CB}6${C0}) Status       health summary
    ${CB}7${C0}) Uninstall    remove everything
    ${CB}8${C0}) Doctor       check this server / find problems
+   ${CB}9${C0}) Backups      back up now / list / verify / restore
    ${CB}0${C0}) Exit
 EOF
     read -r -p "Select: " c || exit 0
@@ -745,6 +751,7 @@ EOF
       6) do_status; pause ;;
       7) do_uninstall; pause ;;
       8) do_doctor; pause ;;
+      9) backup_menu ;;
       0|q|"") exit 0 ;;
       *) warn "Invalid choice."; sleep 1 ;;
     esac
@@ -765,6 +772,8 @@ case "$cmd" in
   update)  do_update; exit $? ;;
   status)  do_status ;;
   doctor)  do_doctor; exit $? ;;
+  backup)  do_backup "$@"; exit $? ;;
+  restore) do_restore "$@"; exit $? ;;
   panel)   web_panel ;;
   restart) installed && compose restart ;;
   logs)    installed && compose logs --tail=150 -f ${1:+"$1"} ;;
