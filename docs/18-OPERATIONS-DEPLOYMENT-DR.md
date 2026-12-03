@@ -1,7 +1,7 @@
 # عملیات، استقرار و DR / Operations, Deployment & DR
 
 > **وضعیت / Status:** مرجع جاری / Current canonical
-> **آخرین بازبینی / Last review:** 2026-11-16
+> **آخرین بازبینی / Last review:** 2026-12-03
 > **فهرست / Index:** [00](00-DOCUMENTATION-INDEX.md)
 
 ## بخش فارسی
@@ -10,7 +10,7 @@
 
 **نصب و اجرا:** `get.sh`/`melorin.sh` و `scripts/install_server.sh`؛ Docker Compose شامل postgres، redis، سرویس یک‌بارمصرف `migrate` (با baseline)، api، worker، backup و caddy. بررسی: `/healthz`، Prometheus/Alertmanager، `make install-verify`.
 
-**بازیابی:** پشتیبان‌گیری رمزشده، تمرین restore (`scripts/backup_restore_drill.sh`)، runbook شکست PostgreSQL/Redis/پنل/درگاه و rollback. تمرین restore از S3 هنوز شواهد واقعی ندارد (سند 21).
+**بازیابی:** هر پشتیبان یک bundle رمزشده (`melorin-<UTC>.mbk.age`) است که دیتابیس، فایل‌های آپلودشده و کلیدهای رمزنگاری را همراه manifest و checksum نگه می‌دارد. بازگردانی با `melorin restore` انجام می‌شود: بررسی بدون تغییر، پشتیبان ایمنی، ساخت دیتابیس جدید و جابه‌جایی نام، و برگشت خودکار در صورت شکست. زمان‌بندی (۱ تا ۴ بار در روز به وقت UTC) و نگهداشت از API ادمین تنظیم می‌شود. جزئیات در بخش «Backup and restore (v1)» همین سند و `docs/designs/backup-restore-v1.md` است. علاوه بر آن: تمرین restore (`scripts/backup_restore_drill.sh`)، runbook شکست PostgreSQL/Redis/پنل/درگاه و rollback. تمرین restore از S3 هنوز شواهد واقعی ندارد (سند 21).
 
 ## English section
 
@@ -18,7 +18,7 @@
 
 **Install and run:** `get.sh`/`melorin.sh` and `scripts/install_server.sh`; Docker Compose with postgres, redis, the one-shot `migrate` service (baseline), api, worker, backup and caddy. Checks: `/healthz`, Prometheus/Alertmanager, `make install-verify`.
 
-**Recovery:** encrypted backups, a restore drill (`scripts/backup_restore_drill.sh`), runbooks for PostgreSQL/Redis/panel/gateway failures, and rollback. The S3 restore drill has no real-environment evidence yet (doc 21).
+**Recovery:** complete encrypted backups (database, uploaded files and encryption keys in one bundle), a safe `melorin restore` that rolls back by itself, a restore drill (`scripts/backup_restore_drill.sh`), runbooks for PostgreSQL/Redis/panel/gateway failures, and rollback. See "Backup and restore (v1)" below. The S3 restore drill has no real-environment evidence yet (doc 21).
 
 ## مواد ادغام‌شده / Merged source material
 
@@ -57,11 +57,23 @@ Storage abstraction برای Local یا S3-compatible. فایل Ticket/Receipt �
 
 `tests/test_observability_metrics.py` checks that every alert expression only references metrics the code really emits.
 
-##### Backup implementation
+##### Backup and restore (v1)
 
-Backup source is implemented by `scripts/backup_secure.sh`. It uses `PGPASSFILE`, age recipient encryption, SHA-256 verification, retention cleanup, and optional rclone off-host copy. Restore evidence is checked by `scripts/backup_restore_verify.sh`, which verifies the checksum, decrypts the archive, and runs `pg_restore --list`.
+Decisions and phases: [`designs/backup-restore-v1.md`](designs/backup-restore-v1.md). The engine is the Python package `melorin.backup`, run inside the `backup` service (it has `age`, the PostgreSQL clients and the volumes). `melorin.sh`, `scripts/backup_secure.sh` and the drill scripts are thin wrappers that only orchestrate the host side.
 
-These scripts are integration boundaries, not proof of a completed production restore. A release still requires PostgreSQL, age, off-host storage, and a real restore drill.
+**What a backup is.** One age-encrypted bundle `melorin-<UTC>.mbk.age` and two plain sidecars, `.meta.json` (no secrets) and `.sha256`, so the server and the admin API can list and checksum backups without the age identity. The bundle holds `manifest.json` (format, time, app version, Alembic revision, PostgreSQL version, SHA-256 and size of every component, per-table row counts, key fingerprint), the database as `pg_dump -Fc`, the uploaded files (receipts and attachments) and, unless `MELORIN_BACKUP_INCLUDE_KEYS=false`, the Fernet encryption key(s) and the application JWT secret. The database is dumped from one `REPEATABLE READ` snapshot and the row counts are read from that same snapshot, so a restore can prove it returned exactly what was saved. Uploaded files are frozen first (hard links), so a file deleted during the backup is still captured. Without the keys, bot tokens and S3 keys stored encrypted in the database cannot be read on a new server, which is why the keys travel inside the bundle. Backups are always encrypted: the server holds only the recipients file, never the identity.
+
+**Schedule and retention.** One policy stored in `system_settings` (admin API `PUT /api/v1/admin/backups/policy`): 1 to 4 UTC times a day (default: one run at 02:00), `retention_days` (default 30) and `keep_min` (default 7: the newest backups survive retention even if the scheduler stalled). The `backup` container runs the schedule, catches up one slot that was missed while it was down, and takes "back up now" requests queued through the admin API. Only one backup runs at a time per folder. The PasarGuard panel backup keeps its own fixed 02:40 UTC slot and is not part of the bundle.
+
+**Commands on the server** (`melorin backup help`): `melorin backup [now|list|verify|prune|pin|unpin|download|key]` and `melorin restore [NAME|latest] [--from FILE] [--identity FILE] [--yes] [--no-safety-backup] [--allow-key-mismatch] [--keep-previous]`, plus `melorin restore --status | --commit | --rollback`. `melorin update` and `scripts/deploy.sh` take a pre-update backup before they migrate.
+
+**Restore** is CLI-only on purpose: it replaces the database the API itself is connected to. `melorin restore` first decrypts and checks everything without changing anything, prints a plan (what the backup contains, what it replaces, what happens to the encryption key) and asks you to type `RESTORE` (or pass `--yes`). It then takes a safety backup of the current state, stops the services that write data (api, worker, both bots, backup), restores into a NEW scratch database and compares every table's row count with the manifest. A backup that is older than the code is migrated with `alembic upgrade head` on that scratch copy before it goes live. Then it swaps the database names (the old database stays as `*_pre_restore_*`), swaps the upload folder the same way and flushes Redis (PostgreSQL is the source of truth; queued jobs and locks from before the backup would point into the future). The services start again and `/health/ready` plus an integrity check against the manifest must pass; any failure after the swap rolls back by itself. Unless `--keep-previous` is given, the previous copies are removed after a successful restore. If the host's encryption key differs from the one in the bundle, the bundle's key is added to `MELORIN_ENCRYPTION_KEY_PREVIOUS`; if the bundle has no key and the host's differs, the restore refuses unless `--allow-key-mismatch` is given. Exit codes: `0` restored; `1` refused, or failed with the previous state put back; `2` the automatic rollback failed too, so the services stay stopped (check `melorin restore --status`, then `melorin restore --rollback`).
+
+**Checking a backup.** `melorin backup verify` checks the sidecar and SHA-256 and needs no identity. With `--deep` (and the identity) it also decrypts the bundle and checks every component against the manifest; with `--drill` it also restores into a throw-away database and compares every row count. The identity is kept off the server, so the admin API can only do the checksum level.
+
+**Admin API** (owner only, the `system` permission area): `GET /api/v1/admin/backups` (backups, policy, run history), `PUT .../policy`, `POST .../run` (queue a backup, 202), `POST .../{name}/verify`, `POST .../{name}/pin`, and `POST .../{name}/delete` and `POST .../{name}/download-link`, which ask for the admin's password again. A download link is a signed, short-lived, single-use ticket served by `GET /api/v1/downloads/backup?ticket=...`; it is refused (503) when Redis cannot confirm that it was not used before.
+
+**Not covered.** Point-in-time recovery (the approved RPO is 24 h, met with 1 to 4 backups a day). Authenticity of a bundle: age gives confidentiality only, so a compromised server could write a fake backup. These commands and the drill scripts are integration boundaries, not proof of a completed production restore: a release still requires a real restore drill from off-host storage.
 
 ### منبع / Source: `18-OPERATIONS-DEPLOYMENT-DR.md`
 
@@ -184,7 +196,7 @@ suggest-only; never edit a payment by hand without audit and ledger compensation
 Disable affected feature, preserve DB and audit logs, export evidence, restore to isolated DB, run reconciliation and migration tests. Never delete ledger/audit rows.
 
 ##### Backup policy
-Default is 1 run/day, 30-day retention, encrypted local plus off-server copy. A backup is not considered valid until a scheduled restore test passes.
+Default is 1 run/day at 02:00 UTC (up to 4, configurable), 30-day retention with the newest 7 always kept, encrypted local plus optional off-server copy. A backup is not considered valid until a scheduled restore test passes.
 
 ##### v1.1 release checks
 
@@ -217,7 +229,7 @@ Checks: `docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile`
 
 * Manual deploy/rollback on the server: `cd /opt/melorin && scripts/deploy.sh --ref <sha-or-tag>`. Rolling *back* to an older release is the same command with the older ref.
 * Rollback restores **code**. The schema stays at the new revision (migrations 0002/0011/0023/0026 have no-op downgrades). Pass `--db-downgrade` to also run `alembic downgrade` to the previous revision when you know the downgrades are real. The pre-deploy backup path is printed on every failure; restore data by hand only if a migration was destructive.
-* `scripts/test_deploy.sh` (CI + `make deploy-test`) proves success, health/migration rollback, backup abort, dirty-tree refusal and streaming via `bash -s` with a fake `docker`; `scripts/test_restore_drill.sh` covers the restore-drill wrapper.
+* `scripts/test_deploy.sh` (CI + `make deploy-test`) proves success, health/migration rollback, backup abort, dirty-tree refusal and streaming via `bash -s` with a fake `docker`; `scripts/test_backup_cli.sh` covers the `melorin backup` / `melorin restore` host commands (stop, restore, health check, automatic rollback) with a fake `docker`.
 * Branch protection is a separate, optional step (`scripts/enable_branch_protection.sh`, needs repo admin; read the caveat about the changelog bot in the script header).
 
 **Restart after crash or reboot.** Every compose service has `restart: unless-stopped`. This also needs the Docker daemon to start at boot: `systemctl enable --now docker`.
