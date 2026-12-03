@@ -3,7 +3,7 @@
 import io
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageCms
 
 from melorin.core import imaging
 from melorin.core.errors import AppError
@@ -131,3 +131,98 @@ def test_refuses_pixel_bombs_before_decoding(monkeypatch):
     with pytest.raises(AppError) as err:
         imaging.process_image(_encode(size=(600, 600)))  # 360 000 px > 250 000
     assert (err.value.code, err.value.status) == ("IMAGE_TOO_BIG", 413)
+
+
+# ---- colour profiles ---------------------------------------------------------------------------------------------------
+# Pillow cannot build a Display-P3 profile, so these tests hand the pipeline a valid profile whose description is not sRGB and
+# watch what it does with it; lcms itself is Pillow's.
+
+
+def _profile_bytes() -> bytes:
+    return ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+
+
+def _p3_stub(monkeypatch):
+    """Pretend the embedded profile is not sRGB and make the 'conversion' visible: it swaps red and blue."""
+    calls = []
+    monkeypatch.setattr(imaging.ImageCms, "getProfileDescription", lambda _profile: "Display P3")
+
+    def convert(im, _src, _dst, outputMode):  # noqa: N803 - Pillow's keyword
+        calls.append((im.mode, outputMode))
+        r, g, b = im.split()
+        return Image.merge("RGB", (b, g, r))
+
+    monkeypatch.setattr(imaging.ImageCms, "profileToProfile", convert)
+    return calls
+
+
+def test_a_non_srgb_profile_is_converted_to_srgb_before_it_is_dropped(monkeypatch):
+    calls = _p3_stub(monkeypatch)
+    buf = io.BytesIO()
+    Image.new("RGB", (600, 400), (200, 30, 30)).save(buf, format="JPEG", icc_profile=_profile_bytes())
+    out = imaging.process_image(buf.getvalue())
+    assert calls == [("RGB", "RGB")]
+    full = _decode(out.variants["full"])
+    assert "icc_profile" not in full.info
+    r, g, b = full.getpixel((10, 10))
+    assert b > 150 and r < 80  # the converted pixels are what is stored
+
+
+def test_the_conversion_keeps_transparency(monkeypatch):
+    calls = _p3_stub(monkeypatch)
+    buf = io.BytesIO()
+    Image.new("RGBA", (500, 500), (200, 30, 30, 0)).save(buf, format="PNG", icc_profile=_profile_bytes())
+    full = _decode(imaging.process_image(buf.getvalue()).variants["full"])
+    assert calls == [("RGB", "RGB")]  # only the colour bands go through lcms
+    assert full.mode == "RGBA" and full.getpixel((10, 10))[3] == 0
+
+
+def test_a_picture_that_is_already_srgb_is_not_converted(monkeypatch):
+    calls = []
+    monkeypatch.setattr(imaging.ImageCms, "profileToProfile", lambda *a, **k: calls.append(a))
+    buf = io.BytesIO()
+    Image.new("RGB", (600, 400), (200, 30, 30)).save(buf, format="JPEG", icc_profile=_profile_bytes())
+    imaging.process_image(buf.getvalue())
+    assert calls == []  # createProfile("sRGB") describes itself as sRGB
+
+
+def test_an_unusable_profile_never_rejects_the_picture():
+    buf = io.BytesIO()
+    Image.new("RGB", (600, 400), (200, 30, 30)).save(buf, format="JPEG", icc_profile=b"definitely not an icc profile")
+    out = imaging.process_image(buf.getvalue())
+    assert _decode(out.variants["full"]).size == (600, 400)
+
+
+# ---- size and memory ---------------------------------------------------------------------------------------------------
+
+
+def test_a_big_jpeg_is_decoded_small_but_still_reported_with_its_real_size():
+    out = imaging.process_image(_encode(size=(6000, 4000), fmt="JPEG"))
+    assert (out.width, out.height) == (6000, 4000)  # the upload's size, not the reduced decode's
+    assert _decode(out.variants["full"]).size == (1600, 1067)
+
+
+def test_the_reported_size_follows_the_camera_orientation():
+    buf = io.BytesIO()
+    exif = Image.Exif()
+    exif[0x0112] = 8
+    Image.new("RGB", (900, 500), (10, 120, 200)).save(buf, format="JPEG", exif=exif)
+    out = imaging.process_image(buf.getvalue())
+    assert (out.width, out.height) == (500, 900)
+
+
+def test_png_and_webp_have_a_tighter_pixel_limit_than_jpeg_because_they_cannot_be_decoded_small():
+    over = (4100, 4100)  # 16.8 MP: above the 16 MP full-decode limit, far below the 40 MP JPEG one
+    for fmt in ("PNG", "WEBP"):
+        with pytest.raises(AppError) as err:
+            imaging.process_image(_encode(size=over, fmt=fmt, mode="L", color=90))
+        assert (err.value.code, err.value.status) == ("IMAGE_TOO_BIG", 413), fmt
+    assert imaging.process_image(_encode(size=over, fmt="JPEG", mode="L", color=90)).width == 4100
+
+
+def test_a_cmyk_jpeg_cannot_be_decoded_small_so_it_gets_the_tighter_limit_too():
+    buf = io.BytesIO()
+    Image.new("CMYK", (4100, 4100), (0, 0, 0, 0)).save(buf, format="JPEG")
+    with pytest.raises(AppError) as err:
+        imaging.process_image(buf.getvalue())
+    assert err.value.code == "IMAGE_TOO_BIG"
