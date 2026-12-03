@@ -72,6 +72,7 @@
 | این فهرست و قراردادها | ✅ |
 | [`02-system-architecture.md`](02-system-architecture.md) — معماری کلان، لایه‌ها، outbox/worker، استقرار، شکاف‌ها | ✅ |
 | [`modules/01-identity-and-access.md`](modules/01-identity-and-access.md) — احراز هویت، نشست، RBAC ادمین، Person و یکپارچه‌سازی | ✅ |
+| [`modules/02-wallet-and-ledger.md`](modules/02-wallet-and-ledger.md) — دفتر دوطرفه، کیف پول، سقف بدهی نماینده، برگشت و ممیزی | ✅ |
 
 > ردیف‌های بعدی هم‌زمان با نوشته‌شدن هر سند اضافه می‌شوند تا هیچ پیوندی به فایل ناموجود نباشد.
 

@@ -342,7 +342,7 @@ sequenceDiagram
 | `identity_auto_link_job` | هر ۱۰ دقیقه | ادغام خودکار هویت |
 | `near_expiry_job` | هر ۱۵ دقیقه | هشدار نزدیک‌انقضا |
 | `panel_admin_sync_job` | هر ۱۵ دقیقه | همگام‌سازی ادمین‌های پنل |
-| `store_governance_job` | هر ۱۵ دقیقه | حاکمیت فروشگاه (بدهی/تعلیق) |
+| `store_governance_job` | هر ۱۵ دقیقه | همگام‌سازی مصرف/وضعیت/تعداد کاربر ادمین هر فروشگاه از پنل PasarGuard (PG-12) |
 | `telegram_login_gc_job` | هر ۳۰ دقیقه | پاکسازی ورودهای تلگرامی |
 | `reseller_identity_recheck_job` | هر ۳۰ دقیقه | بازبررسی هویت فروشگاه‌های تأییدشده |
 | `reconciliation_job` | دقیقه‌ی ۱۰ هر ساعت | تطبیق اکانت‌ها با پنل |
