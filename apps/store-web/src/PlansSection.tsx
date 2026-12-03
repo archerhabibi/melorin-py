@@ -45,6 +45,8 @@ export function PlansSection({
   setSelectedQuote?: Json;
   setReloadKey?: Json;
 }) {
+  // Cards without a picture keep the same height as the others only once some package of the list has one.
+  const pictures = (catalog || []).some((x: Json) => assetUrl(x.image?.url));
   return (
     <section id="plans" className="bg-hero px-5 py-24">
       <div className="mx-auto max-w-6xl">
@@ -150,7 +152,6 @@ export function PlansSection({
             </div>
           ) : catalog.length ? (
             catalog.map((p: Json) => {
-              const pictures = catalog.some((x: Json) => assetUrl(x.image_url));
               const name = p.name || p.title || p.code || 'سرویس';
               const on = active === name;
               return (
@@ -160,7 +161,7 @@ export function PlansSection({
                   aria-pressed={on}
                   className={`group relative flex flex-col overflow-hidden text-right rounded-3xl p-7 transition duration-300 hover:-translate-y-1.5 ${on ? 'bg-[#f7c85c] text-[#10233f] shadow-[0_24px_60px_-20px_#f7c85c88]' : 'bg-white/[.07] text-white ring-1 ring-white/10 hover:bg-white/[.12]'}`}
                 >
-                  <PlanImage card={p.image_url} full={p.image_full_url} reserve={pictures} />
+                  <PlanImage image={p.image} reserve={pictures} />
                   <div className="flex items-center justify-between">
                     <span className="text-2xl font-black">{name}</span>
                     <span

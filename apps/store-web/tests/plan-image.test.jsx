@@ -1,11 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { assetUrl } from '../src/coreApi.ts';
-import { PlanImage } from '../src/PlanImage.tsx';
+import { PlanImage, pictureSizes } from '../src/PlanImage.tsx';
 import { PlansSection } from '../src/PlansSection.tsx';
 
 const CARD = '/api/v1/products/p1/image/card?v=abc123';
 const FULL = '/api/v1/products/p1/image/full?v=abc123';
+const picture = (extra = {}) => ({
+  version: 'abc123',
+  url: CARD,
+  full_url: FULL,
+  url_width: 800,
+  width: 1600,
+  height: 1200,
+  fit: 'cover',
+  focus_x: 50,
+  focus_y: 50,
+  ...extra,
+});
 
 describe('assetUrl', () => {
   it('resolves a Core path against the API base and keeps absolute http(s) URLs', () => {
@@ -27,44 +39,78 @@ describe('assetUrl', () => {
 });
 
 describe('PlanImage', () => {
+  const abs = (path) => `${window.location.origin}${path}`;
+
   it('renders a lazy 4:3 picture with a small and a large rendition', () => {
-    const { container } = render(<PlanImage card={CARD} full={FULL} />);
+    const { container } = render(<PlanImage image={picture()} />);
     const img = container.querySelector('img');
-    expect(img).toHaveAttribute('src', `${window.location.origin}${CARD}`);
-    expect(img.getAttribute('srcset')).toBe(
-      `${window.location.origin}${CARD} 800w, ${window.location.origin}${FULL} 1600w`,
-    );
+    expect(img).toHaveAttribute('src', abs(CARD));
+    expect(img.getAttribute('srcset')).toBe(`${abs(CARD)} 800w, ${abs(FULL)} 1600w`);
     expect(img).toHaveAttribute('sizes');
     expect(img).toHaveAttribute('loading', 'lazy');
     expect(img).toHaveAttribute('alt', ''); // decorative: the card already says the product name
     expect(container.firstChild.className).toContain('aspect-[4/3]'); // the box is reserved before the file arrives
   });
 
-  it('works with only the card rendition', () => {
-    const { container } = render(<PlanImage card={CARD} />);
+  it('tells the browser the real widths of a portrait picture', () => {
+    const { container } = render(<PlanImage image={picture({ url_width: 514, width: 900, height: 1400 })} />);
+    expect(container.querySelector('img').getAttribute('srcset')).toBe(`${abs(CARD)} 514w, ${abs(FULL)} 900w`);
+  });
+
+  it('offers a single file when the large rendition is no larger (a small upload)', () => {
+    const { container } = render(<PlanImage image={picture({ url_width: 600, width: 600, height: 450 })} />);
     const img = container.querySelector('img');
     expect(img).not.toHaveAttribute('srcset');
     expect(img).not.toHaveAttribute('sizes');
   });
 
+  it('asks for more pixels when a wide picture fills the box, since most of its width is cropped away', () => {
+    expect(pictureSizes(picture())).toBe('(min-width: 1024px) 384px, (min-width: 768px) 50vw, 100vw');
+    const wide = picture({ width: 1600, height: 600 }); // twice as wide as the 4:3 box
+    expect(pictureSizes(wide)).toBe('(min-width: 1024px) 768px, (min-width: 768px) 100vw, 200vw');
+    expect(pictureSizes({ ...wide, fit: 'contain' })).toBe(pictureSizes(picture()));
+  });
+
+  it('fills the box around the point the admin chose', () => {
+    const { container } = render(<PlanImage image={picture({ focus_x: 20, focus_y: 5 })} />);
+    const img = container.querySelector('img');
+    expect(img.className).toContain('object-cover');
+    expect(img.style.objectPosition).toBe('20% 5%');
+    expect(img.style.transformOrigin).toBe('20% 5%'); // the hover zoom grows from the same point
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+  });
+
+  it('shows the whole picture over a blurred copy of itself when the admin asked for that', () => {
+    const { container } = render(<PlanImage image={picture({ fit: 'contain', focus_x: 0 })} />);
+    const [backdrop, front] = container.querySelectorAll('img');
+    expect(backdrop).toHaveAttribute('aria-hidden', 'true');
+    expect(backdrop.className).toContain('blur');
+    expect(backdrop.getAttribute('srcset')).toBe(front.getAttribute('srcset')); // one download for both
+    expect(front.className).toContain('object-contain');
+    expect(front.style.objectPosition).toBe('');
+  });
+
   it('renders nothing for a product without a picture', () => {
-    expect(render(<PlanImage card={null} full={null} />).container).toBeEmptyDOMElement();
+    expect(render(<PlanImage image={null} />).container).toBeEmptyDOMElement();
     expect(render(<PlanImage />).container).toBeEmptyDOMElement();
   });
 
   it('removes itself instead of showing a broken image when the file cannot be loaded', () => {
-    const { container } = render(<PlanImage card={CARD} full={FULL} />);
-    fireEvent.error(container.querySelector('img'));
-    expect(container).toBeEmptyDOMElement();
+    for (const fit of ['cover', 'contain']) {
+      const { container, unmount } = render(<PlanImage image={picture({ fit })} />);
+      fireEvent.error([...container.querySelectorAll('img')].pop());
+      expect(container).toBeEmptyDOMElement();
+      unmount();
+    }
   });
 
   it('keeps a same-size placeholder, hidden from assistive tech, next to cards that do have a picture', () => {
-    const { container, rerender } = render(<PlanImage card={null} reserve />);
+    const { container, rerender } = render(<PlanImage image={null} reserve />);
     const box = screen.getByTestId('plan-image-placeholder');
     expect(box).toHaveAttribute('aria-hidden', 'true');
     expect(box.className).toContain('aspect-[4/3]'); // same box as a picture, so the cards line up
     expect(container.querySelector('img')).toBeNull();
-    rerender(<PlanImage card={CARD} reserve />);
+    rerender(<PlanImage image={picture()} reserve />);
     fireEvent.error(container.querySelector('img')); // a file that cannot be loaded falls back to the placeholder
     expect(screen.getByTestId('plan-image-placeholder')).toBeInTheDocument();
     expect(container.querySelector('img')).toBeNull();
@@ -106,10 +152,7 @@ describe('PlansSection package cards', () => {
     );
 
   it('shows the picture of a package on its card and a same-size placeholder on the cards without one', () => {
-    const { container } = mount([
-      pkg('p1', { image_url: CARD, image_full_url: FULL }),
-      pkg('p2', { image_url: null, image_full_url: null }),
-    ]);
+    const { container } = mount([pkg('p1', { image: picture() }), pkg('p2', { image: null })]);
     const cards = screen.getAllByRole('button', { name: /پلن p/ });
     expect(cards).toHaveLength(2);
     expect(cards[0].querySelector('img')).toHaveAttribute('src', `${window.location.origin}${CARD}`);
@@ -120,14 +163,14 @@ describe('PlansSection package cards', () => {
   });
 
   it('looks exactly as before pictures existed while no product has one', () => {
-    const { container } = mount([pkg('p1', { image_url: null }), pkg('p2')]);
+    const { container } = mount([pkg('p1', { image: null }), pkg('p2')]);
     expect(screen.getAllByRole('button', { name: /پلن p/ })).toHaveLength(2);
     expect(container.querySelectorAll('img')).toHaveLength(0);
     expect(screen.queryByTestId('plan-image-placeholder')).toBeNull();
   });
 
   it('ignores a picture URL it refuses to render when deciding whether to reserve space', () => {
-    mount([pkg('p1', { image_url: 'javascript:alert(1)' }), pkg('p2')]);
+    mount([pkg('p1', { image: picture({ url: 'javascript:alert(1)' }) }), pkg('p2')]);
     expect(screen.queryByTestId('plan-image-placeholder')).toBeNull();
   });
 
@@ -139,7 +182,7 @@ describe('PlansSection package cards', () => {
         bundles={[{ id: 'b1', name: 'اصلی' }]}
         bundle={{ id: 'b1', panels: [] }}
         bundleId="b1"
-        catalog={[pkg('p1', { image_url: CARD, image_full_url: FULL })]}
+        catalog={[pkg('p1', { image: picture() })]}
         catalogLoading={false}
         pkgLoading={false}
         manual={false}
