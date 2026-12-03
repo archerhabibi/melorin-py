@@ -47,6 +47,7 @@ _SRGB = ImageCms.createProfile("sRGB")
 @dataclass(frozen=True)
 class ProcessedImage:
     variants: dict[str, bytes]  # rendition name -> WebP bytes
+    sizes: dict[str, tuple[int, int]]  # rendition name -> real (width, height) in px
     width: int  # of the oriented source, before shrinking
     height: int
     source_format: str  # JPEG | PNG | WEBP
@@ -129,13 +130,13 @@ def _decode(im: Image.Image) -> Image.Image:
         raise _unreadable() from exc
 
 
-def _encode(im: Image.Image, longest_side: int) -> bytes:
+def _encode(im: Image.Image, longest_side: int) -> tuple[bytes, tuple[int, int]]:
     out = im.copy()
     out.thumbnail((longest_side, longest_side), Image.Resampling.LANCZOS)  # shrinks only, keeps the aspect ratio
     buf = io.BytesIO()
     # No exif / icc_profile / xmp arguments: nothing from the upload (GPS position, camera serial...) survives.
     out.save(buf, format="WEBP", quality=WEBP_QUALITY, method=WEBP_METHOD)
-    return buf.getvalue()
+    return buf.getvalue(), out.size
 
 
 def process_image(data: bytes) -> ProcessedImage:
@@ -153,6 +154,8 @@ def process_image(data: bytes) -> ProcessedImage:
     except (OSError, ValueError, SyntaxError, TypeError):
         pass  # unreadable metadata is dropped anyway; the decode below decides whether the picture itself is usable
     decoded = _decode(im)
-    variants = {name: _encode(decoded, side) for name, side in VARIANTS.items()}
+    encoded = {name: _encode(decoded, side) for name, side in VARIANTS.items()}
+    variants = {name: blob for name, (blob, _) in encoded.items()}
+    sizes = {name: size for name, (_, size) in encoded.items()}
     version = hashlib.sha256(variants["full"]).hexdigest()[:16]
-    return ProcessedImage(variants=variants, width=width, height=height, source_format=source_format, version=version)
+    return ProcessedImage(variants=variants, sizes=sizes, width=width, height=height, source_format=source_format, version=version)

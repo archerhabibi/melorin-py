@@ -12,6 +12,7 @@ from melorin.modules.catalog import images, queries, service
 from melorin.kernel.models.catalog import Coupon
 from melorin.modules.catalog.schemas import (
     CatalogItem,
+    ProductImageOut,
     CouponIn,
     CouponOut,
     CouponPatch,
@@ -114,10 +115,10 @@ async def catalog(store_id: uuid.UUID, session: Session):
     if not store or store.status != "active":
         raise NotFound("فروشگاه")
     rows = await allocation.sellable_products_priced(session, store)  # reseller: the lowest valid bundle price ("from")
-    return [_item(p, price, store.currency) for p, _sp, price in rows]
+    return await _items(session, [(p, price) for p, _sp, price in rows], store.currency)
 
 
-def _item(p, price: int, currency: str) -> CatalogItem:
+def _item(p, price: int, currency: str, image: ProductImageOut | None) -> CatalogItem:
     return CatalogItem(
         product_id=p.id,
         code=p.code,
@@ -129,9 +130,14 @@ def _item(p, price: int, currency: str) -> CatalogItem:
         max_devices=p.max_devices,
         currency=currency,
         price=price,
-        image_url=images.image_url(p.id, p.image_version, "card"),
-        image_full_url=images.image_url(p.id, p.image_version, "full"),
+        image=image,
     )
+
+
+async def _items(session, rows: list[tuple], currency: str) -> list[CatalogItem]:
+    """Catalog items for ``(product, price)`` rows, each with its picture (one extra query for the whole list)."""
+    pictures = await images.images_for(session, [p.id for p, _ in rows])
+    return [_item(p, price, currency, pictures.get(p.id)) for p, price in rows]
 
 
 @public.get("/products/{product_id}/image/{variant}", responses={304: {"description": "Not modified"}})
@@ -166,7 +172,8 @@ async def bundle_packages(store_id: uuid.UUID, bundle_id: uuid.UUID, session: Se
     store = await session.get(Store, store_id)
     if not store or store.status != "active":
         raise NotFound("فروشگاه")
-    return [_item(p, price, store.currency) for p, _sp, _pp, price in await allocation.packages_for_bundle(session, store, bundle_id)]
+    rows = await allocation.packages_for_bundle(session, store, bundle_id)
+    return await _items(session, [(p, price) for p, _sp, _pp, price in rows], store.currency)
 
 
 async def _owned_account(session, ctx, account_id) -> VpnAccount:
@@ -206,7 +213,7 @@ async def renewal_info(account_id: uuid.UUID, ctx: StoreCtx, session: Session):
     return RenewalOut(
         renewable=True,
         renew_until=state.renew_until,
-        package=_item(product, price, ctx.store.currency),
+        package=(await _items(session, [(product, price)], ctx.store.currency))[0],
         after=after,
         modes=modes,
     )
@@ -218,7 +225,7 @@ async def renewal_packages(account_id: uuid.UUID, ctx: StoreCtx, session: Sessio
     account = await _owned_account(session, ctx, account_id)
     if not renewal.eligibility(account).ok:
         return []
-    return [_item(p, price, ctx.store.currency) for p, price in await allocation.renewal_offers(session, ctx.store, account)]
+    return await _items(session, list(await allocation.renewal_offers(session, ctx.store, account)), ctx.store.currency)
 
 
 async def _quote(

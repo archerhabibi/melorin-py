@@ -1637,6 +1637,29 @@
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
+          },
+          "fit": {
+            "default": "cover",
+            "enum": [
+              "cover",
+              "contain"
+            ],
+            "title": "Fit",
+            "type": "string"
+          },
+          "focus_x": {
+            "default": 50,
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Focus X",
+            "type": "integer"
+          },
+          "focus_y": {
+            "default": 50,
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Focus Y",
+            "type": "integer"
           }
         },
         "required": [
@@ -2012,27 +2035,15 @@
             "title": "Duration Days",
             "type": "integer"
           },
-          "image_full_url": {
+          "image": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/ProductImageOut"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Image Full Url"
-          },
-          "image_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Image Url"
+            ]
           },
           "max_devices": {
             "anyOf": [
@@ -6679,6 +6690,112 @@
         "title": "PriceIn",
         "type": "object"
       },
+      "ProductImageFraming": {
+        "description": "How the store frames a product's picture. Only the fields that are sent change.",
+        "properties": {
+          "fit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cover",
+                  "contain"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit"
+          },
+          "focus_x": {
+            "anyOf": [
+              {
+                "maximum": 100,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus X"
+          },
+          "focus_y": {
+            "anyOf": [
+              {
+                "maximum": 100,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus Y"
+          }
+        },
+        "title": "ProductImageFraming",
+        "type": "object"
+      },
+      "ProductImageOut": {
+        "description": "A product's picture as the admin panel and the storefront receive it. URLs are relative to the API origin.",
+        "properties": {
+          "fit": {
+            "enum": [
+              "cover",
+              "contain"
+            ],
+            "title": "Fit",
+            "type": "string"
+          },
+          "focus_x": {
+            "title": "Focus X",
+            "type": "integer"
+          },
+          "focus_y": {
+            "title": "Focus Y",
+            "type": "integer"
+          },
+          "full_url": {
+            "title": "Full Url",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "url_width": {
+            "title": "Url Width",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "url",
+          "full_url",
+          "url_width",
+          "width",
+          "height",
+          "fit",
+          "focus_x",
+          "focus_y"
+        ],
+        "title": "ProductImageOut",
+        "type": "object"
+      },
       "ProductOut": {
         "properties": {
           "category": {
@@ -6749,29 +6866,15 @@
             "title": "Id",
             "type": "string"
           },
-          "image_url": {
+          "image": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/ProductImageOut"
               },
               {
                 "type": "null"
               }
-            ],
-            "description": "Public URL of the picture (grid-sized rendition), null without one.",
-            "readOnly": true,
-            "title": "Image Url"
-          },
-          "image_version": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Image Version"
+            ]
           },
           "is_active": {
             "title": "Is Active",
@@ -6838,8 +6941,7 @@
           "id",
           "is_active",
           "created_at",
-          "updated_at",
-          "image_url"
+          "updated_at"
         ],
         "title": "ProductOut",
         "type": "object"
@@ -18319,8 +18421,65 @@
           "admin"
         ]
       },
+      "patch": {
+        "description": "Change how the store shows the current picture (fill or whole, and which point a crop keeps) without a new upload.",
+        "operationId": "frame_product_image_api_v1_admin_products__product_id__image_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductImageFraming"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Frame Product Image",
+        "tags": [
+          "admin"
+        ]
+      },
       "put": {
-        "description": "Set or replace the product's picture (JPG, PNG or WebP). The store shows it on the product's card.",
+        "description": "Set or replace the product's picture (JPG, PNG or WebP) and how the store's card frames it.",
         "operationId": "set_product_image_api_v1_admin_products__product_id__image_put",
         "parameters": [
           {
