@@ -57,6 +57,18 @@ describe('PlanImage', () => {
     fireEvent.error(container.querySelector('img'));
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('keeps a same-size placeholder, hidden from assistive tech, next to cards that do have a picture', () => {
+    const { container, rerender } = render(<PlanImage card={null} reserve />);
+    const box = screen.getByTestId('plan-image-placeholder');
+    expect(box).toHaveAttribute('aria-hidden', 'true');
+    expect(box.className).toContain('aspect-[4/3]'); // same box as a picture, so the cards line up
+    expect(container.querySelector('img')).toBeNull();
+    rerender(<PlanImage card={CARD} reserve />);
+    fireEvent.error(container.querySelector('img')); // a file that cannot be loaded falls back to the placeholder
+    expect(screen.getByTestId('plan-image-placeholder')).toBeInTheDocument();
+    expect(container.querySelector('img')).toBeNull();
+  });
 });
 
 describe('PlansSection package cards', () => {
@@ -93,7 +105,7 @@ describe('PlansSection package cards', () => {
       />,
     );
 
-  it('shows the picture of a package on its card and no placeholder for the others', () => {
+  it('shows the picture of a package on its card and a same-size placeholder on the cards without one', () => {
     const { container } = mount([
       pkg('p1', { image_url: CARD, image_full_url: FULL }),
       pkg('p2', { image_url: null, image_full_url: null }),
@@ -101,8 +113,22 @@ describe('PlansSection package cards', () => {
     const cards = screen.getAllByRole('button', { name: /پلن p/ });
     expect(cards).toHaveLength(2);
     expect(cards[0].querySelector('img')).toHaveAttribute('src', `${window.location.origin}${CARD}`);
+    expect(cards[0].querySelector('[data-testid=plan-image-placeholder]')).toBeNull();
     expect(cards[1].querySelector('img')).toBeNull();
+    expect(cards[1].querySelector('[data-testid=plan-image-placeholder]')).not.toBeNull();
     expect(container.querySelectorAll('img')).toHaveLength(1);
+  });
+
+  it('looks exactly as before pictures existed while no product has one', () => {
+    const { container } = mount([pkg('p1', { image_url: null }), pkg('p2')]);
+    expect(screen.getAllByRole('button', { name: /پلن p/ })).toHaveLength(2);
+    expect(container.querySelectorAll('img')).toHaveLength(0);
+    expect(screen.queryByTestId('plan-image-placeholder')).toBeNull();
+  });
+
+  it('ignores a picture URL it refuses to render when deciding whether to reserve space', () => {
+    mount([pkg('p1', { image_url: 'javascript:alert(1)' }), pkg('p2')]);
+    expect(screen.queryByTestId('plan-image-placeholder')).toBeNull();
   });
 
   it('selecting a card with a picture still chooses the package', () => {
