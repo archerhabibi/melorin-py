@@ -194,6 +194,9 @@ class Settings(BaseSettings):
     backup_recipient_file: str = ""
     backup_offsite_uri: str = ""
     backup_retention_days: int = 30
+    backup_keep_min: int = 7  # retention never leaves fewer than this many complete backups, however old they are
+    backup_include_keys: bool = True  # put the Fernet key(s) into the (age-encrypted) bundle so a restore on a new server is usable
+    backup_identity_file: str = ""  # age IDENTITY (private key); only needed to verify deeply or restore, normally kept OFF the server
     default_currency: str = "IRT"
 
     email_backend: str = "console"  # console | smtp
