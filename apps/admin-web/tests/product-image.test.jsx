@@ -312,7 +312,7 @@ describe('ProductImage framing controls', () => {
 
   it('offers no framing controls while the product has no picture', () => {
     mount({ current: null });
-    expect(screen.queryByRole('radiogroup', { name: 'نحوه‌ی نمایش تصویر' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'نحوه‌ی نمایش در کارت فروشگاه' })).not.toBeInTheDocument();
     expect(screen.queryByRole('slider')).not.toBeInTheDocument();
   });
 

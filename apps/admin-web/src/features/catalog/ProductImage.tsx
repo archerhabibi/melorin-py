@@ -200,7 +200,7 @@ export function ProductImage({
           <div className="space-y-2.5">
             <div className="text-xs font-extrabold">نحوه‌ی نمایش در کارت فروشگاه</div>
             <Segmented
-              label="نحوه‌ی نمایش تصویر"
+              label="نحوه‌ی نمایش در کارت فروشگاه"
               value={framing.fit}
               onChange={(fit: Framing['fit']) => reframe({ fit })}
               options={[
