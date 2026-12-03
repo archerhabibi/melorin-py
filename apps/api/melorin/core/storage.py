@@ -6,6 +6,8 @@ import uuid
 from pathlib import Path
 from typing import Protocol
 
+from fastapi import UploadFile
+
 from melorin.core.config import get_settings
 from melorin.core.errors import AppError
 
@@ -73,3 +75,16 @@ def validate_upload(data: bytes, content_type: str) -> str:
     if not valid_magic:
         raise AppError("INVALID_FILE_SIGNATURE", "امضای فایل با نوع اعلام‌شده مطابقت ندارد.", 415)
     return hashlib.sha256(data).hexdigest()
+
+
+async def read_limited(file: UploadFile, limit: int | None = None, *, too_large: str = "حجم فایل زیاد است.") -> bytes:
+    """Read an upload in chunks and stop as soon as it passes ``limit`` bytes (default ``MELORIN_MAX_UPLOAD_BYTES``)."""
+    limit = limit or get_settings().max_upload_bytes
+    buf = bytearray()
+    while chunk := await file.read(1024 * 1024):
+        buf.extend(chunk)
+        if len(buf) > limit:
+            raise AppError("FILE_TOO_LARGE", too_large, 413)
+    if not buf:
+        raise AppError("EMPTY_FILE", "فایل خالی است.", 422)
+    return bytes(buf)
