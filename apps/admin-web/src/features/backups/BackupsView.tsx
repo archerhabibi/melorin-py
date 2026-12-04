@@ -227,14 +227,14 @@ export default function BackupsView({
 
       {!data.service_alive && (
         <Banner tone="bd" Icon={TriangleAlert}>
-          سرویس پشتیبان‌گیری پاسخ نمی‌دهد. تا برگردد، نه پشتیبان خودکار گرفته می‌شود و نه «همین حالا» اجرا می‌شود. روی سرور{' '}
-          <code dir="ltr">melorin status</code> را ببینید.
+          سرویس پشتیبان‌گیری پاسخ نمی‌دهد. تا برگردد، نه پشتیبان خودکار گرفته می‌شود و نه «همین حالا» اجرا می‌شود. روی
+          سرور <code dir="ltr">melorin status</code> را ببینید.
         </Banner>
       )}
       {data.restore_pending && (
         <Banner tone="wn" Icon={TriangleAlert}>
-          یک بازگردانی نیمه‌کاره روی سرور هست. روی سرور <code dir="ltr">{RESTORE_STATUS_COMMAND}</code> را اجرا کنید و طبق
-          پیام آن ادامه دهید.
+          یک بازگردانی نیمه‌کاره روی سرور هست. روی سرور <code dir="ltr">{RESTORE_STATUS_COMMAND}</code> را اجرا کنید و
+          طبق پیام آن ادامه دهید.
         </Banner>
       )}
 
@@ -252,7 +252,13 @@ export default function BackupsView({
           Icon={Clock}
           tone={data.policy.enabled ? 'in' : 'mu'}
         />
-        <Stat label="تعداد نسخه‌ها" value={data.items.length} Icon={HardDrive} tone="in" sub={`${formatBytes(data.used_bytes)} اشغال`} />
+        <Stat
+          label="تعداد نسخه‌ها"
+          value={data.items.length}
+          Icon={HardDrive}
+          tone="in"
+          sub={`${formatBytes(data.used_bytes)} اشغال`}
+        />
         <Stat
           label="فضای آزاد دیسک"
           text={formatBytes(data.free_bytes)}
@@ -279,9 +285,7 @@ export default function BackupsView({
             onChange={(v: boolean) => setDraft({ ...draft, enabled: v })}
             label="پشتیبان‌گیری خودکار"
           />
-          <span className="text-sm font-bold">
-            {draft.enabled ? 'خودکار روشن است' : 'خودکار خاموش است (فقط دستی)'}
-          </span>
+          <span className="text-sm font-bold">{draft.enabled ? 'خودکار روشن است' : 'خودکار خاموش است (فقط دستی)'}</span>
         </div>
 
         <fieldset className="space-y-2">
@@ -298,7 +302,9 @@ export default function BackupsView({
                 placeholder={DEFAULT_TIME}
                 maxLength={5}
                 value={t}
-                onChange={(e) => setDraft({ ...draft, times: draft.times.map((x, j) => (j === i ? e.target.value : x)) })}
+                onChange={(e) =>
+                  setDraft({ ...draft, times: draft.times.map((x, j) => (j === i ? e.target.value : x)) })
+                }
               />
               <button
                 type="button"
@@ -350,12 +356,7 @@ export default function BackupsView({
 
         {dirty && problem && <p className="text-xs font-bold text-[var(--bd)]">{problem}</p>}
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            className="btn btn-g"
-            disabled={!dirty || !!busy}
-            onClick={() => setDraft(saved)}
-          >
+          <button type="button" className="btn btn-g" disabled={!dirty || !!busy} onClick={() => setDraft(saved)}>
             <RotateCcw size={15} /> بازگردانی تغییرها
           </button>
           <button type="button" className="btn" disabled={!dirty || !!busy || !!problem} onClick={savePolicy}>
@@ -420,8 +421,8 @@ export default function BackupsView({
         )}
         {data.offsite_enabled ? (
           <p className="text-[11px] leading-6 text-[var(--mu)]">
-            کپی بیرون از سرور (S3) روشن است؛ تنظیمات آن در «تنظیمات» ← «پشتیبان‌گیری و ایمیل» است. اگر کپی بیرونی شکست بخورد،
-            نسخهٔ محلی می‌ماند و در سابقه «نسخهٔ محلی کامل، کپی بیرونی ناموفق» می‌بینید.
+            کپی بیرون از سرور (S3) روشن است؛ تنظیمات آن در «تنظیمات» ← «پشتیبان‌گیری و ایمیل» است. اگر کپی بیرونی شکست
+            بخورد، نسخهٔ محلی می‌ماند و در سابقه «نسخهٔ محلی کامل، کپی بیرونی ناموفق» می‌بینید.
           </p>
         ) : (
           <p className="text-[11px] leading-6 text-[var(--mu)]">
@@ -471,9 +472,10 @@ export default function BackupsView({
           <CopyButton text={restoreCommand(newest?.name)} label="کپی دستور" />
         </div>
         <p className="text-xs leading-6 text-[var(--mu)]">
-          دستور اول همه‌چیز را بدون تغییر بررسی می‌کند و برنامهٔ کار را نشان می‌دهد، بعد از شما می‌خواهد <code dir="ltr">RESTORE</code> را
-          تایپ کنید. پیش از جایگزینی یک پشتیبان ایمنی از وضعیت فعلی می‌گیرد و اگر چیزی خراب شود خودش به حالت قبل برمی‌گردد. فایل
-          هویت (کلید خصوصی age) روی سرور نیست؛ برای بازگردانی آن را با <code dir="ltr">--identity</code> بدهید.
+          دستور اول همه‌چیز را بدون تغییر بررسی می‌کند و برنامهٔ کار را نشان می‌دهد، بعد از شما می‌خواهد{' '}
+          <code dir="ltr">RESTORE</code> را تایپ کنید. پیش از جایگزینی یک پشتیبان ایمنی از وضعیت فعلی می‌گیرد و اگر چیزی
+          خراب شود خودش به حالت قبل برمی‌گردد. فایل هویت (کلید خصوصی age) روی سرور نیست؛ برای بازگردانی آن را با{' '}
+          <code dir="ltr">--identity</code> بدهید.
         </p>
       </Section>
 
@@ -545,7 +547,10 @@ function ItemRow({
             <KeyRound size={11} /> همراه
           </span>
         ) : (
-          <span className="badge b-wn" title="بدون کلید، توکن‌ها و رمزهای ذخیره‌شده در دیتابیس روی سرور جدید خوانده نمی‌شوند">
+          <span
+            className="badge b-wn"
+            title="بدون کلید، توکن‌ها و رمزهای ذخیره‌شده در دیتابیس روی سرور جدید خوانده نمی‌شوند"
+          >
             بدون کلید
           </span>
         )}

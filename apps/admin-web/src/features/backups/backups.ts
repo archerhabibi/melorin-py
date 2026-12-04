@@ -126,7 +126,8 @@ export const RUN_STATUS: Record<string, [string, string]> = {
 export const runStatus = (status: string): [string, string] => RUN_STATUS[status] ?? ['b-mu', status];
 
 /** True while a "back up now" request or a run is still going (the screen polls then). */
-export const hasPendingRun = (runs: BackupRun[]): boolean => runs.some((r) => r.status === 'queued' || r.status === 'running');
+export const hasPendingRun = (runs: BackupRun[]): boolean =>
+  runs.some((r) => r.status === 'queued' || r.status === 'running');
 
 /** The newest backup whose file is still on the disk. */
 export const newestPresent = (items: BackupItem[]): BackupItem | undefined => items.find((i) => i.present);

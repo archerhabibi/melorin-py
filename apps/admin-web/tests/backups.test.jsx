@@ -81,7 +81,8 @@ function setup(initial = overview(), handlers = {}, navigate = undefined) {
       current = { ...current, policy: body };
       return json(body);
     }
-    if (method === 'POST' && path === '/api/v1/admin/backups/run') return json(run({ status: 'queued', kind: 'manual' }), 202);
+    if (method === 'POST' && path === '/api/v1/admin/backups/run')
+      return json(run({ status: 'queued', kind: 'manual' }), 202);
     return json({ error: { code: 'NOT_MOCKED', message: `${method} ${path}` } }, 500);
   });
   const toast = vi.fn();
@@ -118,7 +119,12 @@ describe('backups logic', () => {
 
   it('builds the payload sorted, de-duplicated and with real numbers', () => {
     const draft = { enabled: false, times: ['14:00', '2:00', '۰۲:۰۰'], retention_days: '۱۰', keep_min: '3' };
-    expect(toPolicyPayload(draft)).toEqual({ enabled: false, times: ['02:00', '14:00'], retention_days: 10, keep_min: 3 });
+    expect(toPolicyPayload(draft)).toEqual({
+      enabled: false,
+      times: ['02:00', '14:00'],
+      retention_days: 10,
+      keep_min: 3,
+    });
   });
 
   it('knows an unchanged draft however it is typed', () => {
@@ -283,7 +289,9 @@ describe('backups screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: `بررسی ${name}` }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith('فایل سالم است (checksum درست است)'));
     await userEvent.click(screen.getByRole('button', { name: `سنجاق ${name}` }));
-    await waitFor(() => expect(sent(calls, 'POST', `/api/v1/admin/backups/${name}/pin`)[0]?.body).toEqual({ pinned: true }));
+    await waitFor(() =>
+      expect(sent(calls, 'POST', `/api/v1/admin/backups/${name}/pin`)[0]?.body).toEqual({ pinned: true }),
+    );
     expect(await screen.findByRole('button', { name: `برداشتن سنجاق ${name}` })).toBeInTheDocument();
     expect(screen.getByText('سنجاق‌شده')).toBeInTheDocument();
   });
@@ -323,7 +331,10 @@ describe('backups screen', () => {
     await waitFor(() => expect(toast).toHaveBeenCalledWith('پشتیبان حذف شد'));
     expect(await screen.findByText('هنوز پشتیبانی روی سرور نیست.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: /حذف پشتیبان/ })).toBeNull();
-    expect(sent(calls, 'POST', `/api/v1/admin/backups/${name}/delete`).map((c) => c.body.password)).toEqual(['wrong', 'right']);
+    expect(sent(calls, 'POST', `/api/v1/admin/backups/${name}/delete`).map((c) => c.body.password)).toEqual([
+      'wrong',
+      'right',
+    ]);
   });
 
   it('starts a download from the one-time link the server returns', async () => {
@@ -341,7 +352,9 @@ describe('backups screen', () => {
     const drawer = await screen.findByRole('dialog', { name: /دانلود پشتیبان/ });
     await userEvent.type(within(drawer).getByLabelText('رمز عبور شما'), 'secret');
     await userEvent.click(within(drawer).getByRole('button', { name: /ساخت پیوند دانلود/ }));
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith('http://core.test/api/v1/downloads/backup?ticket=abc.def'));
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith('http://core.test/api/v1/downloads/backup?ticket=abc.def'),
+    );
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('یک‌بار مصرف'));
     expect(screen.queryByRole('dialog', { name: /دانلود پشتیبان/ })).toBeNull();
   });
