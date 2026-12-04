@@ -55,7 +55,19 @@ const EMPTY_DRAFT: PolicyDraft = { enabled: true, times: [DEFAULT_TIME], retenti
 
 type Ask = { kind: 'delete' | 'download'; item: BackupItem } | null;
 
-export default function BackupsView({ api, toast }: { api?: { base?: string }; toast: Toast }) {
+/** A browser download cannot send the bearer token, so it goes through the signed one-time link: the page just navigates to it. */
+const goTo = (url: string) => window.location.assign(url);
+
+export default function BackupsView({
+  api,
+  toast,
+  navigate = goTo,
+}: {
+  api?: { base?: string };
+  toast: Toast;
+  /** Where a download link is opened; tests replace it (jsdom cannot navigate). */
+  navigate?: (url: string) => void;
+}) {
   const base = api?.base ?? API_BASE;
   const client = useMemo(() => typedClient(base), [base]);
   const [data, setData] = useState<BackupOverview | null>(null);
@@ -188,7 +200,7 @@ export default function BackupsView({ api, toast }: { api?: { base?: string }; t
         });
         if (!d) return errorMessage(e, 'ساخت پیوند دانلود ناموفق بود');
         // The link is a signed, one-time ticket (a browser download cannot send the bearer token).
-        window.location.assign(`${base}${d.url}`);
+        navigate(`${base}${d.url}`);
         toast(`دانلود شروع شد؛ پیوند ${fa(Math.round(d.expires_in / 60))} دقیقه اعتبار دارد و یک‌بار مصرف است`);
       }
       setAsk(null);

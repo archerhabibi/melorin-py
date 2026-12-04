@@ -95,6 +95,9 @@ async def test_policy_is_validated_saved_and_mirrored(folder):
         assert (await c.put(f"{ADMIN}/backups/policy", headers=h, json=good)).json()["times"] == ["02:00", "14:00"]
         assert (await c.get(f"{ADMIN}/backups", headers=h)).json()["policy"]["retention_days"] == 10
         assert json.loads((folder / ".policy.json").read_text()) == {"retention_days": 10, "keep_min": 3}
+        # the «بکاپ محلی» line of the settings screen shows the live policy, not the environment default
+        local = (await c.get(f"{ADMIN}/integrations", headers=h)).json()["backup"]["local"]
+        assert local["retention_days"] == 10
         for bad in ({**good, "times": ["25:00"]}, {**good, "times": []}, {**good, "keep_min": 0}):
             assert (await c.put(f"{ADMIN}/backups/policy", headers=h, json=bad)).status_code == 422
         # the generic settings editor neither shows nor overwrites it
