@@ -10,10 +10,15 @@ export const moneyByCurrency = (rows: Json) =>
   (rows || []).map((x: Json) => `${money(x.amount)} ${x.currency}`).join(' · ') || '۰';
 
 /** The newest run that left a usable file (a `partial` one has its local copy; only the off-site copy failed). */
-const lastGoodBackup = (runs: Json[]) => runs.find((r) => r.status === 'succeeded' || r.status === 'partial');
+interface BackupRunRow {
+  status: string;
+  created_at: string;
+}
+
+const lastGoodBackup = (runs: BackupRunRow[]) => runs.find((r) => r.status === 'succeeded' || r.status === 'partial');
 
 /** Newest run, how many runs there are, and a warning when no usable backup is recent. */
-function BackupRuns({ runs }: { runs: Json[] }) {
+function BackupRuns({ runs }: { runs: BackupRunRow[] }) {
   const good = lastGoodBackup(runs);
   return (
     <div className="mt-4 space-y-2 text-sm">
