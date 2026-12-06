@@ -11,7 +11,7 @@
 | ORM tables | 83 |
 | API operations | 453 |
 | API paths | 402 |
-| Test files / test functions (static count) | 316 / 2704 |
+| Test files / test functions (static count) | 316 / 2705 |
 | Coverage | 91.0 % statements, 80.9 % branches (from `apps/api/coverage.xml`) |
 | Documents: repo root / `docs/` / `docs/history/` (tests only) | 6 / 24 / 0 |
 

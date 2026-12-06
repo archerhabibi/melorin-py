@@ -62,7 +62,7 @@ class _Store:
         except (TypeError, ValueError, AttributeError) as exc:
             raise PanelError(ErrorKind.PERMANENT, "upstream_bot: operation_id must be a Melorin order UUID") from exc
 
-    async def _durable_get(self, operation_id: str) -> dict | None:
+    async def _durable_get(self, operation_id: str, username: str) -> dict | None:
         operation_uuid = self._operation_uuid(operation_id)
         if operation_uuid is None:
             return None
@@ -83,7 +83,7 @@ class _Store:
             return None
         if not isinstance(record, dict):
             raise PanelError(ErrorKind.UNKNOWN, "upstream_bot: durable purchase journal is corrupt")
-        if record.get("provider") != "upstream_bot" or record.get("bot") != self.ns:
+        if record.get("provider") != "upstream_bot" or record.get("bot") != self.ns or record.get("username") != username:
             raise PanelError(ErrorKind.UNKNOWN, "upstream_bot: order is already bound to another provider operation")
         data = record.get("state")
         if not isinstance(data, dict):
@@ -107,7 +107,9 @@ class _Store:
                     existing = order.panel_operation_state
                     if existing is not None and not isinstance(existing, dict):
                         raise PanelError(ErrorKind.UNKNOWN, "upstream_bot: durable purchase journal is corrupt")
-                    if existing is not None and (existing.get("provider") != "upstream_bot" or existing.get("bot") != self.ns):
+                    if existing is not None and (
+                        existing.get("provider") != "upstream_bot" or existing.get("bot") != self.ns or existing.get("username") != username
+                    ):
                         raise PanelError(ErrorKind.UNKNOWN, "upstream_bot: order is already bound to another provider operation")
                     order.panel_operation_state = (
                         {
@@ -129,7 +131,17 @@ class _Store:
         # For an order-scoped purchase, PostgreSQL is authoritative. A missing journal means this Order has not
         # started an upstream purchase; do not import a stale Redis mapping left by another order/user retry.
         if operation_id is not None:
-            return await self._durable_get(operation_id)
+            durable = await self._durable_get(operation_id, username)
+            if durable is not None:
+                return durable
+            # Existing accounts are re-seeded from VpnAccount by seed_adapter immediately before renewal.
+            # Permit only that explicitly marked DB-derived mapping as the initial state for a new operation.
+            seeded = _MEM.get(self._k(username))
+            if seeded is not None:
+                data = _decode_mapping(seeded)
+                if data.pop("_seeded_from_account", False):
+                    return data
+            return None
         try:
             r = _redis()
             raw = await r.get(self._k(username)) if r is not None else None
@@ -145,10 +157,12 @@ class _Store:
 
     async def set(self, username: str, data: dict, *, lease: _ChatLock, operation_id: str | None = None) -> None:
         self._check_lease(lease)
-        raw = json.dumps(data, ensure_ascii=False)
+        clean_data = dict(data)
+        clean_data.pop("_seeded_from_account", None)
+        raw = json.dumps(clean_data, ensure_ascii=False)
         # Persist before the Redis/cache write. If Redis is then lost, a retry still sees this state in PostgreSQL.
         if operation_id is not None:
-            await self._durable_set(operation_id, username, data)
+            await self._durable_set(operation_id, username, clean_data)
         await lease._write_state(self._k(username), raw)
         _MEM[self._k(username)] = raw
 
@@ -219,7 +233,15 @@ class _Store:
     def seed(self, username: str, ref: str | None, subscription_url: str | None = None) -> None:
         """Re-seed the in-memory cache from VpnAccount.panel_ref after Redis loss; refresh stale cached values too."""
         if ref:
-            _MEM[self._k(username)] = json.dumps({"status": "active", "ref": ref, "subscription_url": subscription_url}, ensure_ascii=False)
+            _MEM[self._k(username)] = json.dumps(
+                {
+                    "status": "active",
+                    "ref": ref,
+                    "subscription_url": subscription_url,
+                    "_seeded_from_account": True,
+                },
+                ensure_ascii=False,
+            )
 
 
 # Redis must compare the owner and delete as one operation: a lease may expire between separate GET and DEL calls.
