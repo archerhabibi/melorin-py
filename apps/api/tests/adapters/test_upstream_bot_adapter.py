@@ -1,4 +1,63 @@
-تاریخ تمدید: {renewed}\n\n🟣 وضعیت: ✅ فعال\n🟡 حجم مصرف شده: 0\n🔴 حجم باقیمانده: 10 گیگ\n📆 تاریخ اتمام: {end}\n\n"
+"""Upstream-bot adapter: parser tests on the real screenshots' texts + a fake parent bot driving the full buy flow."""
+
+import asyncio
+import datetime as dt
+import time
+import uuid
+
+import pytest
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from melorin.core import db
+from melorin.kernel.models.orders import Order
+from melorin.modules.orders.provisioning import _clear_panel_operation_journal
+from tests._db import make_order, make_product, make_store, make_user, open_schema_engine
+
+from melorin.modules.panel_integrations.adapters.base import GB, AccountSpec, ErrorKind, PanelError
+from melorin.modules.panel_integrations.adapters.upstream_bot import UpstreamBotAdapter, parsing, state
+from melorin.modules.panel_integrations.adapters.upstream_bot.chat import Button, Msg
+
+DELIVERY = (
+    "🏷 نام اکانت: eg1_1068\n🔶 نوع اکانت: سرویس اقتصادی حجمی\n🔷 توضیحات: ماهانه 10 گیگ بدون محدودیت کاربر\n"
+    "🟢 تاریخ خرید: 1405/08/02 03:18\n\n🔗 لینک اکانت:\nhttps://eg1.god-ping.monster:8443/sub/ZWcxXzEwNjgsMTc5Mjc5OTMzNgDdGXCyF56m?name=eg1_1068\n\n"
+    "❗ برای کپی لینک روی کلیک کنید و فقط در برنامه Happ وارد کنید ❗"
+)
+CONFIRM = "سرویس انتخابی شما: همه نت ها اقتصادی\nحجم: 10 گیگ\nمدت: 1 ماهه\n\n❗ لطفا دقت کن بعد از زدن تایید خرید، مبلغ 60,000 تومان از حسابت کم خواهم کرد و قابل بازگشت نیست"
+
+
+def test_parse_plan_labels():
+    p = parsing.parse_plan_label("♨️ 10 گیگ یک ماهه 60,000 تومان")
+    assert (p.traffic_gb, p.months, p.price) == (10, 1, 60000)
+    p = parsing.parse_plan_label("♨️ ۱۰۰ گیگ سه ماهه ۳۴۵,۰۰۰ تومان")
+    assert (p.traffic_gb, p.months, p.price) == (100, 3, 345000)
+    assert parsing.parse_plan_label("🔙 برگشت به لیست سرویسها") is None
+
+
+def test_parse_delivery_and_balance():
+    r = parsing.parse_purchase_result(DELIVERY)
+    assert r.name == "eg1_1068" and r.subscription_url.endswith("?name=eg1_1068") and r.subscription_url.startswith("https://eg1.god-ping")
+    assert parsing.parse_purchase_result("خرید تایید شد ✅\nاسم اکانت eg1_1068") is None  # not the delivery message
+    assert parsing.parse_balance("💵 موجودی حساب شما: 505,000 تومان") == 505000
+    assert parsing.confirm_amount(CONFIRM) == 60000 and parsing.is_confirm_prompt(CONFIRM)
+
+
+DETAIL = """🏷 نام اکانت: {name}
+🔶 نوع اکانت: سرویس اقتصادی حجمی
+🔷 توضیحات: 1 ماهه 10 گیگ بدون محدودیت کاربر
+
+🟣 وضعیت: ✅ فعال
+🟡 حجم مصرف شده: {used}
+🔴 حجم باقیمانده: {left} گیگ
+📆 تاریخ اتمام: 1405/09/02 03:51
+
+زمان باقیمانده: 29 روز 23 ساعت و 48 دقیقه"""
+
+
+RENEW_OPTIONS = "تمدید اکانت {name}\nحجم اولیه: 10 گیگ\n\n👇 لطفا حجم تمدید مورد نظرت رو انتخاب کن"
+RENEW_CONFIRM = "تمدید اکانت {name} با حجم اولیه 10 گیگ\n\n❗ لطفا دقت کن بعد از زدن تایید تمدید، مبلغ {shown} تومان از حسابت کم خواهم کرد و قابل بازگشت نیست 😁"
+RENEWED_DETAIL = DETAIL_RENEWED = (
+    "🏷 نام اکانت: {name}\n🔶 نوع اکانت: سرویس اقتصادی حجمی\n🔷 توضیحات: ماهانه 10 گیگ بدون محدودیت کاربر\n"
+    "🟢 تاریخ تمدید: {renewed}\n\n🟣 وضعیت: ✅ فعال\n🟡 حجم مصرف شده: 0\n🔴 حجم باقیمانده: 10 گیگ\n📆 تاریخ اتمام: {end}\n\n"
     "زمان باقیمانده: 30 روز 0 ساعت و 0 دقیقه"
 )
 
