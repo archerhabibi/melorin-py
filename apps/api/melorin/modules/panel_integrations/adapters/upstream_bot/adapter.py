@@ -170,16 +170,19 @@ class UpstreamBotAdapter:
         if cap <= 0:
             raise PanelError(ErrorKind.PERMANENT, "upstream_bot: config.max_price (toman) must be set before automatic purchases")
         # A previous attempt may have bought and timed out: never pay twice for the same Melorin username.
-        known = await self.store.get(spec.username)
+        operation_id = spec.operation_id
+        if operation_id is None:
+            log.warning("upstream_bot: purchase without an order-scoped operation_id uses cache-only recovery")
+        known = await self.store.get(spec.username, operation_id=operation_id)
         if known and known.get("status") == "active":
             return self._account(spec.username, known)
         async with self._lock() as lease:
             # Another attempt may have finished while this one waited for the chat.
-            known = await self.store.get(spec.username)
+            known = await self.store.get(spec.username, operation_id=operation_id)
             if known and known.get("status") == "active":
                 return self._account(spec.username, known)
             if known and known.get("status") == "pending":
-                recovered = await self._recover(spec.username, lease)
+                recovered = await self._recover(spec.username, lease, operation_id=operation_id)
                 if recovered:
                     return recovered
                 raise PanelError(ErrorKind.UNKNOWN, "upstream_bot: a previous purchase may have succeeded; awaiting delivery")
@@ -226,6 +229,7 @@ class UpstreamBotAdapter:
                     "traffic_limit_bytes": int(plan.traffic_gb * GB),
                 },
                 lease=lease,
+                operation_id=operation_id,
             )
             try:
                 await lease.ensure_owned()
@@ -238,12 +242,14 @@ class UpstreamBotAdapter:
                 raise PanelError(ErrorKind.UNKNOWN, "upstream_bot: purchase confirmation outcome unknown; awaiting delivery") from exc
             if not done:
                 if low:
-                    await self.store.delete(spec.username, lease=lease)
+                    await self.store.delete(spec.username, lease=lease, operation_id=operation_id)
                     raise PanelError(ErrorKind.PERMANENT, "upstream_bot: parent bot wallet balance is too low, top it up")
                 raise PanelError(ErrorKind.UNKNOWN, "upstream_bot: purchase confirmed but no delivery message yet")
-            return await self._finish(spec, done, plan, lease)
+            return await self._finish(spec, done, plan, lease, operation_id=operation_id)
 
-    async def _finish(self, spec: AccountSpec, msg: Msg, plan: parsing.PlanButton, lease: _ChatLock) -> PanelAccount:
+    async def _finish(
+        self, spec: AccountSpec, msg: Msg, plan: parsing.PlanButton, lease: _ChatLock, *, operation_id: str | None = None
+    ) -> PanelAccount:
         res = parsing.parse_purchase_result(msg.text)
         res = require(res, "res")
         data = {
@@ -255,12 +261,12 @@ class UpstreamBotAdapter:
             "price": plan.price,
             "bought_at": time.time(),
         }
-        await self.store.set(spec.username, data, lease=lease)
+        await self.store.set(spec.username, data, lease=lease, operation_id=operation_id)
         return self._account(spec.username, data)
 
-    async def _recover(self, username: str, lease: _ChatLock) -> PanelAccount | None:
+    async def _recover(self, username: str, lease: _ChatLock, *, operation_id: str | None = None) -> PanelAccount | None:
         """After a timeout: look for a delivery message that arrived after the pending purchase started."""
-        rec = await self.store.get(username)
+        rec = await self.store.get(username, operation_id=operation_id)
         if not rec or rec.get("status") != "pending":
             return None
         for m in await self._client().recent(20):
@@ -271,15 +277,15 @@ class UpstreamBotAdapter:
             ):
                 res = parsing.parse_purchase_result(m.text)
                 res = require(res, "res")  # the condition above parsed it
-                if await self._name_taken(res.name):
+                if await self._name_taken(res.name, operation_id=operation_id):
                     continue
                 data = {**rec, "status": "active", "ref": res.name, "subscription_url": res.subscription_url, "bought_at": time.time()}
-                await self.store.set(username, data, lease=lease)
+                await self.store.set(username, data, lease=lease, operation_id=operation_id)
                 return self._account(username, data)
         return None
 
-    async def _name_taken(self, upstream_name: str) -> bool:
-        return await self.store.name_taken(upstream_name)
+    async def _name_taken(self, upstream_name: str, *, operation_id: str | None = None) -> bool:
+        return await self.store.name_taken(upstream_name, operation_id=operation_id)
 
     @staticmethod
     def _account(username: str, d: dict) -> PanelAccount:

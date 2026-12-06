@@ -6,13 +6,13 @@
 
 | Measurement | Value |
 |---|---|
-| Alembic head | `0001_initial_baseline` |
-| Migrations | 1 |
+| Alembic head | `0002_upstream_bot_ops` |
+| Migrations | 2 |
 | ORM tables | 83 |
 | API operations | 453 |
 | API paths | 402 |
-| Test files / test functions (static count) | 316 / 2695 |
-| Coverage | not measured here (CI writes `apps/api/coverage.xml`; run `pytest --cov=melorin --cov-report=xml`) |
+| Test files / test functions (static count) | 316 / 2704 |
+| Coverage | 91.0 % statements, 80.9 % branches (from `apps/api/coverage.xml`) |
 | Documents: repo root / `docs/` / `docs/history/` (tests only) | 6 / 24 / 0 |
 
 Where things live: requirements and design `docs/01`-`docs/17` (13-17 are design records; 12 and 15 were merged into `DECISIONS.md` and `14`); route list `docs/API.md`;

@@ -28,6 +28,17 @@ from melorin.domain.account_name import clean_custom_name
 log = logging.getLogger("melorin.provisioning")
 
 
+async def _clear_panel_operation_journal(session: AsyncSession, order: Order) -> None:
+    """Clear the external-operation journal without losing a concurrent independent-session write.
+
+    Upstream-bot writes this JSON via a short-lived session while this provisioning session deliberately holds a
+    previously loaded Order instance. Refresh this one attribute before clearing it so SQLAlchemy observes the
+    committed journal value and actually emits the NULL update in the account-completion transaction.
+    """
+    await session.refresh(order, attribute_names=["panel_operation_state"])
+    order.panel_operation_state = None
+
+
 async def _record_bundle_sale(session, order, panel_id):
     if not order.bundle_id or order.kind in ("renewal", "test"):
         return  # renewals reuse an account; test accounts never consume a group's sales quota
@@ -298,7 +309,15 @@ async def _provision_with_adapter(
             session.add(account)
             await session.flush()
             pa = await adapter.create_account(
-                AccountSpec(account.username, expire, traffic, product.max_devices, order.number, owner=owner)
+                AccountSpec(
+                    account.username,
+                    expire,
+                    traffic,
+                    product.max_devices,
+                    order.number,
+                    owner=owner,
+                    operation_id=str(order.id),
+                )
             )
     except PanelError as e:
         attempt.status, attempt.error_kind, attempt.error, attempt.finished_at = ("failed", e.kind, e.message, utcnow())
@@ -350,6 +369,7 @@ async def _provision_with_adapter(
                 order.vpn_account_id = account.id
                 order.status, order.completed_at = OrderStatus.COMPLETED, utcnow()
                 order.last_error, order.needs_review = None, False
+                await _clear_panel_operation_journal(session, order)
                 await events.emit(
                     session,
                     events.ORDER_COMPLETED,
@@ -390,6 +410,7 @@ async def _provision_with_adapter(
     attempt.vpn_account_id, attempt.status, attempt.finished_at = account.id, "succeeded", utcnow()
     order.vpn_account_id, order.status, order.completed_at = account.id, OrderStatus.COMPLETED, utcnow()
     order.last_error, order.needs_review = None, False
+    await _clear_panel_operation_journal(session, order)
     await _record_bundle_sale(session, order, panel.id)
     audit.record(
         session,
