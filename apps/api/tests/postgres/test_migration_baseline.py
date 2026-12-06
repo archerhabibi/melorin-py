@@ -25,9 +25,12 @@ ADMIN_URL = os.environ.get("TEST_PG_ADMIN_URL")
 pytestmark = [pytest.mark.integration, pytest.mark.skipif(not ADMIN_URL, reason="TEST_PG_ADMIN_URL not set")]
 
 
-def test_single_baseline_revision_exists():
+def test_baseline_and_forward_revision_chain_exists():
     versions = sorted(p.name for p in (API / "alembic" / "versions").glob("*.py"))
-    assert versions == ["0001_initial_baseline.py"]
+    assert versions == ["0001_initial_baseline.py", "0002_upstream_bot_operation_state.py"]
+    migration = (API / "alembic" / "versions" / "0002_upstream_bot_operation_state.py").read_text()
+    assert 'revision = "0002_upstream_bot_ops"' in migration
+    assert 'down_revision = "0001_initial_baseline"' in migration
 
 
 def _alembic(url: str, *args: str) -> None:
