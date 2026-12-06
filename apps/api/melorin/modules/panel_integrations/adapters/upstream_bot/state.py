@@ -73,13 +73,14 @@ class _Store:
 
     async def name_taken(self, upstream_name: str) -> bool:
         """Is this upstream account name already mapped to a Melorin username?"""
+        prefix = f"upstream_bot:{self.ns}:acc:"
+        if any(_decode_mapping(v).get("ref") == upstream_name for k, v in _MEM.items() if k.startswith(prefix)):
+            return True
         try:
             r = _redis()
             if r is None:
-                return any(
-                    _decode_mapping(v).get("ref") == upstream_name for k, v in _MEM.items() if k.startswith(f"upstream_bot:{self.ns}:acc:")
-                )
-            async for k in r.scan_iter(f"upstream_bot:{self.ns}:acc:*"):
+                return False
+            async for k in r.scan_iter(f"{prefix}*"):
                 raw = await r.get(k)
                 if raw is not None and _decode_mapping(raw).get("ref") == upstream_name:
                     return True

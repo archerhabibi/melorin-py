@@ -677,6 +677,13 @@ Existing IRR records are not rewritten. A migration or financial reconciliation
 is required before changing any existing Store currency. Provider sandbox
 verification is still required before release.
 
+### I67: مالیات عملیاتی، صف تطبیق و انتشار امن / Financial reconciliation and release gates
+
+- **Before:** payment inquiry selected a fixed prefix of the oldest pending rows and filtered exponential backoff in Python; a large backlog could starve newer due payments. The daily ledger audit inspected only the first 100 rows per category, without a pagination path. Worker logs could contain financial findings without a Prometheus alert.
+- **Problem:** a successful scheduled job did not prove that the entire outstanding financial queue had been inspected or that findings reached the operator.
+- **Action:** persist `next_at` in payment reconciliation metadata and filter due rows in SQL; expose durable backlog gauges and alerts from the worker metrics endpoint; add stable ordered pagination to ledger audit and consume every page in the daily job. Align the upstream-bot local fallback scan with `get()`. Require release tags to point to a main-ancestry commit with a successful CI push run for that exact SHA.
+- **After:** regression tests cover backoff starvation, Redis-flush local mapping consistency, and ledger audit pagination beyond 100 rows. CI remains the authority for test status; provider and production evidence remain separate.
+
 ## منابع و ارجاع‌ها / References
 
 - کد و تست‌های مرتبط در `apps/` و `scripts/`؛ سند فهرست: [00](00-DOCUMENTATION-INDEX.md).
