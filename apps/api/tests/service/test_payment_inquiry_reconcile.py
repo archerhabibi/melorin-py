@@ -152,7 +152,6 @@ async def test_due_newer_payment_is_not_starved_by_older_payment_in_backoff(gw):
             "reconciliation": {
                 "last_at": (dt.datetime.now(dt.UTC) - dt.timedelta(minutes=1)).isoformat(),
                 "count": 4,
-                "next_at": (dt.datetime.now(dt.UTC) + dt.timedelta(hours=1)).isoformat(),
             },
         }
         await s.commit()

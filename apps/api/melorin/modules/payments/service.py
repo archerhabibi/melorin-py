@@ -3,7 +3,7 @@ import json
 import logging
 import uuid
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -687,6 +687,16 @@ async def reconcile_pending_gateway_payments(session: AsyncSession, *, limit: in
     # due payments behind a large backlog of older rows still inside exponential backoff. Missing next_at is
     # treated as due so rows written before this field existed remain eligible.
     next_at = Payment.meta["reconciliation"]["next_at"].as_string()
+    last_at = Payment.meta["reconciliation"]["last_at"].as_string()
+    count = Payment.meta["reconciliation"]["count"].as_integer()
+    # Backward compatibility: old rows have last_at/count but no next_at. Translate their existing
+    # exponential backoff into SQL predicates, otherwise the same oldest legacy rows could occupy every batch.
+    legacy_due = [and_(next_at.is_(None), last_at.is_(None))]
+    for attempts in range(6):
+        wait = min(RECON_BACKOFF_BASE * (2**attempts), RECON_BACKOFF_MAX)
+        count_match = or_(count.is_(None), count <= 0) if attempts == 0 else count == attempts
+        legacy_due.append(and_(next_at.is_(None), count_match, last_at <= (now - wait).isoformat()))
+    legacy_due.append(and_(next_at.is_(None), count >= 6, last_at <= (now - RECON_BACKOFF_MAX).isoformat()))
     ids = (
         await session.scalars(
             select(Payment.id)
@@ -694,7 +704,7 @@ async def reconcile_pending_gateway_payments(session: AsyncSession, *, limit: in
                 Payment.status == P.PENDING,
                 Payment.external_ref.is_not(None),
                 Payment.created_at < now - RECON_MIN_AGE,
-                or_(next_at.is_(None), next_at <= now.isoformat()),
+                or_(next_at <= now.isoformat(), *legacy_due),
             )
             .order_by(Payment.created_at, Payment.id)
             .limit(limit)
