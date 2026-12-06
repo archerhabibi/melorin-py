@@ -3,7 +3,7 @@
 ## Decisions
 | Date | Decision | By |
 |---|---|---|
-| 2026-12-06 | INT-015: upstream-bot new purchases and paid renewals now write pending/result state to the order-scoped PostgreSQL journal before/after provider confirmation; Redis is cache/lock only. Migration 0002_upstream_bot_ops; PostgreSQL restart/Redis-flush tests cover no-duplicate recovery. | AI-04 |
+| 2026-12-06 | INT-015: upstream-bot purchases and paid renewals use the order-scoped PostgreSQL journal; retry reuses the journaled account username, unresolved orders cannot switch providers, and paid purchases go to review, not auto-refund. Redis is cache/lock only. Migration 0002_upstream_bot_ops; PostgreSQL restart/Redis-flush tests cover no-duplicate recovery. | AI-04 |
 | 2026-12-06 | OPS-004: release workflow now triggers on v*, enforces canonical vX.Y.Z, requires a main-ancestry commit and a successful completed CI push run for the exact tag SHA. | AI-07 |
 | 2026-12-06 | PR #225 (92d01b7) carries financial queue/ledger/alerts, upstream-bot operation durability and release provenance hardening. Local full suite, focused PostgreSQL, migration, integration, mypy, lint, guards and secret scan pass; GitHub CI for this exact head is still running. No merge, release or production deploy was performed. | AI-00 |
 | 2026-11-29 | Pre-release architecture review added at `audit/PRELAUNCH-ARCHITECTURE-REVIEW.fa.md`; license selection is intentionally deferred by the owner. CI's stable `quality` context aggregates backend, PostgreSQL and browser lanes and passed on PR #217. | AI-00 |

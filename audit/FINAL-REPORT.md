@@ -97,4 +97,4 @@ The 2026-11-26 report above remains the historical result of the original 46-PR 
 - Off-host restore drill 46453660091 skipped because its offsite storage/identity secrets were missing. A real isolated restore from an offsite archive remains open.
 - Deploy pre-check run 47086060908 failed on an SSH host-key mismatch. Verify the remote fingerprint independently before updating DEPLOY_KNOWN_HOSTS; do not disable strict host checking.
 - License selection remains an owner decision; privacy policy and terms must be verified before SaaS go-live.
-- No merge, tag/release, production deploy or production data migration was performed.
+- The last provisioning retry-safety follow-up adds two integration regressions; the 29-test provisioning service module passes locally. GitHub CI for the updated source head must still complete before merge. No merge, tag/release, production deploy or production data migration was performed.

@@ -7,6 +7,7 @@ import secrets
 import uuid
 
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from melorin.core import audit, events, flags, settings_store
@@ -54,6 +55,35 @@ async def _record_bundle_sale(session, order, panel_id):
 
 def username(order: Order) -> str:
     return f"m_{order.number.lower()}_{secrets.token_hex(2)}"
+
+
+def _upstream_bot_journal_username(order: Order) -> str | None:
+    """Keep the provider username stable across retries of one journaled upstream-bot purchase."""
+    journal = order.panel_operation_state
+    if not isinstance(journal, dict) or journal.get("provider") != "upstream_bot":
+        return None
+    value = journal.get("username")
+    if not isinstance(value, str) or not value or len(value) > 64:
+        return None
+    return value
+
+
+async def _upstream_bot_purchase_uncertain(session: AsyncSession, order: Order, adapter) -> bool:
+    """Unknown first-purchase outcomes with a durable provider journal must never auto-refund the customer."""
+    if order.kind == "renewal" or getattr(adapter, "kind", None) != "upstream_bot":
+        return False
+    try:
+        # The adapter writes the operation journal in its own short-lived session.
+        await session.refresh(order, attribute_names=["panel_operation_state"])
+    except SQLAlchemyError:
+        # If we cannot determine whether a provider operation was armed, fail closed to manual reconciliation.
+        log.warning("cannot refresh upstream-bot purchase journal order=%s; holding for review", order.id, exc_info=True)
+        return True
+    journal = order.panel_operation_state
+    if not isinstance(journal, dict) or journal.get("provider") != "upstream_bot":
+        return False
+    state = journal.get("state")
+    return isinstance(state, dict) and state.get("status") in {"pending", "active"}
 
 
 async def enqueue(session: AsyncSession, order: Order, *, delay: float = 0) -> None:
@@ -257,6 +287,22 @@ async def _provision_with_adapter(
     adapter,
 ) -> str:
     """Use one adapter for the complete attempt, including any uncertain-outcome reconciliation."""
+    if order.panel_operation_state is not None:
+        journal = order.panel_operation_state
+        if (
+            not isinstance(journal, dict)
+            or journal.get("provider") != "upstream_bot"
+            or panel.kind != "upstream_bot"
+            or getattr(adapter, "kind", None) != "upstream_bot"
+        ):
+            message = "an unresolved upstream-bot operation is bound to this order; provider allocation cannot change safely"
+            attempt.status, attempt.error_kind, attempt.error, attempt.finished_at = (
+                "failed",
+                ErrorKind.UNKNOWN,
+                message,
+                utcnow(),
+            )
+            return await _needs_review(session, order, message)
     if account:
         seed_adapter(adapter, account)
     now = utcnow()
@@ -282,7 +328,10 @@ async def _provision_with_adapter(
             expire = utcnow() + dt.timedelta(days=product.duration_days)
             traffic = product.traffic_gb * 1024**3 if product.traffic_gb else 0
             bundle = await session.get(Bundle, order.bundle_id) if order.bundle_id else None
-            if bundle and bundle.naming_mode == "custom" and order.requested_account_name:
+            journal_username = _upstream_bot_journal_username(order) if panel.kind == "upstream_bot" else None
+            if journal_username:
+                generated_name = journal_username
+            elif bundle and bundle.naming_mode == "custom" and order.requested_account_name:
                 generated_name = f"{clean_custom_name(order.requested_account_name)}_{order.number}"
             elif bundle:
                 prefix = re.sub(r"[^A-Za-z0-9]", "", panel.name)[:4] or "Pnl"
@@ -384,14 +433,18 @@ async def _provision_with_adapter(
                 )
                 await session.commit()
                 return "completed_after_reconcile"
-        # Paid bot renewals can have an unknown external charge even when a later attempt is transient.
-        # Exhausted retries go to review rather than refunding an operation that may still land.
-        return await _fail(session, order, e.message, account=account, hold_for_review=paid_bot_renewal)
+        # Paid bot renewals and journaled first purchases can have an unknown external charge even when a later
+        # attempt is transient. Exhausted retries go to review rather than refunding an operation that may still land.
+        hold_for_review = paid_bot_renewal or (
+            e.kind == ErrorKind.UNKNOWN and await _upstream_bot_purchase_uncertain(session, order, adapter)
+        )
+        return await _fail(session, order, e.message, account=account, hold_for_review=hold_for_review)
     except Exception as e:
         log.warning("provisioning failed unexpectedly order=%s", order.id, exc_info=True)
         attempt.status = "failed"
         attempt.error_kind, attempt.error, attempt.finished_at = ErrorKind.UNKNOWN, str(e), utcnow()
-        return await _fail(session, order, str(e), account=account, hold_for_review=paid_bot_renewal)
+        hold_for_review = paid_bot_renewal or await _upstream_bot_purchase_uncertain(session, order, adapter)
+        return await _fail(session, order, str(e), account=account, hold_for_review=hold_for_review)
 
     account.server_id, account.panel_id, account.panel_ref = server.id, panel.id, pa.ref
     if order.kind != "renewal" and account.placement is not None and account.placement.get("remote_ref") is None:
