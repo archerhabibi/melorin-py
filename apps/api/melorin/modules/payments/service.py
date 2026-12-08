@@ -870,7 +870,6 @@ async def handle_callback(session: AsyncSession, provider: str, params: dict) ->
         # R-04: a gateway timeout / non-JSON answer must not turn the customer's return trip into a generic 500. Nothing was
         # decided, so the payment stays pending (the reconciliation sweep verifies it later) and the customer lands on its page.
         log.warning("payment callback verification failed payment=%s provider=%s error=%s", pid_, provider, type(exc).__name__)
-        await session.rollback()
         session.add(PaymentAttempt(payment_id=pid_, action="callback", result="error", data={"error": type(exc).__name__}))
         await session.commit()
         return p
@@ -906,7 +905,8 @@ async def handle_callback(session: AsyncSession, provider: str, params: dict) ->
         return await mark_succeeded(session, pid_)
     except AppError as exc:
         if exc.code == "INVALID_PAYMENT_STATE":
-            await session.rollback()  # release the row lock ``mark_succeeded`` took before refusing
+            # ``mark_succeeded`` only read/locked the row before refusing, so nothing is pending. No rollback here: it would expire
+            # every object the caller still holds (the helper re-locks the row inside the same transaction, which cannot self-block).
             await _flag_paid_but_not_credited(session, pid_, provider_ref=res.external_ref)
         raise
 
@@ -919,12 +919,12 @@ async def _flag_paid_but_not_credited(session: AsyncSession, payment_id: uuid.UU
     Idempotent (one flag, one notice per payment); a refunded payment is a plain replay and is not flagged."""
     p = await session.get(Payment, payment_id, with_for_update=True, populate_existing=True)
     if p is None or p.status not in (P.FAILED, P.CANCELLED):
-        await session.rollback()
+        await session.commit()  # nothing to write; ends the transaction (releases the row lock) without expiring caller objects
         return
     st = _recon_state(p)
     reason = f"paid_at_gateway_while_{p.status}"
     if st.get("needs_review") and st.get("reason") == reason:
-        await session.rollback()
+        await session.commit()
         return
     st.update(needs_review=True, reason=reason)
     p.meta = {**(p.meta or {}), "reconciliation": st}
