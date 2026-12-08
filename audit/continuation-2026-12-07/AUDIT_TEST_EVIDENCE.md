@@ -35,7 +35,15 @@ The 3 failures in A and E were the same contract tests and are **not** an applic
 | Targeted payment tests on SQLite and PostgreSQL | 133 passed + 2 skipped / 57 passed |
 | Caddy, real image v2.11 + stub upstream | see `AUDIT_FINDINGS.md` R-05/R-06/R-09: blocked paths 404 on all three blocks, `/api/v1/admin/*` 404 except on the admin domain |
 
-Only the two tests affected by the last commit were re-run after it; a full A/E re-run at `35513bc` was not repeated (the commit changed one line of a test list).
+Only the two tests affected by the last commit were re-run on my host after it. The full GitHub Actions workflow `CI` was then run by GitHub on the pushed commits:
+
+| Commit | `quality` | `quality-suite` | `postgres-lane` | `web-e2e` (Playwright) |
+|---|---|---|---|---|
+| `10d2f1d` (first fix) | failure | failure | failure | not read |
+| `2246edb` (payment fix) | failure | failure | failure | success |
+| `35513bc` (policy test pinned) | **success** | **success** | **success** | **success** |
+
+For `2246edb` the failing test in the log is the messaging-policy test described above. For `10d2f1d` I did not read the CI log; on my host it had the two payment tests broken by the `session.rollback()` (fixed in `2246edb`). The documentation commit changes no code.
 
 ### Frontends (`node:22-alpine`, `npm ci --include=dev --ignore-scripts`)
 | App | lint | typecheck | format:check | tests | build | npm audit (prod high / dev critical) |
@@ -56,13 +64,13 @@ Caveat: my wrapper script did not capture the exit code of each npm step (it pri
 ## 3. Not run
 | Item | Why |
 |---|---|
-| Playwright E2E (`web-e2e`) | not run; needs the full stack plus browsers |
+| Playwright E2E on my host | not run here; it passed in GitHub Actions (`web-e2e`, table above), against the CI stack with mock providers |
 | `scripts/test_matrix.py unit`, `scripts/check_coverage_floors.py`, `check_bundle_budget.py`, `check_web_lockfiles.py` | not run separately (the unit lanes A/E already cover the tests) |
 | Installer on a clean host, TLS issuance, Telegram bots, Prometheus/Alertmanager delivery | the host is shared with an unrelated PasarGuard stack; a clean staging host is needed |
 | Real Zarinpal / Sanaei / PasarGuard / Telegram / S3 / Google | need credentials and sandboxes |
 | S3 restore drill | needs a bucket |
 | `shellcheck`, `pip-audit` | not installed / not run |
-| GitHub Actions status | not read |
+| GitHub Actions status for `main` and other branches | only this branch's runs were read |
 
 ## 4. Subagents
 Four read-only review agents were started twice and were cut off by the account's usage limit; **their coverage is zero**. Every finding comes from my own reading and the runs above.

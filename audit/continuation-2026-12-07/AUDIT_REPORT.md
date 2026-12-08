@@ -6,7 +6,7 @@ Result: **CONDITIONAL GO.** Nine findings (R-01..R-09): 2 × P2, 5 × P3, 2 × P
 No P0/P1 defect was found in the code that was read or run. One unconfirmed item outside the repo (X-01, an authentication-less MCP connector) needs the owner.
 
 Runtime evidence: about 3,500 backend tests on SQLite and PostgreSQL, integration lane, Telegram bots, `alembic upgrade head` + `alembic check`, mypy (401 files), the repo's guard scripts, deploy/restore/backup shell tests,
-and both frontends (lint, typecheck, format, 702 tests, build, npm audit). The first full run after my changes had one failure, a pinned-set test that did not know the new notice kind; it is fixed and re-run.
+and both frontends (lint, typecheck, format, 702 tests, build, npm audit). The first full run after my changes had one failure, a pinned-set test that did not know the new notice kind; it is fixed and re-run. GitHub Actions `CI` is fully green on the branch at `35513bc` (including the Playwright `web-e2e` job).
 
 Not proven: real payment provider, clean-host install, TLS issuance, backup + restore with S3, E2E in a browser, deploy pipeline. These are the conditions for a public GO.
 

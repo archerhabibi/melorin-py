@@ -9,7 +9,7 @@ and I found no unresolved P0/P1 defect in what I read or ran. It is **not** a GO
 ## Criteria vs evidence
 | Criterion | Evidence | Status |
 |---|---|---|
-| Functional correctness | lanes A, B, C, D, E green after the fixes (only a one-line test-list update was needed); mypy clean; 518 + 184 frontend tests | met (level 3) |
+| Functional correctness | lanes A, B, C, D, E green after the fixes (only a one-line test-list update was needed); mypy clean; 518 + 184 frontend tests; GitHub Actions `CI` fully green at `35513bc` (`quality`, `quality-suite`, `postgres-lane`, `web-e2e`) | met (level 3, mock providers) |
 | Security | auth/ledger/compose design read and sound; R-05/R-06/R-09 fixed and proved against real Caddy; R-02 fixed in tree; R-03 documented; X-01 unconfirmed | partial |
 | Financial consistency | idempotent ledger + DB triggers; PostgreSQL concurrency lane green; R-01 now visible to admins (rule unchanged); no real-gateway run | partial |
 | Tenant isolation | `StoreContext`/channel binding read; the suite covers it; admin/reseller routers not fully reviewed by me | partial |
@@ -23,7 +23,7 @@ and I found no unresolved P0/P1 defect in what I read or ran. It is **not** a GO
 ## Conditions before a public GO
 1. Review and merge the audit branch (owner decision). No tag exists; installs track moving `main`, so create the first tag only after step 2.
 2. On a **clean staging host**: run the installer, issue TLS for the real domains, make one real Zarinpal sandbox payment, provision one panel account, run one backup + restore (include S3 if used).
-   Run the Playwright E2E (`web-e2e`) there.
+   Re-run the Playwright E2E there against the real domains (in CI it passes with mock providers).
 3. Fix the deploy workflow target/secrets so its SSH pre-check passes, and make `postgres-lane` and `web-e2e` required checks next to `quality`.
 4. Owner confirmations: X-01 (the connector endpoint needs a secret or IP restriction); **revoke the GitHub token that was pasted in chat**; decide whether git history must be rewritten for R-02.
 5. Triage the Dependabot PRs (majors) and the 2 low alerts.
