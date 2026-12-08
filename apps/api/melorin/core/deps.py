@@ -82,7 +82,7 @@ async def require_admin(session: Session, user: User = Depends(current_user)) ->
         raise Forbidden()
     if not user.totp_enabled:
         raise AppError("ADMIN_2FA_REQUIRED", "فعال‌سازی احراز هویت دومرحله‌ای برای ادمین الزامی است.", 403)
-    if user.allowed_ips and client_ip.get() not in user.allowed_ips:
+    if user.allowed_ips and not ip_allowed(client_ip.get(), user.allowed_ips):  # R-07: same CIDR-aware rule as the global list
         raise AppError("IP_NOT_ALLOWED", "دسترسی از این IP مجاز نیست.", 403)
     # Optional global allowlist, configured in the admin panel (Settings -> Integrations). OFF by default.
     access = await integrations.get_admin_access(session)
@@ -97,7 +97,13 @@ def ip_allowed(ip: str | None, networks: list[str]) -> bool:
         addr = ipaddress.ip_address(ip or "")
     except ValueError:
         return False
-    return any(addr in ipaddress.ip_network(n, strict=False) for n in networks)
+    for n in networks:
+        try:
+            if addr in ipaddress.ip_network(n, strict=False):
+                return True
+        except ValueError:
+            continue  # a malformed stored entry allows nobody and must not turn the request into a 500
+    return False
 
 
 async def admin_area_guard(
