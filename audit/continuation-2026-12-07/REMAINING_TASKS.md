@@ -1,0 +1,24 @@
+# REMAINING_TASKS (as of 2026-12-08)
+
+Order: blockers first. `[x]` done on the audit branch, `[ ]` open.
+
+## Evidence and release (blockers)
+- [x] Backend suite on SQLite and PostgreSQL, integration lane, Telegram bots, migrations, mypy, guards, deploy/restore/backup shell tests, both frontends (see `AUDIT_TEST_EVIDENCE.md`).
+- [ ] Clean-host staging: installer, TLS, Playwright E2E, one real Zarinpal sandbox payment, one panel provisioning, one backup + restore (+ S3 if used).
+- [ ] Deploy workflow: configure the target/secrets so the SSH pre-check passes; make `postgres-lane` and `web-e2e` required checks.
+- [ ] Merge the audit branch after review; create the first release tag (installs track `main` until then).
+- [ ] Owner: confirm X-01; **revoke the GitHub token pasted in chat**; decide about rewriting git history (R-02); triage Dependabot (about 30 PRs, 2 low alerts) and stale branches.
+
+## Code and config
+- [x] R-01 flag + audit + admin notice for a gateway-paid but closed payment (rule unchanged).
+- [ ] R-01 follow-up (product decision): re-check FAILED/CANCELLED payments younger than the authority lifetime in reconciliation; verify Zarinpal's post-verify semantics against its live docs.
+- [x] R-02 placeholders in `docs/18`.
+- [ ] R-03 per-user token epoch / session id check in `auth_session` (schema/API change; currently documented as a 15-minute window).
+- [x] R-04 callback verification errors keep the payment pending.
+- [x] R-05, R-06, R-09 Caddy blocks (`handle @blocked_ops`, admin API only on the admin domain).
+- [x] R-07 per-admin allowlist accepts CIDR.
+- [x] R-08 `web_file` no longer depends on the checkout directory name.
+- [ ] Consider a CI check that probes the rendered Caddyfile (real Caddy + stub upstream) so a dead directive cannot come back; today only text-pinning contract tests exist and they passed while the directive was dead.
+
+## Review coverage still missing
+- [ ] `modules/admin`, `modules/reseller`, `modules/wallet`, `modules/orders`, `modules/identity` routes, `panel_integrations` adapters, `worker/`, Telegram bots, frontends beyond lint/tests/grep. Tests pass there, but I did not review the code.

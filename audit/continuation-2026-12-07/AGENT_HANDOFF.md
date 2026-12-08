@@ -1,0 +1,30 @@
+# AGENT_HANDOFF — Melorin (sessions of 2026-12-07/08)
+
+## Inherited
+Public repo `archerhabibi/melorin-py`, `main` @ `2acf283`, unreleased. An earlier audit program (`audit/`, `BUG-REGISTRY.md`) and `TODO.md` claim most findings are fixed.
+
+## What was done
+1. Static audit (first session), then a real runtime baseline on a disposable host: full CI lanes, migrations, guards, frontends (`AUDIT_TEST_EVIDENCE.md`).
+2. Fixes on the new branch `audit/pre-release-fixes-2026-12-07` (never `main`): R-01 (visibility), R-02, R-04, R-05, R-06, R-07, R-08, R-09; R-03 documented (`AUDIT_FINDINGS.md`).
+3. Changed files: `modules/payments/service.py`, `domain/messaging_policy.py`, `core/deps.py`, `infra/Caddyfile`, `docs/12-…`, `docs/18-…`, and tests (`tests/service/test_payments_service_db.py`, `tests/unit/test_admin_ip_allowlist.py`,
+   `tests/unit/test_source_helper_paths.py` (new), `tests/unit/test_messaging_policy.py`, `tests/_source.py`). No test was deleted or weakened; one pinned set was extended with the new notice kind.
+4. Not done on purpose: merge, tag, release, deploy, history rewrite, business-rule or schema change.
+
+## Constraints that still apply
+- Do not force-push or rewrite history; do not touch `main`; no tag or release without the owner's explicit go.
+- A GitHub token was pasted in chat. It was **not used** (the session's own push credentials were) and not written anywhere. The owner should revoke it.
+- The runtime host was a disposable test server. Disposable resources I created: containers `melorin-audit-pg`, `melorin-audit-redis`, compose project `melorinaudit`, directory `/opt/melorin-audit/`. Remove only those.
+
+## Pitfalls found
+- `session.rollback()` expires every object the caller holds even with `expire_on_commit=False` (it caused `MissingGreenlet` in the first R-01 patch).
+- Caddy runs `handle` before `respond`; a bare `respond @matcher` next to a catch-all `handle` never executes.
+- A test that pins an exact set (`test_messaging_policy`) must be extended when a new kind is added; run it with the notice tests.
+- Launching a background process from the MCP `run_command` can hang the call until its timeout; use `systemd-run --no-block` and poll the logs.
+
+## Exact next task
+1. Review and merge the branch (owner), then staging on a clean host per `RELEASE_READINESS.md` conditions 2-3.
+2. Read the modules listed under "Review coverage still missing" in `REMAINING_TASKS.md`.
+3. Decide R-01 follow-up (re-check FAILED payments) and R-03 (token epoch).
+
+## Key locations
+Payments callback `apps/api/melorin/modules/payments/service.py` (`handle_callback`, `_flag_paid_but_not_credited`); auth `core/deps.py`; tokens `core/security.py`; proxy `infra/Caddyfile`; notice routing `domain/messaging_policy.py`.

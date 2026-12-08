@@ -1,0 +1,85 @@
+# AUDIT_FINDINGS — Melorin pre-release audit (2026-12-07/08)
+
+Base: `main` @ `2acf283`. Fixes are on branch `audit/pre-release-fixes-2026-12-07` (not merged, no tag, no release).
+Method: static reading, then a real runtime baseline on a disposable Linux host (venv, PostgreSQL 16, Redis 7, real Caddy image).
+"Verified" below says how: *test* = an automated test that I ran, *real Caddy* = probed with the pinned image, *reading* = code reading only.
+
+Priority scale: P0 critical security/data-loss/financial integrity, P1 production blocker, P2 important, P3 minor, P4 optional.
+
+## Status overview
+| ID | Prio | Title | Status | Verified by |
+|---|---|---|---|---|
+| R-01 | P2 | Gateway-paid payment that is already FAILED/CANCELLED ended silently | **Mitigated** (visibility); business rule unchanged | test (SQLite + PostgreSQL) |
+| R-02 | P2 | Owner/production identifiers in public docs | **Fixed in tree**; values stay in git history | grep (0 left in tracked files) |
+| R-03 | P3 | Access tokens cannot be revoked before expiry (<= 15 min) | **Documented only** | reading |
+| R-04 | P3 | Gateway timeout/non-JSON during the callback became HTTP 500 | **Fixed** | test (SQLite + PostgreSQL) |
+| R-05 | P3 | Admin API reachable on store and reseller hostnames | **Fixed** (Caddy) | real Caddy |
+| R-06 | P4 | `/api/v1/tls/ask` publicly reachable | **Fixed** (Caddy) | real Caddy |
+| R-07 | P4 | Per-admin `allowed_ips` exact-match only | **Fixed** (CIDR, malformed entries ignored) | test |
+| R-08 | P3 | Test helper `web_file` depended on the checkout directory name | **Fixed** | test |
+| R-09 | P3 | Caddy `respond @blocked_ops 404` never executed (dead directive) | **Fixed** | real Caddy |
+| X-01 | unconfirmed | Authentication-less MCP connector on a host | **Open, downgraded**; owner must confirm | — |
+
+## Fixed or mitigated
+
+### R-01 · P2 · Late gateway success for a closed payment was silent
+- Where: `apps/api/melorin/modules/payments/service.py` (`handle_callback`, new `_flag_paid_but_not_credited`), `domain/messaging_policy.py`.
+- Problem: a FAILED/CANCELLED payment whose authority is later paid is verified by the gateway, then `mark_succeeded` refuses it (HTTP 409, no credit).
+  Nothing told anybody, and the reconciliation sweep only looks at PENDING.
+- Change: the refusal and the zero credit are **unchanged** (an existing test pins "no credit + 409"; I did not change a business rule).
+  Added: `meta.reconciliation.needs_review` with reason `paid_at_gateway_while_<status>`, an audit row `payment.paid_at_gateway_not_credited`, and exactly one admin notice
+  (`payment_paid_not_credited`, dedup key per payment). A repeat callback adds nothing. A REFUNDED payment is a plain replay and is not flagged. An admin can still credit it with `mark_succeeded(actor_type="admin")`.
+- Bug found in my own first version by the existing test: a `session.rollback()` expired the caller's objects (`MissingGreenlet`). Removed; the helper re-locks inside the same transaction.
+- Tests: 3 new tests in `tests/service/test_payments_service_db.py`; the existing pinning test is untouched and passes.
+- Left open: extending reconciliation to FAILED/CANCELLED payments is a product decision, and Zarinpal's post-verify semantics were not checked against its live docs.
+
+### R-02 · P2 · Identifiers committed in public docs
+- `docs/18-OPERATIONS-DEPLOYMENT-DR.md`: production domains, owner e-mail and Telegram ID replaced by placeholders (`example.com`, `owner@example.com`, `<ADMIN_TELEGRAM_ID>`).
+- Git history still contains the old values. Rewriting history was not done (not authorized, and it would break forks and PR links). Decision for the owner.
+
+### R-04 · P3 · Callback verification error -> HTTP 500
+- `handle_callback` now catches non-`AppError` exceptions from `adapter.verify_callback`, logs the exception type only, stores a `PaymentAttempt(result="error")`,
+  leaves the payment PENDING (the reconciliation sweep checks it later) and returns normally so the customer still lands on the status page.
+- Test: `test_gateway_error_during_callback_verification_keeps_the_payment_pending` (a retry then succeeds exactly once).
+
+### R-05 / R-06 / R-09 · Caddy
+- Root cause (R-09): Caddy runs `handle` before `respond`; the catch-all `handle` always matches, so a top-level `respond @blocked_ops 404` never ran. Observed against the pinned image: `/metrics`, `/docs`, `/api/v1/internal/*`, `/api/v1/tls/ask` reached the upstream.
+- Real exposure was limited by app-level checks (`/metrics` needs the bearer token outside dev, docs are disabled outside dev, `/internal/*` needs a shared secret and rejects forwarded requests), so this was lost defense in depth, not an open door.
+- Fix: `handle @blocked_ops { respond 404 }` as the first handle in all three site blocks; `/api/v1/admin` and `/api/v1/admin/*` also return 404 on the store and reseller blocks (R-05); `/api/v1/tls/ask` is blocked for visitors (R-06).
+  Caddy's own `on_demand_tls ask` and the reseller `forward_auth` call `api:8000` directly and are not affected (by config reading).
+- Verification with real Caddy v2.11 and a stub upstream: main block 404 for the 8 blocked paths, 200 for `/`, `/health/live`, `/api/v1/health`; admin block 404 for the ops paths but 200 for `/api/v1/admin/auth/login`;
+  reseller block (test copy that differs only in the site address, because on-demand TLS needs public DNS/ACME) behaves like the main block.
+  The pinning contract tests still pass.
+
+### R-07 · P4 · Per-admin `allowed_ips`
+- `core/deps.py::ip_allowed` accepts exact IPs and CIDR (IPv4/IPv6); malformed entries are skipped (allow nobody) instead of raising a 500. Parametrised tests added in `tests/unit/test_admin_ip_allowlist.py`.
+
+### R-08 · P3 · Path-dependent test helper
+- `tests/_source.py::web_file` located the repo root by the first `src` path component, so a checkout under a directory named `src` made 3 contract tests fail in the A and E lanes (found because my first server clone was named `src`). It now anchors on `admin-web`. Tests added in `tests/unit/test_source_helper_paths.py`.
+
+## Documented only
+### R-03 · P3 · Access tokens are valid until expiry
+- `jti` is minted but never checked; refresh tokens are revoked correctly. Window: `jwt_access_ttl_seconds` (default 900 s). A note was added to `docs/12-SECURITY-AUTHORIZATION.md`. A per-user token epoch would close it; that is a schema/API change, so it was not done silently.
+
+## Open items outside the code
+### X-01 · unconfirmed · Authentication-less MCP connector
+- Earlier wording overstated this. Facts: `ListConnectors` reported the connector as authless; the process listening on `0.0.0.0:8000` on that host is PasarGuard, not the MCP service;
+  the MCP service listens on `127.0.0.1:8008` and its tool text mentions an MCP token. So it is probably fronted by an authenticated tunnel, but that was **not verified**.
+- Action for the owner: confirm that the public endpoint requires a secret or an IP restriction.
+
+### Release blockers carried over (not re-verified)
+- Deploy workflow fails at the SSH pre-check (no production target/secrets).
+- No run against real Zarinpal, Sanaei, PasarGuard, Telegram, S3 or Google; all integration tests use fakes.
+- S3/off-site restore drill has no evidence.
+- `postgres-lane` and `web-e2e` are not required checks (only `quality`).
+- About 30 open Dependabot PRs (including majors); GitHub reports 2 low alerts on the default branch.
+- No release tag; installs track moving `main`.
+
+## Reviewed and found sound
+Auth/session/2FA/channel binding, scrypt + JWT claims + TOTP replay, rate limiting and proxy trust, PasarGuard webhook, `/internal/*`, Zarinpal adapter checks, ledger triggers/constraints,
+compose hardening, pinned CI actions, uninstall guards, no `dangerouslySetInnerHTML` or token in `localStorage`. Details unchanged from the first pass.
+Alembic: `upgrade head` and `alembic check` pass (models match the single baseline migration).
+
+## Coverage limits
+Review agents died twice on the account's usage limit (coverage zero). Not fully read: admin, reseller, wallet, orders, identity routes, panel adapters, worker, Telegram bots, frontends beyond grep.
+The test suite covers many of them (see `AUDIT_TEST_EVIDENCE.md`), but passing tests are not a review.

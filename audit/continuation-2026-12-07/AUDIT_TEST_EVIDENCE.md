@@ -1,0 +1,71 @@
+# AUDIT_TEST_EVIDENCE — what was actually run (2026-12-07/08)
+
+Levels: 1 Implemented · 2 Static-tested · 3 Runtime-tested · 4 Production-evidenced.
+Environment: a disposable Linux host (4 GB), Python venv with the repo's requirements, PostgreSQL 16 and Redis 7 containers on loopback, Docker, real Caddy image, `node:22-alpine`.
+Commands mirror `.github/workflows/ci.yml`. Counts are copied from the logs; nothing here is a claim from the previous agent.
+
+## 1. Baseline on `main` @ `2acf283` (before any change)
+| Lane | Result |
+|---|---|
+| ruff check / ruff format --check / lint-imports | pass |
+| A unit on PostgreSQL (`-m "not integration"`, cov >= 75) | 3 failed, 3436 passed, 56 skipped |
+| B SQLite http + service | 1247 passed, 1 skipped |
+| C integration (Redis + PG, mock providers) | 14 passed, 2 skipped |
+| D telegram-main / telegram-reseller | 130 passed / 7 passed |
+| E PostgreSQL lane | 3 failed, 3486 passed, 6 skipped (31 min) |
+| G alembic `upgrade head` and `alembic check` | pass; "No new upgrade operations detected" |
+
+The 3 failures in A and E were the same contract tests and are **not** an application defect: `tests/_source.py::web_file` found the repo root by the first `src` path component and my first checkout lived in a directory named `src` (R-08). With the directory renamed, they passed.
+
+## 2. After the fixes (branch `audit/pre-release-fixes-2026-12-07`, head `35513bc`)
+| Check | Result |
+|---|---|
+| ruff check, ruff format --check, lint-imports | pass |
+| A unit on PostgreSQL (first run, head `2246edb`) | 1 failed, 3451 passed, 56 skipped; the 1 failure was `test_messaging_policy::test_the_admin_dm_set_is_exactly_the_very_important_kinds`, which pins the exact admin-DM kinds and did not know the new `payment_paid_not_credited` kind. Fixed by adding it to the pinned set (it is the policy's own definition of a DM-worthy event) |
+| B SQLite http + service | pass (no failure) |
+| C integration | pass |
+| D telegram main + reseller | pass |
+| E PostgreSQL lane (first run, head `2246edb`) | 1 failed (the same test), 3501 passed, 6 skipped |
+| Re-run at head `35513bc`: messaging policy + admin notice routing + payments service | 80 passed |
+| G alembic upgrade + check | pass |
+| mypy (`--config-file pyproject.toml`) | Success: no issues found in 401 source files |
+| `gen_docs.py --check` | passed (head `0001_initial_baseline`, 453 operations) |
+| `verify_runtime`, `check_secrets.sh`, `check_frontend_contracts`, `check_release_matrix`, `check_g001_g010`, `check_quality_config`, `check_ops_p0`, `gen_api_client --check`, `compileall` | all exit 0 |
+| `test_deploy.sh`, `test_restore_drill.sh`, `test_backup_retention.sh` | all exit 0 |
+| Targeted payment tests on SQLite and PostgreSQL | 133 passed + 2 skipped / 57 passed |
+| Caddy, real image v2.11 + stub upstream | see `AUDIT_FINDINGS.md` R-05/R-06/R-09: blocked paths 404 on all three blocks, `/api/v1/admin/*` 404 except on the admin domain |
+
+Only the two tests affected by the last commit were re-run after it; a full A/E re-run at `35513bc` was not repeated (the commit changed one line of a test list).
+
+### Frontends (`node:22-alpine`, `npm ci --include=dev --ignore-scripts`)
+| App | lint | typecheck | format:check | tests | build | npm audit (prod high / dev critical) |
+|---|---|---|---|---|---|---|
+| admin-web | no findings | no errors | clean | 64 files, 518 passed | built | exit 0 / exit 0 |
+| store-web | no findings | no errors | clean | 29 files, 184 passed | built | exit 0 / exit 0 |
+
+Caveat: my wrapper script did not capture the exit code of each npm step (it printed `?`); the verdicts above come from the printed output (no ESLint/tsc errors, "All matched files use Prettier code style", vitest summaries, "built in ..."). `npm audit` exits were captured and are 0.
+
+### Compose smoke (external-proxy mode, own project name, loopback ports)
+`docker compose -p <own project> -f docker-compose.yml -f docker-compose.external.yml up -d --build postgres redis migrate api worker store_web admin_web`, development env, generated throw-away secrets, API/web on `127.0.0.1` only.
+- Images built from the branch; `migrate` ran `0001_initial_baseline`; api, worker, postgres, redis, store_web and admin_web all reported `healthy`.
+- `GET /health/live` 200, `/health/ready` 200 (`database ok`, `redis ok`, `worker ok`, `outbox_pending 0`), store web 200, admin web 200, 0 errors/tracebacks in the API log. (`/docs` and `/openapi.json` answered 200 because the smoke ran in `development`; they are disabled outside it.)
+- Bootstrap: `python -m melorin.cli bootstrap` needs a real-looking e-mail domain, a password of at least 24 characters and a TOTP secret (the `.env.example` placeholder e-mail is not accepted by design). The installer does this step.
+- Admin flow: wrong password -> 401 `INVALID_CREDENTIALS`; right password without code -> 401 `TOTP_REQUIRED`; password + TOTP -> 200 with tokens; `/api/v1/admin/dashboard` and `/api/v1/admin/stores` -> 200; the same admin route without a token -> 401.
+- Teardown removed only this project's containers, volumes, network and the three `:local` images. Not covered: Caddy in front, TLS, Telegram bots, Prometheus/Alertmanager, backup container, the installer script.
+
+## 3. Not run
+| Item | Why |
+|---|---|
+| Playwright E2E (`web-e2e`) | not run; needs the full stack plus browsers |
+| `scripts/test_matrix.py unit`, `scripts/check_coverage_floors.py`, `check_bundle_budget.py`, `check_web_lockfiles.py` | not run separately (the unit lanes A/E already cover the tests) |
+| Installer on a clean host, TLS issuance, Telegram bots, Prometheus/Alertmanager delivery | the host is shared with an unrelated PasarGuard stack; a clean staging host is needed |
+| Real Zarinpal / Sanaei / PasarGuard / Telegram / S3 / Google | need credentials and sandboxes |
+| S3 restore drill | needs a bucket |
+| `shellcheck`, `pip-audit` | not installed / not run |
+| GitHub Actions status | not read |
+
+## 4. Subagents
+Four read-only review agents were started twice and were cut off by the account's usage limit; **their coverage is zero**. Every finding comes from my own reading and the runs above.
+
+## 5. Not claimed
+Statements in `TODO.md` and `audit/FINAL-REPORT.md` ("e2e smoke ALL PASSED", "load probe 74 rps", ...) were not reproduced.

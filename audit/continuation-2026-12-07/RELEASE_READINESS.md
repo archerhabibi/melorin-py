@@ -1,0 +1,32 @@
+# RELEASE_READINESS — Melorin
+
+## Decision: CONDITIONAL GO (2026-12-08, branch `audit/pre-release-fixes-2026-12-07`, base `2acf283`)
+
+Meaning: the code on this branch has real runtime evidence (about 3,500 backend tests on SQLite and PostgreSQL, mypy, migrations, guards, both frontends)
+and I found no unresolved P0/P1 defect in what I read or ran. It is **not** a GO for a public launch of a payment product because four things have no evidence yet
+(real payment provider, clean-host install, backup + restore drill, deploy pipeline). Nothing was merged, tagged, released or deployed by me.
+
+## Criteria vs evidence
+| Criterion | Evidence | Status |
+|---|---|---|
+| Functional correctness | lanes A, B, C, D, E green after the fixes (only a one-line test-list update was needed); mypy clean; 518 + 184 frontend tests | met (level 3) |
+| Security | auth/ledger/compose design read and sound; R-05/R-06/R-09 fixed and proved against real Caddy; R-02 fixed in tree; R-03 documented; X-01 unconfirmed | partial |
+| Financial consistency | idempotent ledger + DB triggers; PostgreSQL concurrency lane green; R-01 now visible to admins (rule unchanged); no real-gateway run | partial |
+| Tenant isolation | `StoreContext`/channel binding read; the suite covers it; admin/reseller routers not fully reviewed by me | partial |
+| Database integrity | `alembic upgrade head` + `alembic check` pass on PostgreSQL 16; single baseline migration | met (level 3) |
+| Reliable external integrations | all tests use fakes; no Zarinpal/Sanaei/PasarGuard/Telegram/S3/Google run | **missing** |
+| Deployment safety | deploy/restore/backup shell tests pass; compose files validate; smoke in `AUDIT_TEST_EVIDENCE.md`; deploy workflow fails at its SSH pre-check; no tag | **blocked** |
+| Backup and restore | `test_restore_drill.sh` and retention tests pass; no S3/off-site drill and no restore from a real backup | missing |
+| Monitoring / operations | config validated by guards; alert delivery never exercised | unproven |
+| Staging verification | none | **missing** |
+
+## Conditions before a public GO
+1. Review and merge the audit branch (owner decision). No tag exists; installs track moving `main`, so create the first tag only after step 2.
+2. On a **clean staging host**: run the installer, issue TLS for the real domains, make one real Zarinpal sandbox payment, provision one panel account, run one backup + restore (include S3 if used).
+   Run the Playwright E2E (`web-e2e`) there.
+3. Fix the deploy workflow target/secrets so its SSH pre-check passes, and make `postgres-lane` and `web-e2e` required checks next to `quality`.
+4. Owner confirmations: X-01 (the connector endpoint needs a secret or IP restriction); **revoke the GitHub token that was pasted in chat**; decide whether git history must be rewritten for R-02.
+5. Triage the Dependabot PRs (majors) and the 2 low alerts.
+
+## Acceptable to ship with a documented risk
+R-03 (a revoked session's access token lives up to 15 minutes), R-01's open follow-up (no automatic re-check of FAILED payments; admins are now alerted instead).
