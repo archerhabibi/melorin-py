@@ -42,6 +42,9 @@ Only the two tests affected by the last commit were re-run on my host after it. 
 | `10d2f1d` (first fix) | failure | failure | failure | not read |
 | `2246edb` (payment fix) | failure | failure | failure | success |
 | `35513bc` (policy test pinned) | **success** | **success** | **success** | **success** |
+| `d4053e1` (adds the R-11 fix and test; docs) | **success** | **success** | **success** | **success** |
+
+R-11 (`15e9886`) was also run on my host before pushing: reseller routes + API-key channel tests 64 passed, `ruff format --check` (726 files), `ruff check`, mypy (401 files) clean.
 
 For `2246edb` the failing test in the log is the messaging-policy test described above. For `10d2f1d` I did not read the CI log; on my host it had the two payment tests broken by the `session.rollback()` (fixed in `2246edb`). The documentation commit changes no code.
 
