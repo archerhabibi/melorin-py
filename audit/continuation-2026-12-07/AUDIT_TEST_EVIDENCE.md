@@ -45,6 +45,8 @@ Only the two tests affected by the last commit were re-run on my host after it. 
 | `d4053e1` (adds the R-11 fix and test; docs) | **success** | **success** | **success** | **success** |
 | `593c9a0` (R-12 Event Center area; docs) | **success** | **success** | **success** | **success** |
 
+R-14 (coupon creation race) on my host before pushing: coupon HTTP tests (admin ops, patch/funding, store-scoped) 54 passed; the new test fails without the fix (500 `INTERNAL_ERROR`) and passes with it; `ruff check`, `ruff format --check` and mypy clean on the changed file. The CI result of the R-14 commit is shown in the PR checks, not recorded here (a docs-only commit to record it would start another run).
+
 R-12 (`593c9a0`) on my host before pushing: admin access, remediation, admin-security contract and admin team tests 112 passed; `ruff format --check`, mypy (401 files) and `check_frontend_contracts` clean;
 admin-web in `node:22-alpine` with captured exit codes: lint 0, typecheck 0, format:check 0, tests 0 (64 files, 519 passed).
 

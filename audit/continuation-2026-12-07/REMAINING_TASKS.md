@@ -22,9 +22,11 @@ Order: blockers first. `[x]` done on the audit branch, `[ ]` open.
 
 - [x] R-11 revoked reseller API keys stay revoked.
 - [ ] R-13: require the current password / current TOTP code for `/me/password` and `/me/2fa/setup` when they already exist (admin accounts: only `/auth/admin/password`); change request schemas, regenerate the OpenAPI snapshot, update the store-web dashboard and the pinned test.
+- [x] R-14 admin coupon create: a lost unique-key race is a 409 (done, with test).
 - [x] R-12 Event Center moved to the `infrastructure` area (owner + manager); back end, admin web, docs and tests updated. Optional: make it owner-only (`system`) if managers should not manage alerts.
 - [ ] R-10: apply the outbound policy to the S3 backup endpoint (owner decision because of self-hosted MinIO).
 
 ## Review coverage still missing
 - [x] Second pass (2026-12-09): wallet, orders (create/pay/refund), tickets, Google login, bank-SMS auto-verification, subprocess use. No defect found (see `AUDIT_FINDINGS.md`).
-- [ ] `modules/admin` (except backup S3), `modules/reseller`, `modules/identity` routes other than Google, `panel_integrations` adapters, `worker/`, Telegram bots, frontends beyond lint/tests/grep. Tests pass there, but I did not review the code.
+- [x] Third pass (2026-12-09): identity sign-in, refresh, account, linking and consolidation; admin coupons; payments worker jobs and reconcile sweep; panel egress rules; bot secrets; Telegram id handling. One P4 (R-14) fixed, one design finding (R-13) documented.
+- [ ] Still unread: other `modules/admin` routers, `modules/reseller` beyond API keys and auto-approval, `identity/auto_link.py`, `identity/admin_team.py`, `routes/google_redirect.py`, `panel_integrations` adapters beyond egress, worker jobs other than payments, Telegram bot handlers beyond id handling, frontends beyond lint/tests/grep. Tests pass there, but I did not review the code.
