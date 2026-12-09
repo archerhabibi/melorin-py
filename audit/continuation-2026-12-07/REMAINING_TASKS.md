@@ -20,5 +20,8 @@ Order: blockers first. `[x]` done on the audit branch, `[ ]` open.
 - [x] R-08 `web_file` no longer depends on the checkout directory name.
 - [ ] Consider a CI check that probes the rendered Caddyfile (real Caddy + stub upstream) so a dead directive cannot come back; today only text-pinning contract tests exist and they passed while the directive was dead.
 
+- [ ] R-10: apply the outbound policy to the S3 backup endpoint (owner decision because of self-hosted MinIO).
+
 ## Review coverage still missing
-- [ ] `modules/admin`, `modules/reseller`, `modules/wallet`, `modules/orders`, `modules/identity` routes, `panel_integrations` adapters, `worker/`, Telegram bots, frontends beyond lint/tests/grep. Tests pass there, but I did not review the code.
+- [x] Second pass (2026-12-09): wallet, orders (create/pay/refund), tickets, Google login, bank-SMS auto-verification, subprocess use. No defect found (see `AUDIT_FINDINGS.md`).
+- [ ] `modules/admin` (except backup S3), `modules/reseller`, `modules/identity` routes other than Google, `panel_integrations` adapters, `worker/`, Telegram bots, frontends beyond lint/tests/grep. Tests pass there, but I did not review the code.

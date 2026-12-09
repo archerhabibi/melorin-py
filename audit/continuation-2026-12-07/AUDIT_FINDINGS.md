@@ -18,6 +18,7 @@ Priority scale: P0 critical security/data-loss/financial integrity, P1 productio
 | R-07 | P4 | Per-admin `allowed_ips` exact-match only | **Fixed** (CIDR, malformed entries ignored) | test |
 | R-08 | P3 | Test helper `web_file` depended on the checkout directory name | **Fixed** | test |
 | R-09 | P3 | Caddy `respond @blocked_ops 404` never executed (dead directive) | **Fixed** | real Caddy |
+| R-10 | P4 | Admin-set S3 backup endpoint is not checked by the outbound policy | **Documented only** | reading |
 | X-01 | unconfirmed | Authentication-less MCP connector on a host | **Open, downgraded**; owner must confirm | — |
 
 ## Fixed or mitigated
@@ -61,6 +62,11 @@ Priority scale: P0 critical security/data-loss/financial integrity, P1 productio
 ### R-03 · P3 · Access tokens are valid until expiry
 - `jti` is minted but never checked; refresh tokens are revoked correctly. Window: `jwt_access_ttl_seconds` (default 900 s). A note was added to `docs/12-SECURITY-AUTHORIZATION.md`. A per-user token epoch would close it; that is a schema/API change, so it was not done silently.
 
+### R-10 · P4 · S3 backup endpoint is not validated
+- `modules/admin/integrations/backup_s3.py` + `core/integrations.py::rclone_env` pass the admin-entered `endpoint` straight to `rclone`, and `POST /backup-s3/test` returns the last 300 characters of rclone's stderr.
+  The OCR base URL goes through the outbound policy (V-021); this one does not. Only an admin can set it, so impact is a compromised or malicious admin probing internal addresses (SSRF-like). Arguments are passed as a list (no shell) and the remote is addressed as `melorins3:`, so there is no command or option injection.
+- Suggested change: apply the same outbound check to the S3 endpoint (allow private addresses only through an explicit setting for self-hosted MinIO). Not done: it can break legitimate MinIO setups, so it needs an owner decision.
+
 ## Open items outside the code
 ### X-01 · unconfirmed · Authentication-less MCP connector
 - Earlier wording overstated this. Facts: `ListConnectors` reported the connector as authless; the process listening on `0.0.0.0:8000` on that host is PasarGuard, not the MCP service;
@@ -80,6 +86,12 @@ Auth/session/2FA/channel binding, scrypt + JWT claims + TOTP replay, rate limiti
 compose hardening, pinned CI actions, uninstall guards, no `dangerouslySetInnerHTML` or token in `localStorage`. Details unchanged from the first pass.
 Alembic: `upgrade head` and `alembic check` pass (models match the single baseline migration).
 
+Read in a second pass (2026-12-09), no defect found: wallet service and router (append-only ledger, row-locked posting, idempotency keys), order creation, wallet payment and refund
+(single transaction, savepoint-guarded idempotency, request-identity check against key reuse, reseller debt limit under row lock, compensating reversals),
+tickets router (customer reaches only own tickets of the session's store), Google login/link (signature, issuer, audience, exp/iat, nonce cookie, `email_verified`, conflicts become reviews instead of merges),
+bank-SMS auto-verification (hashed token with constant-time compare and one generic error, sender/account filters, fingerprint dedup, locked SMS+payment link, unique-candidate rule),
+subprocess use (`rclone`, `tesseract`: argument lists, no shell). Pattern greps over `melorin/` for `verify=False`, `shell=True`, `pickle`, `yaml.load`, `eval`, f-string SQL, `float` money and non-`secrets` randomness found nothing outside a mock adapter.
+
 ## Coverage limits
-Review agents died twice on the account's usage limit (coverage zero). Not fully read: admin, reseller, wallet, orders, identity routes, panel adapters, worker, Telegram bots, frontends beyond grep.
+Review agents died twice on the account's usage limit (coverage zero). Still not fully read: admin routers (except backup S3), reseller, identity routes other than Google, panel adapters, worker, Telegram bots, frontends beyond grep.
 The test suite covers many of them (see `AUDIT_TEST_EVIDENCE.md`), but passing tests are not a review.

@@ -5,7 +5,7 @@ Public repo `archerhabibi/melorin-py`, `main` @ `2acf283`, unreleased. An earlie
 
 ## What was done
 1. Static audit (first session), then a real runtime baseline on a disposable host: full CI lanes, migrations, guards, frontends (`AUDIT_TEST_EVIDENCE.md`).
-2. Fixes on the new branch `audit/pre-release-fixes-2026-12-07` (never `main`): R-01 (visibility), R-02, R-04, R-05, R-06, R-07, R-08, R-09; R-03 documented (`AUDIT_FINDINGS.md`).
+2. Fixes on the new branch `audit/pre-release-fixes-2026-12-07` (never `main`): R-01 (visibility), R-02, R-04, R-05, R-06, R-07, R-08, R-09; R-03 and R-10 documented only (`AUDIT_FINDINGS.md`). A second review pass (2026-12-09) over wallet, orders, tickets, Google login and bank-SMS found nothing else.
 3. Changed files: `modules/payments/service.py`, `domain/messaging_policy.py`, `core/deps.py`, `infra/Caddyfile`, `docs/12-…`, `docs/18-…`, and tests (`tests/service/test_payments_service_db.py`, `tests/unit/test_admin_ip_allowlist.py`,
    `tests/unit/test_source_helper_paths.py` (new), `tests/unit/test_messaging_policy.py`, `tests/_source.py`). No test was deleted or weakened; one pinned set was extended with the new notice kind.
 4. Not done on purpose: merge, tag, release, deploy, history rewrite, business-rule or schema change.
