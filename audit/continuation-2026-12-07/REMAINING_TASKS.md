@@ -20,6 +20,7 @@ Order: blockers first. `[x]` done on the audit branch, `[ ]` open.
 - [x] R-08 `web_file` no longer depends on the checkout directory name.
 - [ ] Consider a CI check that probes the rendered Caddyfile (real Caddy + stub upstream) so a dead directive cannot come back; today only text-pinning contract tests exist and they passed while the directive was dead.
 
+- [x] R-11 revoked reseller API keys stay revoked.
 - [ ] R-10: apply the outbound policy to the S3 backup endpoint (owner decision because of self-hosted MinIO).
 
 ## Review coverage still missing

@@ -19,6 +19,7 @@ Priority scale: P0 critical security/data-loss/financial integrity, P1 productio
 | R-08 | P3 | Test helper `web_file` depended on the checkout directory name | **Fixed** | test |
 | R-09 | P3 | Caddy `respond @blocked_ops 404` never executed (dead directive) | **Fixed** | real Caddy |
 | R-10 | P4 | Admin-set S3 backup endpoint is not checked by the outbound policy | **Documented only** | reading |
+| R-11 | P4 | A revoked reseller API key could be re-activated through the API | **Fixed** | test (SQLite) |
 | X-01 | unconfirmed | Authentication-less MCP connector on a host | **Open, downgraded**; owner must confirm | — |
 
 ## Fixed or mitigated
@@ -55,6 +56,12 @@ Priority scale: P0 critical security/data-loss/financial integrity, P1 productio
 ### R-07 · P4 · Per-admin `allowed_ips`
 - `core/deps.py::ip_allowed` accepts exact IPs and CIDR (IPv4/IPv6); malformed entries are skipped (allow nobody) instead of raising a 500. Parametrised tests added in `tests/unit/test_admin_ip_allowlist.py`.
 
+### R-11 · P4 · Revoked reseller API key could come back
+- `modules/reseller/api_keys.py::set_status`: `POST .../api-credentials/{id}/activate` flipped a `revoked` key to `active` (with the old `revoked_at` still set). `rotate` already treats revocation as final and the store UI hides every action for a revoked key; only the API allowed it.
+  Impact: a leaked key that the owner revoked could be re-enabled by one call (owner session required, so low severity).
+- Change: `activate` and `disable` on a revoked key answer 409 `API_KEY_REVOKED`; `revoke` on a revoked key is an idempotent no-op that keeps the first `revoked_at`. This tightens an inconsistency; the one existing test of the actions (`activate` only after `disable`) is unchanged and passes.
+- Test: `test_a_revoked_api_key_stays_revoked` (also checks the key still gets 401).
+
 ### R-08 · P3 · Path-dependent test helper
 - `tests/_source.py::web_file` located the repo root by the first `src` path component, so a checkout under a directory named `src` made 3 contract tests fail in the A and E lanes (found because my first server clone was named `src`). It now anchors on `admin-web`. Tests added in `tests/unit/test_source_helper_paths.py`.
 
@@ -90,7 +97,7 @@ Read in a second pass (2026-12-09), no defect found: wallet service and router (
 (single transaction, savepoint-guarded idempotency, request-identity check against key reuse, reseller debt limit under row lock, compensating reversals),
 tickets router (customer reaches only own tickets of the session's store), Google login/link (signature, issuer, audience, exp/iat, nonce cookie, `email_verified`, conflicts become reviews instead of merges),
 bank-SMS auto-verification (hashed token with constant-time compare and one generic error, sender/account filters, fingerprint dedup, locked SMS+payment link, unique-candidate rule),
-subprocess use (`rclone`, `tesseract`: argument lists, no shell). Pattern greps over `melorin/` for `verify=False`, `shell=True`, `pickle`, `yaml.load`, `eval`, f-string SQL, `float` money and non-`secrets` randomness found nothing outside a mock adapter.
+subprocess use (`rclone`, `tesseract`: argument lists, no shell), reseller API-key creation/rotation/authentication (hashed keys, scopes, IP allowlist, expiry, store binding; one defect, R-11) and reseller auto-approval guard rails. Pattern greps over `melorin/` for `verify=False`, `shell=True`, `pickle`, `yaml.load`, `eval`, f-string SQL, `float` money and non-`secrets` randomness found nothing outside a mock adapter.
 
 ## Coverage limits
 Review agents died twice on the account's usage limit (coverage zero). Still not fully read: admin routers (except backup S3), reseller, identity routes other than Google, panel adapters, worker, Telegram bots, frontends beyond grep.

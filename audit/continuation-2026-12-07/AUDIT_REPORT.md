@@ -2,7 +2,7 @@
 
 Scope: pre-release audit of `main` @ `2acf283` with runtime verification, fixes on branch `audit/pre-release-fixes-2026-12-07`.
 
-Result: **CONDITIONAL GO.** Ten findings (R-01..R-10): 2 × P2, 5 × P3, 3 × P4. Eight are fixed or mitigated with tests or real-Caddy probes; R-03 and R-10 are documented only.
+Result: **CONDITIONAL GO.** Eleven findings (R-01..R-11): 2 × P2, 5 × P3, 4 × P4. Nine are fixed or mitigated with tests or real-Caddy probes; R-03 and R-10 are documented only.
 No P0/P1 defect was found in the code that was read or run. One unconfirmed item outside the repo (X-01, an authentication-less MCP connector) needs the owner.
 
 Runtime evidence: about 3,500 backend tests on SQLite and PostgreSQL, integration lane, Telegram bots, `alembic upgrade head` + `alembic check`, mypy (401 files), the repo's guard scripts, deploy/restore/backup shell tests,
