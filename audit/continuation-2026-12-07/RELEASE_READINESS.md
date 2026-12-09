@@ -25,7 +25,7 @@ and I found no unresolved P0/P1 defect in what I read or ran. It is **not** a GO
 2. On a **clean staging host**: run the installer, issue TLS for the real domains, make one real Zarinpal sandbox payment, provision one panel account, run one backup + restore (include S3 if used).
    Re-run the Playwright E2E there against the real domains (in CI it passes with mock providers).
 3. Fix the deploy workflow target/secrets so its SSH pre-check passes, and make `postgres-lane` and `web-e2e` required checks next to `quality`.
-4. Owner confirmations: X-01 (the connector endpoint needs a secret or IP restriction); **revoke the GitHub token that was pasted in chat**; decide whether git history must be rewritten for R-02.
+4. Owner confirmations: X-01 (the connector endpoint needs a secret or IP restriction); **revoke the GitHub token that was pasted in chat**; decide whether git history must be rewritten for R-02; decide R-12 (which admin role may change the Event Center) if the team has more than one admin role in use.
 5. Triage the Dependabot PRs (majors) and the 2 low alerts.
 
 ## Acceptable to ship with a documented risk

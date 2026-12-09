@@ -20,6 +20,7 @@ Priority scale: P0 critical security/data-loss/financial integrity, P1 productio
 | R-09 | P3 | Caddy `respond @blocked_ops 404` never executed (dead directive) | **Fixed** | real Caddy |
 | R-10 | P4 | Admin-set S3 backup endpoint is not checked by the outbound policy | **Documented only** | reading |
 | R-11 | P4 | A revoked reseller API key could be re-activated through the API | **Fixed** | test (SQLite) |
+| R-12 | P3 | The `support` role can repoint or delete the admin Event Center (the sink of all admin alerts) | **Documented only** (owner decision) | reading + route map of the live app |
 | X-01 | unconfirmed | Authentication-less MCP connector on a host | **Open, downgraded**; owner must confirm | — |
 
 ## Fixed or mitigated
@@ -74,6 +75,15 @@ Priority scale: P0 critical security/data-loss/financial integrity, P1 productio
   The OCR base URL goes through the outbound policy (V-021); this one does not. Only an admin can set it, so impact is a compromised or malicious admin probing internal addresses (SSRF-like). Arguments are passed as a list (no shell) and the remote is addressed as `melorins3:`, so there is no command or option injection.
 - Suggested change: apply the same outbound check to the S3 endpoint (allow private addresses only through an explicit setting for self-hosted MinIO). Not done: it can break legitimate MinIO setups, so it needs an owner decision.
 
+### R-12 · P3 · Event Center settings are writable by the `support` role
+- Where: `domain/admin_access.py::PATH_RULES` puts `admin/event-center` into the `customers` area (mirrored in `apps/admin-web/src/app/adminAccess.ts`: «مرکز رویداد» -> `customers`). The matrix in `docs/09` gives `support` read+write on `customers`.
+- Effect: `PUT /api/v1/admin/event-center` sets the Telegram group that receives **every admin notice** (payment, ledger, backup, node, reseller application, security-relevant events, the new R-01 notice); `DELETE` removes it; `POST .../provision` and `.../test` make the bot post there.
+  A support agent (customer-care role, no access to payments, infrastructure or settings) could therefore redirect those notices to a chat they control or silence them. Needs a malicious or compromised support account, so P3.
+- I mapped all 245 admin operations of the live app (from its OpenAPI) to areas and read the write operations of `customers`, `support`, `orders` and `resellers`: this is the only one among them that changes where sensitive operational data flows.
+  `/vpn-accounts/{id}/tools/adjust`, `/change-plan` and `/broadcasts` are also `customers` writes, but they are ordinary customer-care actions. `identity/link-conflicts/{id}/review` (approve) is a `customers` write too: it links two persons, while moving wallet money (consolidation) is correctly a `payments`-level write.
+- Not changed: no test pins this area, but the page is deliberately grouped with broadcasts/tickets in the UI and the role matrix is pinned on both sides, so a fix is a coordinated back-end + front-end + docs change and a decision about which role may manage it.
+  Suggested: move `event-center` writes to `infrastructure` (owner + manager) or `system` (owner only, like the Telegram buttons), update `adminAccess.ts` and the matrix in `docs/09`, and add the path to `tests/unit/test_admin_access.py`.
+
 ## Open items outside the code
 ### X-01 · unconfirmed · Authentication-less MCP connector
 - Earlier wording overstated this. Facts: `ListConnectors` reported the connector as authless; the process listening on `0.0.0.0:8000` on that host is PasarGuard, not the MCP service;
@@ -97,7 +107,7 @@ Read in a second pass (2026-12-09), no defect found: wallet service and router (
 (single transaction, savepoint-guarded idempotency, request-identity check against key reuse, reseller debt limit under row lock, compensating reversals),
 tickets router (customer reaches only own tickets of the session's store), Google login/link (signature, issuer, audience, exp/iat, nonce cookie, `email_verified`, conflicts become reviews instead of merges),
 bank-SMS auto-verification (hashed token with constant-time compare and one generic error, sender/account filters, fingerprint dedup, locked SMS+payment link, unique-candidate rule),
-subprocess use (`rclone`, `tesseract`: argument lists, no shell), reseller API-key creation/rotation/authentication (hashed keys, scopes, IP allowlist, expiry, store binding; one defect, R-11) and reseller auto-approval guard rails. Pattern greps over `melorin/` for `verify=False`, `shell=True`, `pickle`, `yaml.load`, `eval`, f-string SQL, `float` money and non-`secrets` randomness found nothing outside a mock adapter.
+subprocess use (`rclone`, `tesseract`: argument lists, no shell), reseller API-key creation/rotation/authentication (hashed keys, scopes, IP allowlist, expiry, store binding; one defect, R-11) reseller auto-approval guard rails, and the admin RBAC (`require_admin`, `admin_area_guard`, `admin_access` rule table: fail-closed for unknown paths and roles, customer-channel sessions refused on `/admin/*`, credential changes refused outside the panel session). Pattern greps over `melorin/` for `verify=False`, `shell=True`, `pickle`, `yaml.load`, `eval`, f-string SQL, `float` money and non-`secrets` randomness found nothing outside a mock adapter.
 
 ## Coverage limits
 Review agents died twice on the account's usage limit (coverage zero). Still not fully read: admin routers (except backup S3), reseller, identity routes other than Google, panel adapters, worker, Telegram bots, frontends beyond grep.

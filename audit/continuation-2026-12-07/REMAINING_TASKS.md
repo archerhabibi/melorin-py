@@ -21,6 +21,7 @@ Order: blockers first. `[x]` done on the audit branch, `[ ]` open.
 - [ ] Consider a CI check that probes the rendered Caddyfile (real Caddy + stub upstream) so a dead directive cannot come back; today only text-pinning contract tests exist and they passed while the directive was dead.
 
 - [x] R-11 revoked reseller API keys stay revoked.
+- [ ] R-12 (owner decision): move Event Center writes out of the `customers` area (`infrastructure` or `system`); update `domain/admin_access.py`, `apps/admin-web/src/app/adminAccess.ts`, the matrix in `docs/09`, and pin it in `tests/unit/test_admin_access.py`.
 - [ ] R-10: apply the outbound policy to the S3 backup endpoint (owner decision because of self-hosted MinIO).
 
 ## Review coverage still missing
