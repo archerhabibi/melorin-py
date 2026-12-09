@@ -21,6 +21,7 @@ Priority scale: P0 critical security/data-loss/financial integrity, P1 productio
 | R-10 | P4 | Admin-set S3 backup endpoint is not checked by the outbound policy | **Documented only** | reading |
 | R-11 | P4 | A revoked reseller API key could be re-activated through the API | **Fixed** | test (SQLite) |
 | R-12 | P3 | The `support` role can repoint or delete the admin Event Center (the sink of all admin alerts) | **Fixed** (moved to the `infrastructure` area) | test (SQLite) + admin-web tests + route map of the live app |
+| R-13 | P3 | Password and 2FA can be replaced with the access token alone (no proof of the current password or code) | **Documented only** (contradicts a pinned test; needs an API change) | reading + existing tests |
 | X-01 | unconfirmed | Authentication-less MCP connector on a host | **Open, downgraded**; owner must confirm | — |
 
 ## Fixed or mitigated
@@ -86,6 +87,14 @@ Priority scale: P0 critical security/data-loss/financial integrity, P1 productio
 - Tests: `test_the_event_center_is_an_operator_screen_support_can_neither_read_nor_redirect_it` and three new rows in the area table (`tests/unit/test_admin_access.py`); a new case in `apps/admin-web/tests/nav-role-matrix.test.js`.
   Behaviour change to be aware of: a support agent who used the Event Center screen now gets 403 / no menu entry.
 
+### R-13 · P3 · Credential changes need no re-authentication
+- Where: `modules/identity/routes/account.py`: `POST /me/password` (`set_password`), `POST /me/2fa/setup` and `/me/2fa/enable`. Their only guard is `CredentialUser`, which refuses an admin account's *customer* session but lets the **admin panel session** through.
+- Effect: anyone holding a valid access token of an admin panel session (<= 15 min, kept in memory by the panel) can set a new password without the current one and replace the TOTP secret (`/2fa/setup` already disables the old factor), then log in later with credentials they chose.
+  That makes a short-lived stolen token a permanent account takeover, and `POST /auth/admin/password` (which does require the current password, rechecks the IP allowlist and locks the row) is bypassed by `/me/password`. With R-03 (no revocation) the token cannot be killed in the meantime.
+  The same applies to a customer: `/me/password` replaces an existing password without proof, and `/2fa/setup` resets an enabled second factor. Prerequisite is a stolen access token (the panel keeps tokens out of `localStorage`, CSP is strict), hence P3.
+- Why not fixed: `test_the_admin_panel_session_can_still_change_its_own_credentials` pins "panel session changes the password with just the token -> 200", and the proper fix changes request schemas (`SetPassword.current_password`, `/2fa/setup` current code), the OpenAPI snapshot and the store-web dashboard.
+- Suggested change: when the account already has a password / enabled TOTP, require the current one (the building blocks exist in `account_linking/reauth.py`: `method_for`, password / e-mail-code / TOTP proofs); for admin accounts make `/auth/admin/password` the only way and refuse `/me/password`; update that test to the stricter rule.
+
 ## Open items outside the code
 ### X-01 · unconfirmed · Authentication-less MCP connector
 - Earlier wording overstated this. Facts: `ListConnectors` reported the connector as authless; the process listening on `0.0.0.0:8000` on that host is PasarGuard, not the MCP service;
@@ -112,5 +121,5 @@ bank-SMS auto-verification (hashed token with constant-time compare and one gene
 subprocess use (`rclone`, `tesseract`: argument lists, no shell), reseller API-key creation/rotation/authentication (hashed keys, scopes, IP allowlist, expiry, store binding; one defect, R-11) reseller auto-approval guard rails, and the admin RBAC (`require_admin`, `admin_area_guard`, `admin_access` rule table: fail-closed for unknown paths and roles, customer-channel sessions refused on `/admin/*`, credential changes refused outside the panel session). Pattern greps over `melorin/` for `verify=False`, `shell=True`, `pickle`, `yaml.load`, `eval`, f-string SQL, `float` money and non-`secrets` randomness found nothing outside a mock adapter.
 
 ## Coverage limits
-Review agents died twice on the account's usage limit (coverage zero). Still not fully read: admin routers (except backup S3), reseller, identity routes other than Google, panel adapters, worker, Telegram bots, frontends beyond grep.
+Review agents died twice on the account's usage limit (coverage zero). Still not fully read: admin routers (except backup S3 and the access rules), reseller, identity (sign-in and account routes now read; `service.py`, linking and consolidation not), panel adapters, worker, Telegram bots, frontends beyond grep.
 The test suite covers many of them (see `AUDIT_TEST_EVIDENCE.md`), but passing tests are not a review.

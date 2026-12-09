@@ -21,6 +21,7 @@ Order: blockers first. `[x]` done on the audit branch, `[ ]` open.
 - [ ] Consider a CI check that probes the rendered Caddyfile (real Caddy + stub upstream) so a dead directive cannot come back; today only text-pinning contract tests exist and they passed while the directive was dead.
 
 - [x] R-11 revoked reseller API keys stay revoked.
+- [ ] R-13: require the current password / current TOTP code for `/me/password` and `/me/2fa/setup` when they already exist (admin accounts: only `/auth/admin/password`); change request schemas, regenerate the OpenAPI snapshot, update the store-web dashboard and the pinned test.
 - [x] R-12 Event Center moved to the `infrastructure` area (owner + manager); back end, admin web, docs and tests updated. Optional: make it owner-only (`system`) if managers should not manage alerts.
 - [ ] R-10: apply the outbound policy to the S3 backup endpoint (owner decision because of self-hosted MinIO).
 

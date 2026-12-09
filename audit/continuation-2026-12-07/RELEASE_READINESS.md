@@ -29,4 +29,4 @@ and I found no unresolved P0/P1 defect in what I read or ran. It is **not** a GO
 5. Triage the Dependabot PRs (majors) and the 2 low alerts.
 
 ## Acceptable to ship with a documented risk
-R-03 (a revoked session's access token lives up to 15 minutes), R-01's open follow-up (no automatic re-check of FAILED payments; admins are now alerted instead).
+R-03 (a revoked session's access token lives up to 15 minutes) together with R-13 (password/2FA can be replaced with that token alone: a stolen admin token becomes a lasting takeover; mitigated by in-memory token storage and strict CSP, and the first fix to schedule), R-01's open follow-up (no automatic re-check of FAILED payments; admins are now alerted instead).
