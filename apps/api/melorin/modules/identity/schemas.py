@@ -155,6 +155,11 @@ class LinkCodeOut(BaseModel):
     telegram_deeplink: str | None = None
 
 
+class TotpSetupIn(BaseModel):
+    # the CURRENT authenticator code; required only to replace an enabled second factor
+    code: str | None = Field(default=None, max_length=32)
+
+
 class TotpSetupOut(BaseModel):
     secret: str
     otpauth_url: str

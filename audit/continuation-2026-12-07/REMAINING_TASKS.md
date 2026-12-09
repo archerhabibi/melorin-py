@@ -21,13 +21,14 @@ Order: blockers first. `[x]` done on the audit branch, `[ ]` open.
 - [ ] Consider a CI check that probes the rendered Caddyfile (real Caddy + stub upstream) so a dead directive cannot come back; today only text-pinning contract tests exist and they passed while the directive was dead.
 
 - [x] R-11 revoked reseller API keys stay revoked.
-- [ ] R-13: require the current password / current TOTP code for `/me/password` and `/me/2fa/setup` when they already exist (admin accounts: only `/auth/admin/password`); change request schemas, regenerate the OpenAPI snapshot, update the store-web dashboard and the pinned test.
+- [x] R-13 (2FA half): replacing an armed second factor needs the current code (`/me/2fa/setup`, optional body), throttled, with tests; OpenAPI snapshot, api-client types and `docs/STATUS.md` regenerated.
+- [ ] R-13 (password half): require the current password in `/me/password` when one exists and refuse it for admin accounts (their path is `/auth/admin/password`); changes `SetPassword`, the store-web dashboard and the pinned test `test_the_admin_panel_session_can_still_change_its_own_credentials`, so it needs the owner's go.
 - [x] R-14 admin coupon create: a lost unique-key race is a 409 (done, with test).
 - [x] R-12 Event Center moved to the `infrastructure` area (owner + manager); back end, admin web, docs and tests updated. Optional: make it owner-only (`system`) if managers should not manage alerts.
 - [ ] R-10: apply the outbound policy to the S3 backup endpoint (owner decision because of self-hosted MinIO).
 
 ## Review coverage still missing
 - [x] Second pass (2026-12-09): wallet, orders (create/pay/refund), tickets, Google login, bank-SMS auto-verification, subprocess use. No defect found (see `AUDIT_FINDINGS.md`).
-- [x] Third pass (2026-12-09): identity sign-in, refresh, account, linking and consolidation; admin coupons; payments worker jobs and reconcile sweep; panel egress rules; bot secrets; Telegram id handling. One P4 (R-14) fixed, one design finding (R-13) documented.
+- [x] Third pass (2026-12-09): identity sign-in, refresh, account, linking and consolidation; admin coupons; payments worker jobs and reconcile sweep; panel egress rules; bot secrets; Telegram id handling. One P4 (R-14) fixed, one design finding (R-13) found (mitigated afterwards).
 - [x] Fourth pass (2026-12-09): `identity/admin_team.py`, `identity/auto_link.py`, `routes/google_redirect.py`, worker `jobs_accounts.py` and `retention.py`. No defect; two theoretical races noted in `AUDIT_FINDINGS.md`.
 - [ ] Still unread: other `modules/admin` routers, `modules/reseller` beyond API keys and auto-approval, `panel_integrations` adapters beyond egress, worker jobs other than payments, accounts and retention, Telegram bot handlers beyond id handling, frontends beyond lint/tests/grep. Tests pass there, but I did not review the code.

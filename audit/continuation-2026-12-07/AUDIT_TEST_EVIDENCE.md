@@ -47,6 +47,8 @@ Only the two tests affected by the last commit were re-run on my host after it. 
 
 R-14 (coupon creation race) on my host before pushing: coupon HTTP tests (admin ops, patch/funding, store-scoped) 54 passed; the new test fails without the fix (500 `INTERNAL_ERROR`) and passes with it; `ruff check`, `ruff format --check` and mypy clean on the changed file. The CI result of the R-14 commit is shown in the PR checks, not recorded here (a docs-only commit to record it would start another run).
 
+R-13 (2FA re-key) on my host before pushing: identity-account and admin-sealed-session tests 29 passed; the three new tests fail without the fix (setup answered 200) and pass with it; `tests/http tests/unit tests/service` run to the end with exit 0 (`-x`); `ruff format --check melorin tests alembic` (726 files) and `ruff check` clean; `lint-imports` 8 contracts kept; mypy on `modules/identity` clean; `gen_api_client --check`, `gen_docs --check`, `check_frontend_contracts` (9) pass; `packages/api-client` typecheck and tests (10) pass in `node:22-alpine`. The CI result of this commit is shown in the PR checks.
+
 R-12 (`593c9a0`) on my host before pushing: admin access, remediation, admin-security contract and admin team tests 112 passed; `ruff format --check`, mypy (401 files) and `check_frontend_contracts` clean;
 admin-web in `node:22-alpine` with captured exit codes: lint 0, typecheck 0, format:check 0, tests 0 (64 files, 519 passed).
 

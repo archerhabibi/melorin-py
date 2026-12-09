@@ -10939,6 +10939,11 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** TotpSetupIn */
+        TotpSetupIn: {
+            /** Code */
+            code?: string | null;
+        };
         /** TotpSetupOut */
         TotpSetupOut: {
             /** Otpauth Url */
@@ -20136,7 +20141,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TotpSetupIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -20145,6 +20154,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TotpSetupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -2,7 +2,7 @@
 
 Scope: pre-release audit of `main` @ `2acf283` with runtime verification, fixes on branch `audit/pre-release-fixes-2026-12-07`.
 
-Result: **CONDITIONAL GO.** Fourteen findings (R-01..R-14): 2 × P2, 7 × P3, 5 × P4. Eleven are fixed or mitigated with tests or real-Caddy probes; R-03, R-10 and R-13 are documented only (R-03 and R-13 together turn a stolen 15-minute access token into a lasting account takeover, so they are the first thing to close after launch).
+Result: **CONDITIONAL GO.** Fourteen findings (R-01..R-14): 2 × P2, 7 × P3, 5 × P4. Twelve are fixed or mitigated with tests or real-Caddy probes; R-03 and R-10 are documented only. R-13 is mitigated: replacing an armed second factor now needs the current code, so a stolen 15-minute token can no longer become a lasting takeover; changing the password with the token alone remains (pinned by an existing test) and is listed as the next hardening step.
 No P0/P1 defect was found in the code that was read or run. One unconfirmed item outside the repo (X-01, an authentication-less MCP connector) needs the owner.
 
 Runtime evidence: about 3,500 backend tests on SQLite and PostgreSQL, integration lane, Telegram bots, `alembic upgrade head` + `alembic check`, mypy (401 files), the repo's guard scripts, deploy/restore/backup shell tests,

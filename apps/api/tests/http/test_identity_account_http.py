@@ -288,6 +288,47 @@ async def test_totp_enable_without_a_prior_setup_is_rejected():
         assert r.status_code == 400 and _err(r) == "TOTP_INVALID"
 
 
+async def test_replacing_an_armed_second_factor_needs_a_fresh_current_code():
+    """R-13: a bearer token alone must not swap the authenticator (that would make a stolen token a lasting takeover)."""
+    import time
+
+    from melorin.core.crypto import decrypt
+
+    async with api_client() as (c, maker, _):
+        a = await _site_login(c, maker)
+        secret = (await c.post(f"{ME}/2fa/setup", headers=a["headers"])).json()["secret"]  # first enrolment: nothing to prove yet
+        step = int(time.time()) // 30
+        assert (await c.post(f"{ME}/2fa/enable", json={"code": _totp(secret, step)}, headers=a["headers"])).status_code == 200
+
+        # no code, a wrong code, and the code that was just used (replay) are all refused and change nothing
+        for payload in (None, {"code": "000000"}, {"code": _totp(secret, step)}):
+            r = await c.post(f"{ME}/2fa/setup", json=payload, headers=a["headers"])
+            assert r.status_code == 401 and _err(r) == "REAUTH_REQUIRED", (payload, r.text)
+            async with maker() as s:
+                row = await s.get(User, a["user"].id)
+                assert row.totp_enabled is True and decrypt(row.totp_secret_enc) == secret
+
+        # the holder of the authenticator can replace it: the next code is accepted, the new seed is armed only by /2fa/enable
+        ok = await c.post(f"{ME}/2fa/setup", json={"code": _totp(secret, step + 1)}, headers=a["headers"])
+        assert ok.status_code == 200 and ok.json()["secret"] != secret
+        async with maker() as s:
+            row = await s.get(User, a["user"].id)
+            assert row.totp_enabled is False and decrypt(row.totp_secret_enc) == ok.json()["secret"]
+
+
+async def test_guessing_the_current_code_to_replace_the_second_factor_is_throttled():
+    import time
+
+    async with api_client() as (c, maker, _):
+        a = await _site_login(c, maker)
+        secret = (await c.post(f"{ME}/2fa/setup", headers=a["headers"])).json()["secret"]
+        assert (
+            await c.post(f"{ME}/2fa/enable", json={"code": _totp(secret, int(time.time()) // 30)}, headers=a["headers"])
+        ).status_code == 200
+        seen = [(await c.post(f"{ME}/2fa/setup", json={"code": "000000"}, headers=a["headers"])).status_code for _ in range(7)]
+        assert seen[:5] == [401] * 5 and seen[5:] == [429, 429]
+
+
 # --- admin password -----------------------------------------------------------------------------------------------------
 
 

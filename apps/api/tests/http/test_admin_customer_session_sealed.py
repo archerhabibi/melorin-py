@@ -139,6 +139,28 @@ async def test_the_admin_panel_session_can_still_change_its_own_credentials():
         assert r.status_code == 200, r.text
 
 
+async def test_the_admin_panel_session_cannot_swap_the_authenticator_with_the_token_alone():
+    """R-13: the panel session may re-key its own 2FA, but only with the CURRENT code (a stolen 15-minute token is not enough)."""
+    from melorin.core.crypto import decrypt
+    from _http import TOTP_SECRET
+
+    async with api_client() as (c, maker, _):
+        admin = await add_user(maker, email="root@example.com", admin=True, totp=True)
+        login = await c.post(
+            "/api/v1/auth/password/login", json={"email": "root@example.com", "password": PASSWORD, "totp_code": totp_now()}
+        )
+        assert login.status_code == 200 and login.json()["is_admin"] is True
+        h = _h(login.json()["access_token"])
+        for payload in (None, {"code": "000000"}, {"code": totp_now()}):  # nothing, wrong, and the code the sign-in just used
+            r = await c.post(f"{ME}/2fa/setup", json=payload, headers=h)
+            assert r.status_code == 401 and await _err(r) == "REAUTH_REQUIRED", (payload, r.text)
+        async with maker() as s:
+            row = await s.get(User, admin.id)
+            assert row.totp_enabled is True and decrypt(row.totp_secret_enc) == TOTP_SECRET
+        ok = await c.post(f"{ME}/2fa/setup", json={"code": totp_now(1)}, headers=h)
+        assert ok.status_code == 200 and ok.json()["secret"] != TOTP_SECRET
+
+
 async def test_me_reports_what_this_session_may_do_not_just_what_the_account_is():
     async with api_client() as (c, maker, main):
         await _admin_with_telegram(maker)
