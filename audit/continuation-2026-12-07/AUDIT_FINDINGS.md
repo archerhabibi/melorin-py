@@ -20,7 +20,7 @@ Priority scale: P0 critical security/data-loss/financial integrity, P1 productio
 | R-09 | P3 | Caddy `respond @blocked_ops 404` never executed (dead directive) | **Fixed** | real Caddy |
 | R-10 | P4 | Admin-set S3 backup endpoint is not checked by the outbound policy | **Documented only** | reading |
 | R-11 | P4 | A revoked reseller API key could be re-activated through the API | **Fixed** | test (SQLite) |
-| R-12 | P3 | The `support` role can repoint or delete the admin Event Center (the sink of all admin alerts) | **Documented only** (owner decision) | reading + route map of the live app |
+| R-12 | P3 | The `support` role can repoint or delete the admin Event Center (the sink of all admin alerts) | **Fixed** (moved to the `infrastructure` area) | test (SQLite) + admin-web tests + route map of the live app |
 | X-01 | unconfirmed | Authentication-less MCP connector on a host | **Open, downgraded**; owner must confirm | — |
 
 ## Fixed or mitigated
@@ -81,8 +81,10 @@ Priority scale: P0 critical security/data-loss/financial integrity, P1 productio
   A support agent (customer-care role, no access to payments, infrastructure or settings) could therefore redirect those notices to a chat they control or silence them. Needs a malicious or compromised support account, so P3.
 - I mapped all 245 admin operations of the live app (from its OpenAPI) to areas and read the write operations of `customers`, `support`, `orders` and `resellers`: this is the only one among them that changes where sensitive operational data flows.
   `/vpn-accounts/{id}/tools/adjust`, `/change-plan` and `/broadcasts` are also `customers` writes, but they are ordinary customer-care actions. `identity/link-conflicts/{id}/review` (approve) is a `customers` write too: it links two persons, while moving wallet money (consolidation) is correctly a `payments`-level write.
-- Not changed: no test pins this area, but the page is deliberately grouped with broadcasts/tickets in the UI and the role matrix is pinned on both sides, so a fix is a coordinated back-end + front-end + docs change and a decision about which role may manage it.
-  Suggested: move `event-center` writes to `infrastructure` (owner + manager) or `system` (owner only, like the Telegram buttons), update `adminAccess.ts` and the matrix in `docs/09`, and add the path to `tests/unit/test_admin_access.py`.
+- Change (the owner delegated the decision to me): `event-center` moved from `customers` to `infrastructure` in `domain/admin_access.py`, mirrored in `apps/admin-web/src/app/adminAccess.ts` and noted in `docs/09`.
+  Owner and manager keep read+write (the existing menu test "owner and manager see the whole communications group" is unchanged and passes); `support` and `finance` lose the screen; `viewer` can still read it. `broadcasts` stay a customer-care action. `system` (owner only) was the stricter option; I did not choose it because managers run the alerts today.
+- Tests: `test_the_event_center_is_an_operator_screen_support_can_neither_read_nor_redirect_it` and three new rows in the area table (`tests/unit/test_admin_access.py`); a new case in `apps/admin-web/tests/nav-role-matrix.test.js`.
+  Behaviour change to be aware of: a support agent who used the Event Center screen now gets 403 / no menu entry.
 
 ## Open items outside the code
 ### X-01 · unconfirmed · Authentication-less MCP connector

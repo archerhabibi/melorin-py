@@ -43,6 +43,10 @@ Only the two tests affected by the last commit were re-run on my host after it. 
 | `2246edb` (payment fix) | failure | failure | failure | success |
 | `35513bc` (policy test pinned) | **success** | **success** | **success** | **success** |
 | `d4053e1` (adds the R-11 fix and test; docs) | **success** | **success** | **success** | **success** |
+| `593c9a0` (R-12 Event Center area; docs) | **success** | **success** | **success** | **success** |
+
+R-12 (`593c9a0`) on my host before pushing: admin access, remediation, admin-security contract and admin team tests 112 passed; `ruff format --check`, mypy (401 files) and `check_frontend_contracts` clean;
+admin-web in `node:22-alpine` with captured exit codes: lint 0, typecheck 0, format:check 0, tests 0 (64 files, 519 passed).
 
 R-11 (`15e9886`) was also run on my host before pushing: reseller routes + API-key channel tests 64 passed, `ruff format --check` (726 files), `ruff check`, mypy (401 files) clean.
 
