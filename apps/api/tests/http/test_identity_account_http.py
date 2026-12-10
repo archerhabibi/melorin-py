@@ -220,9 +220,11 @@ async def test_attach_email_needs_a_valid_code_for_that_address():
 async def test_set_password_needs_an_email_and_replaces_the_credential():
     async with api_client() as (c, maker, _):
         a = await _site_login(c, maker)
-        short = await c.post(f"{ME}/password", json={"password": "short"}, headers=a["headers"])
+        short = await c.post(f"{ME}/password", json={"password": "short", "current_password": PASSWORD}, headers=a["headers"])
         assert short.status_code == 422
-        ok = await c.post(f"{ME}/password", json={"password": "a-brand-new-password-1"}, headers=a["headers"])
+        ok = await c.post(
+            f"{ME}/password", json={"password": "a-brand-new-password-1", "current_password": PASSWORD}, headers=a["headers"]
+        )
         assert ok.status_code == 200
         old = await c.post(f"{AUTH}/password/login", json={"email": "user@example.com", "password": PASSWORD})
         new = await c.post(f"{AUTH}/password/login", json={"email": "user@example.com", "password": "a-brand-new-password-1"})
@@ -236,6 +238,54 @@ async def test_set_password_needs_an_email_and_replaces_the_credential():
         tok, _ = create_access_token(tg.id, False, store_id=(await _main_id(maker)), channel="site")
         r = await c.post(f"{ME}/password", json={"password": "a-brand-new-password-1"}, headers=_bearer(tok))
         assert r.status_code == 400 and _err(r) == "EMAIL_REQUIRED"
+
+
+async def test_a_token_alone_cannot_change_an_existing_password():
+    """R-13: the current password is the proof; a missing or wrong one changes nothing."""
+    async with api_client() as (c, maker, _):
+        a = await _site_login(c, maker)
+        new = {"password": "a-brand-new-password-1"}
+        for extra in ({}, {"current_password": "not-the-password"}, {"reauth_code": "123456"}):
+            r = await c.post(f"{ME}/password", json={**new, **extra}, headers=a["headers"])
+            assert r.status_code == 401 and _err(r) == "REAUTH_REQUIRED", (extra, r.text)
+        assert (await c.post(f"{AUTH}/password/login", json={"email": "user@example.com", "password": PASSWORD})).status_code == 200
+        same = await c.post(f"{ME}/password", json={"password": PASSWORD, "current_password": PASSWORD}, headers=a["headers"])
+        assert same.status_code == 400 and _err(same) == "PASSWORD_UNCHANGED"
+
+
+async def test_guessing_the_current_password_to_change_it_is_throttled():
+    async with api_client() as (c, maker, _):
+        a = await _site_login(c, maker)
+        body = {"password": "a-brand-new-password-1", "current_password": "wrong-guess-123"}
+        seen = [(await c.post(f"{ME}/password", json=body, headers=a["headers"])).status_code for _ in range(7)]
+        assert seen[:5] == [401] * 5 and seen[5:] == [429, 429]
+        # even the right password is refused while the account is throttled
+        right = await c.post(
+            f"{ME}/password", json={"password": "a-brand-new-password-1", "current_password": PASSWORD}, headers=a["headers"]
+        )
+        assert right.status_code == 429
+
+
+async def test_the_first_password_of_a_google_or_telegram_account_needs_an_emailed_code_used_once():
+    """An account with no password yet proves the mailbox it already owns (the same proof as unlinking a login)."""
+    async with api_client() as (c, maker, main):
+        user = await add_user(maker, email="nopw@example.com", password=None)
+        tok, _ = create_access_token(user.id, False, store_id=main.id, channel="site")
+        h = _bearer(tok)
+        new = {"password": "a-brand-new-password-1"}
+        r = await c.post(f"{ME}/password", json=new, headers=h)
+        assert r.status_code == 401 and _err(r) == "REAUTH_REQUIRED"
+        assert _err(await c.post(f"{ME}/password", json={**new, "reauth_code": "000000"}, headers=h)) == "REAUTH_REQUIRED"
+        started = await c.post("/api/v1/identity/reauth/email/start", headers=h)
+        assert started.status_code == 200, started.text
+        code = started.json()["dev_code"]
+        ok = await c.post(f"{ME}/password", json={**new, "reauth_code": code}, headers=h)
+        assert ok.status_code == 200, ok.text
+        login = await c.post(f"{AUTH}/password/login", json={"email": "nopw@example.com", "password": "a-brand-new-password-1"})
+        assert login.status_code == 200
+        # the code is single use, and the account now has a password, so the next change needs that instead
+        again = await c.post(f"{ME}/password", json={"password": "another-new-password-2", "reauth_code": code}, headers=h)
+        assert again.status_code == 401 and _err(again) == "REAUTH_REQUIRED"
 
 
 async def _main_id(maker):

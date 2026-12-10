@@ -128,15 +128,29 @@ async def test_the_same_routes_still_work_for_everybody_who_is_not_an_admin():
             assert not (resp.status_code == 403 and await _err(resp) == "ADMIN_USE_PANEL"), (method, path)
 
 
-async def test_the_admin_panel_session_can_still_change_its_own_credentials():
+async def test_the_admin_panel_session_changes_its_own_password_only_through_the_admin_route():
+    """Replaces ``test_the_admin_panel_session_can_still_change_its_own_credentials`` on purpose (pre-release audit R-13).
+
+    The old test pinned "the panel session sets a new password with the bearer token alone" (``POST /me/password``). That let a
+    stolen 15-minute token re-key the admin. The panel session still changes its own password, but only through
+    ``POST /auth/admin/password``, which needs the CURRENT password and rechecks the IP allowlist; ``/me/password`` is shut for
+    every admin account."""
     async with api_client() as (c, maker, _):
         await add_user(maker, email="root@example.com", admin=True, totp=True)
         login = await c.post(
             "/api/v1/auth/password/login", json={"email": "root@example.com", "password": PASSWORD, "totp_code": totp_now()}
         )
         assert login.status_code == 200 and login.json()["is_admin"] is True
-        r = await c.post(f"{ME}/password", json={"password": NEW_PASSWORD}, headers=_h(login.json()["access_token"]))
-        assert r.status_code == 200, r.text
+        h = _h(login.json()["access_token"])
+        for extra in ({}, {"current_password": PASSWORD}):
+            r = await c.post(f"{ME}/password", json={"password": NEW_PASSWORD, **extra}, headers=h)
+            assert r.status_code == 403 and await _err(r) == "ADMIN_PASSWORD_ELSEWHERE", (extra, r.text)
+        ok = await c.post("/api/v1/auth/admin/password", json={"current_password": PASSWORD, "new_password": NEW_PASSWORD}, headers=h)
+        assert ok.status_code == 200, ok.text
+        relog = await c.post(
+            "/api/v1/auth/password/login", json={"email": "root@example.com", "password": NEW_PASSWORD, "totp_code": totp_now(1)}
+        )
+        assert relog.status_code == 200, relog.text
 
 
 async def test_the_admin_panel_session_cannot_swap_the_authenticator_with_the_token_alone():

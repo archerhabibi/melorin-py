@@ -40,6 +40,10 @@ class PasswordLogin(BaseModel):
 
 class SetPassword(BaseModel):
     password: str = Field(min_length=8, max_length=128)
+    # Proof of who is asking (R-13): the current password when the account has one, otherwise the one-time code mailed by
+    # POST /identity/reauth/email/start. Same fields and meaning as POST /identity/unlink.
+    current_password: str | None = Field(default=None, max_length=128)
+    reauth_code: str | None = Field(default=None, max_length=32)
 
 
 class AdminInviteToken(BaseModel):

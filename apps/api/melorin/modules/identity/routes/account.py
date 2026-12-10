@@ -13,6 +13,7 @@ from melorin.core.errors import AppError
 from melorin.core.ratelimit import hit
 from melorin.core.security import hash_password, normalize_digits, totp_counter, totp_new_secret, verify_password
 from melorin.modules.identity import google as google_signin, service
+from melorin.modules.identity.account_linking import reauth
 from melorin.kernel.models.identity import User
 from melorin.modules.identity.schemas import (
     AdminPasswordChange,
@@ -188,8 +189,18 @@ async def change_admin_password(body: AdminPasswordChange, admin: AdminUser, ses
 
 @me.post("/password")
 async def set_password(body: SetPassword, user: CredentialUser, session: Session):
+    if user.is_super_admin:
+        # An admin's password has one door: it needs the current password, rechecks the IP allowlist and locks the row.
+        raise AppError("ADMIN_PASSWORD_ELSEWHERE", "رمز مدیر فقط از بخش تنظیمات پنل ادمین (تغییر رمز) عوض می‌شود.", 403)
     if not user.email:
         raise AppError("EMAIL_REQUIRED", "ابتدا یک ایمیل تأییدشده اضافه کنید.", 400)
+    if not await hit(f"set-password:{user.id}", 5, 900):  # a stolen token must not be able to guess the current password / code
+        raise AppError("RATE_LIMITED", "تلاش‌های ناموفق زیاد بود؛ کمی بعد دوباره امتحان کنید.", 429)
+    # R-13: a bearer token alone never re-keys the account. Proof that fits the account: its current password, or (for an
+    # account that has none yet, e.g. Google / Telegram sign-up) the code mailed to its verified e-mail.
+    await reauth.require(session, user, password=body.current_password, code=body.reauth_code)
+    if body.current_password and body.current_password == body.password:
+        raise AppError("PASSWORD_UNCHANGED", "رمز جدید باید با رمز فعلی متفاوت باشد.", 400)
     user.password_hash = await hash_password(body.password)
     audit.record(session, "user.password_set", actor_id=user.id, entity_type="user", entity_id=user.id)
     await session.commit()
