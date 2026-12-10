@@ -7,7 +7,7 @@ Order: blockers first. `[x]` done on the audit branch, `[ ]` open.
 - [ ] Clean-host staging: installer, TLS, Playwright E2E, one real Zarinpal sandbox payment, one panel provisioning, one backup + restore (+ S3 if used).
 - [ ] Deploy workflow: configure the target/secrets so the SSH pre-check passes; make `postgres-lane` and `web-e2e` required checks.
 - [ ] Merge the audit branch after review; create the first release tag (installs track `main` until then).
-- [ ] Owner: confirm X-01; **revoke the GitHub token pasted in chat**; decide about rewriting git history (R-02); triage Dependabot (about 30 PRs, 2 low alerts) and stale branches.
+- [ ] Owner: delete the leftover branch `audit/wip-scratch` (a throw-away copy of an earlier head of the audit branch; the session's git proxy cannot delete branches); confirm X-01; **revoke the GitHub token pasted in chat**; decide about rewriting git history (R-02); triage Dependabot (about 30 PRs, 2 low alerts) and stale branches.
 
 ## Code and config
 - [x] R-01 flag + audit + admin notice for a gateway-paid but closed payment (rule unchanged).

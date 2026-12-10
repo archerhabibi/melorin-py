@@ -17,6 +17,7 @@ Public repo `archerhabibi/melorin-py`, `main` @ `2acf283`, unreleased. An earlie
 
 ## Pitfalls found
 - `session.rollback()` aside: a 4 GB host runs out of memory when pytest (-n 4) runs next to two docker npm builds; run one heavy job at a time.
+- `tests/postgres` replaces production functions with doubles of a fixed signature (`monkeypatch.setattr(linking, "unlink_identity", ...)`); after changing a signature run `grep -rn monkeypatch.setattr tests/postgres` (my host does not run that lane, CI does).
 - `service.py` imports `account_linking`, so code in `account_linking` cannot import `service` (use the leaf module `identity/logins.py`).
 - `session.rollback()` expires every object the caller holds even with `expire_on_commit=False` (it caused `MissingGreenlet` in the first R-01 patch).
 - Caddy runs `handle` before `respond`; a bare `respond @matcher` next to a catch-all `handle` never executes.

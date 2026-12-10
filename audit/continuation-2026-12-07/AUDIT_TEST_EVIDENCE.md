@@ -84,7 +84,7 @@ Head under test: the local commits that sit on top of `8dcb8f0` (series ends wit
 | store-web in `node:22-alpine` (`npm ci`, then lint, typecheck, `format:check`, vitest) | exit 0 for all four; 31 files, 190 tests passed |
 | admin-web (same commands, run on `c271cdb`, before the store-web-only change) | exit 0 for all four; 64 files, 519 tests passed |
 | `alembic upgrade head` / `alembic check` | not re-run: this pass changes no model and no migration (`0001_initial_baseline` untouched); the PostgreSQL lane in GitHub Actions covers it |
-| PostgreSQL lane, integration lane, Playwright E2E | by GitHub Actions only (see the CI table below) |
+| PostgreSQL lane, integration lane, Playwright E2E | by GitHub Actions only. First run on `401e92e`: `postgres-lane` 1 failed, 3561 passed, 5 skipped: `tests/postgres/test_identity_password_races_postgres.py::test_unlink_holds_verified_password_lock_until_commit`. Its test double replaces `linking.unlink_identity` with a fixed signature and did not forward the new `keep_family` keyword (a test seam, not a product defect; my host does not run `tests/postgres`, which needs a PostgreSQL container). The double now forwards `**kwargs`; its assertions are unchanged. Re-run results are in the CI table below. |
 
 ## 3. Not run
 | Item | Why |
