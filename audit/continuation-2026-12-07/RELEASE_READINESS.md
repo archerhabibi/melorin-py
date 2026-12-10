@@ -1,6 +1,6 @@
 # RELEASE_READINESS — Melorin
 
-## Decision: CONDITIONAL GO (2026-12-08, branch `audit/pre-release-fixes-2026-12-07`, base `2acf283`)
+## Decision: CONDITIONAL GO (2026-12-10; first written 2026-12-08, branch `audit/pre-release-fixes-2026-12-07`, base `2acf283`)
 
 Meaning: the code on this branch has real runtime evidence (about 3,500 backend tests on SQLite and PostgreSQL, mypy, migrations, guards, both frontends)
 and I found no unresolved P0/P1 defect in what I read or ran. It is **not** a GO for a public launch of a payment product because four things have no evidence yet
@@ -10,7 +10,7 @@ and I found no unresolved P0/P1 defect in what I read or ran. It is **not** a GO
 | Criterion | Evidence | Status |
 |---|---|---|
 | Functional correctness | lanes A, B, C, D, E green after the fixes (only a one-line test-list update was needed); mypy clean; 518 + 184 frontend tests; GitHub Actions `CI` fully green at `35513bc` (`quality`, `quality-suite`, `postgres-lane`, `web-e2e`) | met (level 3, mock providers) |
-| Security | auth/ledger/compose design read and sound; R-05/R-06/R-09 fixed and proved against real Caddy; R-02 fixed in tree; R-03 documented; X-01 unconfirmed | partial |
+| Security | auth/ledger/compose design read and sound; R-05/R-06/R-09 fixed and proved against real Caddy; R-02 fixed in tree; R-03, R-10, R-13 fixed (second pass); X-01 unconfirmed | partial |
 | Financial consistency | idempotent ledger + DB triggers; PostgreSQL concurrency lane green; R-01 now visible to admins (rule unchanged); no real-gateway run | partial |
 | Tenant isolation | `StoreContext`/channel binding read; the suite covers it; admin/reseller routers not fully reviewed by me | partial |
 | Database integrity | `alembic upgrade head` + `alembic check` pass on PostgreSQL 16; single baseline migration | met (level 3) |
@@ -29,4 +29,9 @@ and I found no unresolved P0/P1 defect in what I read or ran. It is **not** a GO
 5. Triage the Dependabot PRs (majors) and the 2 low alerts.
 
 ## Acceptable to ship with a documented risk
-R-03 (a revoked session's access token lives up to 15 minutes; with R-13 now mitigated, a stolen admin token can change the password but not the authenticator, so it is a lock-out risk, not a login), R-13's residual (`/me/password` accepts the token alone; schedule the stricter rule), R-01's open follow-up (no automatic re-check of FAILED payments; admins are now alerted instead).
+- R-01's open follow-up (no automatic re-check of FAILED payments; admins are now alerted instead).
+- R-10 residual: rclone resolves the S3 host name again when it connects (DNS rebinding between our check and its connection is not caught).
+- R-03 costs one indexed lookup per authenticated request; no load test was run.
+
+## Breaking changes for the owner to know about (allowed because nothing is released)
+Password change needs the current password or a mailed code; a password change ends the other logins; admin accounts change their password only through `/auth/admin/password`; logout / suspension end the access token at once (a reactivated admin signs in again); a private or plain-http S3 endpoint needs `MELORIN_BACKUP_S3_ALLOW_PRIVATE_ENDPOINT=true`. Table in `AUDIT_FINDINGS.md`. Two pinned tests were replaced on purpose (both say so in their docstrings); none was deleted.

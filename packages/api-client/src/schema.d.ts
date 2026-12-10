@@ -10333,8 +10333,12 @@ export interface components {
         };
         /** SetPassword */
         SetPassword: {
+            /** Current Password */
+            current_password?: string | null;
             /** Password */
             password: string;
+            /** Reauth Code */
+            reauth_code?: string | null;
         };
         /** SettingUpdate */
         SettingUpdate: {

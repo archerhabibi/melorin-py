@@ -1,12 +1,13 @@
-# AUDIT_REPORT — summary (2026-12-08)
+# AUDIT_REPORT — summary (updated 2026-12-10)
 
 Scope: pre-release audit of `main` @ `2acf283` with runtime verification, fixes on branch `audit/pre-release-fixes-2026-12-07`.
 
-Result: **CONDITIONAL GO.** Fourteen findings (R-01..R-14): 2 × P2, 7 × P3, 5 × P4. Twelve are fixed or mitigated with tests or real-Caddy probes; R-03 and R-10 are documented only. R-13 is mitigated: replacing an armed second factor now needs the current code, so a stolen 15-minute token can no longer become a lasting takeover; changing the password with the token alone remains (pinned by an existing test) and is listed as the next hardening step.
+Result: **CONDITIONAL GO.** Fifteen findings (R-01..R-15): 2 × P2, 8 × P3, 5 × P4. All fifteen are fixed or mitigated with tests or real-Caddy probes (R-02 only in the tree: the old values stay in git history; R-01 is visibility, the business rule is unchanged).
+After the owner said on 2026-12-10 that nothing is released and breaking changes are allowed, the items I had parked as "needs a breaking change" were done: R-03 (an access token now dies with its login), R-13 (changing the password needs the current password or a mailed code; 2FA re-key needs the current code), R-10 (the S3 backup endpoint passes the outbound policy), and R-15 (store-web refresh race) was found and fixed on the way. The list of breaking changes is in `AUDIT_FINDINGS.md`.
 No P0/P1 defect was found in the code that was read or run. One unconfirmed item outside the repo (X-01, an authentication-less MCP connector) needs the owner.
 
-Runtime evidence: about 3,500 backend tests on SQLite and PostgreSQL, integration lane, Telegram bots, `alembic upgrade head` + `alembic check`, mypy (401 files), the repo's guard scripts, deploy/restore/backup shell tests,
-and both frontends (lint, typecheck, format, 702 tests, build, npm audit). The first full run after my changes had one failure, a pinned-set test that did not know the new notice kind; it is fixed and re-run. GitHub Actions `CI` is fully green on the branch at `35513bc` (including the Playwright `web-e2e` job).
+Runtime evidence: about 3,500 backend tests on SQLite and PostgreSQL (3511 passed, 56 skipped on the final head, on my host; PostgreSQL lane, integration lane and the Playwright job are run by GitHub Actions), integration lane, Telegram bots, `alembic upgrade head` + `alembic check`, mypy (401 files), the repo's guard scripts, deploy/restore/backup shell tests,
+and both frontends (lint, typecheck, format, 709 tests, build, npm audit). The first full run after my changes had one failure, a pinned-set test that did not know the new notice kind; it is fixed and re-run. GitHub Actions `CI` is fully green on the branch at `35513bc` (including the Playwright `web-e2e` job).
 
 Not proven: real payment provider, clean-host install, TLS issuance, backup + restore with S3, E2E in a browser, deploy pipeline. These are the conditions for a public GO.
 

@@ -1,4 +1,4 @@
-# REMAINING_TASKS (as of 2026-12-08)
+# REMAINING_TASKS (as of 2026-12-10)
 
 Order: blockers first. `[x]` done on the audit branch, `[ ]` open.
 
@@ -13,7 +13,7 @@ Order: blockers first. `[x]` done on the audit branch, `[ ]` open.
 - [x] R-01 flag + audit + admin notice for a gateway-paid but closed payment (rule unchanged).
 - [ ] R-01 follow-up (product decision): re-check FAILED/CANCELLED payments younger than the authority lifetime in reconciliation; verify Zarinpal's post-verify semantics against its live docs.
 - [x] R-02 placeholders in `docs/18`.
-- [ ] R-03 per-user token epoch / session id check in `auth_session` (schema/API change; currently documented as a 15-minute window).
+- [x] R-03 the access token names its login (`fam`) and `auth_session` refuses it when the login is revoked (no schema change); logout, theft detection, sign-out-everywhere, password change, unlink end it at once.
 - [x] R-04 callback verification errors keep the payment pending.
 - [x] R-05, R-06, R-09 Caddy blocks (`handle @blocked_ops`, admin API only on the admin domain).
 - [x] R-07 per-admin allowlist accepts CIDR.
@@ -22,10 +22,12 @@ Order: blockers first. `[x]` done on the audit branch, `[ ]` open.
 
 - [x] R-11 revoked reseller API keys stay revoked.
 - [x] R-13 (2FA half): replacing an armed second factor needs the current code (`/me/2fa/setup`, optional body), throttled, with tests; OpenAPI snapshot, api-client types and `docs/STATUS.md` regenerated.
-- [ ] R-13 (password half): require the current password in `/me/password` when one exists and refuse it for admin accounts (their path is `/auth/admin/password`); changes `SetPassword`, the store-web dashboard and the pinned test `test_the_admin_panel_session_can_still_change_its_own_credentials`, so it needs the owner's go.
+- [x] R-13 (password half): `/me/password` needs the current password (or an e-mailed code for an account without one) and is refused for admin accounts; store-web updated; the pinned admin test was replaced on purpose (see `AUDIT_FINDINGS.md`).
 - [x] R-14 admin coupon create: a lost unique-key race is a 409 (done, with test).
 - [x] R-12 Event Center moved to the `infrastructure` area (owner + manager); back end, admin web, docs and tests updated. Optional: make it owner-only (`system`) if managers should not manage alerts.
-- [ ] R-10: apply the outbound policy to the S3 backup endpoint (owner decision because of self-hosted MinIO).
+- [x] R-10 the S3 backup endpoint passes the outbound policy; a private / plain-http MinIO needs the operator setting `MELORIN_BACKUP_S3_ALLOW_PRIVATE_ENDPOINT=true`.
+- [x] R-15 store-web shares one token refresh between concurrent 401s.
+- [ ] Optional: cache the per-request `fam` lookup (one indexed query per authenticated request today) if load tests show it matters; and pin the resolved address for the rclone connection to close the DNS-rebinding residual of R-10.
 
 ## Review coverage still missing
 - [x] Second pass (2026-12-09): wallet, orders (create/pay/refund), tickets, Google login, bank-SMS auto-verification, subprocess use. No defect found (see `AUDIT_FINDINGS.md`).

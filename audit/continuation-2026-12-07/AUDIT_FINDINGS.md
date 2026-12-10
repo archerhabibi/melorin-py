@@ -11,18 +11,19 @@ Priority scale: P0 critical security/data-loss/financial integrity, P1 productio
 |---|---|---|---|---|
 | R-01 | P2 | Gateway-paid payment that is already FAILED/CANCELLED ended silently | **Mitigated** (visibility); business rule unchanged | test (SQLite + PostgreSQL) |
 | R-02 | P2 | Owner/production identifiers in public docs | **Fixed in tree**; values stay in git history | grep (0 left in tracked files) |
-| R-03 | P3 | Access tokens cannot be revoked before expiry (<= 15 min) | **Documented only** | reading |
+| R-03 | P3 | Access tokens cannot be revoked before expiry (<= 15 min) | **Fixed** (second pass, breaking changes allowed): the access token names its login and dies with it | tests (SQLite): 7 of 8 fail without the check |
 | R-04 | P3 | Gateway timeout/non-JSON during the callback became HTTP 500 | **Fixed** | test (SQLite + PostgreSQL) |
 | R-05 | P3 | Admin API reachable on store and reseller hostnames | **Fixed** (Caddy) | real Caddy |
 | R-06 | P4 | `/api/v1/tls/ask` publicly reachable | **Fixed** (Caddy) | real Caddy |
 | R-07 | P4 | Per-admin `allowed_ips` exact-match only | **Fixed** (CIDR, malformed entries ignored) | test |
 | R-08 | P3 | Test helper `web_file` depended on the checkout directory name | **Fixed** | test |
 | R-09 | P3 | Caddy `respond @blocked_ops 404` never executed (dead directive) | **Fixed** | real Caddy |
-| R-10 | P4 | Admin-set S3 backup endpoint is not checked by the outbound policy | **Documented only** | reading |
+| R-10 | P4 | Admin-set S3 backup endpoint is not checked by the outbound policy | **Fixed** (second pass): https + public address, operator switch for a private MinIO | tests (SQLite): 8 fail without the policy |
 | R-11 | P4 | A revoked reseller API key could be re-activated through the API | **Fixed** | test (SQLite) |
 | R-12 | P3 | The `support` role can repoint or delete the admin Event Center (the sink of all admin alerts) | **Fixed** (moved to the `infrastructure` area) | test (SQLite) + admin-web tests + route map of the live app |
-| R-13 | P3 | Password and 2FA can be replaced with the access token alone (no proof of the current password or code) | **Mitigated** (replacing an armed 2FA now needs the current code); password change by token alone is **documented only** | tests (SQLite): fail before / pass after |
+| R-13 | P3 | Password and 2FA can be replaced with the access token alone (no proof of the current password or code) | **Fixed** (2FA: current code; password: current password or a mailed code; admin accounts only through `/auth/admin/password`) | tests (SQLite): fail before / pass after |
 | R-14 | P4 | Two parallel creations of the same admin coupon code: the loser got a 500 from the unique key instead of the 409 the duplicate check gives | **Fixed** | test (SQLite) fails before / passes after |
+| R-15 | P3 | store-web: several requests that fail with 401 together each refreshed the token; the second refresh looks like token theft and ended the whole login | **Fixed** (one shared refresh) | test (vitest): fails before (3 refreshes) / passes after |
 | X-01 | unconfirmed | Authentication-less MCP connector on a host | **Open, downgraded**; owner must confirm | — |
 
 ## Fixed or mitigated
@@ -68,14 +69,30 @@ Priority scale: P0 critical security/data-loss/financial integrity, P1 productio
 ### R-08 · P3 · Path-dependent test helper
 - `tests/_source.py::web_file` located the repo root by the first `src` path component, so a checkout under a directory named `src` made 3 contract tests fail in the A and E lanes (found because my first server clone was named `src`). It now anchors on `admin-web`. Tests added in `tests/unit/test_source_helper_paths.py`.
 
-## Documented only
-### R-03 · P3 · Access tokens are valid until expiry
-- `jti` is minted but never checked; refresh tokens are revoked correctly. Window: `jwt_access_ttl_seconds` (default 900 s). A note was added to `docs/12-SECURITY-AUTHORIZATION.md`. A per-user token epoch would close it; that is a schema/API change, so it was not done silently.
+## More detail (findings R-03, R-10 to R-14)
+### R-03 · P3 · Access tokens are valid until expiry (fixed in the second pass)
+- Problem: `jti` was minted but never checked, so after logout, refresh-token theft detection, an admin's «sign out everywhere» or a password change an already-issued access token kept working for up to `jwt_access_ttl_seconds` (900 s).
+- Design: the access token now carries `fam`, the id of its refresh-token family (the login). `core/deps.py::auth_session` refuses the token when that family has no live (unrevoked) refresh token (`_login_is_alive`, one indexed lookup per authenticated request). No schema change: the family id already existed on `refresh_tokens`.
+  Rotation revokes the old row and inserts the new one in one transaction, so a live login always has exactly one unrevoked row. `identity.service.issue_tokens` is the only minting site and always passes the family.
+- What ends a login now, access token included, at once: logout (the whole login, not only the presented token row), refresh-token reuse / client-mismatch detection, `admin_team.revoke_sessions` (sign out everywhere, suspend, remove, re-invite, reset access), unlinking an identity, account merge, Telegram web device revoke, and a password change.
+- Password change (`POST /me/password`, `POST /auth/admin/password`) ends every OTHER login and keeps the one that made the change (`logins.revoke_all(..., keep_family=...)`); unlinking an identity does the same, so the owner who just proved who they are is not thrown out of their own session.
+  The helper is a leaf module `modules/identity/logins.py` (`service` already imports `account_linking`).
+- Not changed: a token minted without `fam` (only by code that holds the signing key; tests mint such tokens directly) is not tied to a login. Frontends need no change: a 401 already triggers one refresh, which fails for an ended login and sends the person to the sign-in screen.
+  The store-web `useCoreFetch` does not de-duplicate concurrent refreshes (the admin client does); that was already true before and matters only when a refresh token is rotated twice at the same time.
+- Tests (`tests/http/test_session_revocation_http.py`, 9): the token names its login and rotation keeps it; logout ends the token at once; logout of one device leaves the others; theft detection kills the newest token of that login; a token naming a login that does not exist is refused; a password change ends other logins but not this one (customer and admin panel); admin «sign out everywhere» ends the token at once; unlink keeps the caller's login. 7 of the 8 first tests fail with the check disabled (the eighth only checks the claim).
+- **Deliberately changed pinned test:** `test_suspending_an_admin_kills_the_session_at_once_and_reactivating_restores_it` (`tests/http/test_admin_team_http.py`) ended with "reactivating restores the session", which held only because suspension left the access token alive although every refresh token was revoked (the same test pins that). It is renamed `..._ends_the_login_at_once_and_reactivating_needs_a_fresh_sign_in`; the docstring explains the change and everything else it checked is unchanged; it now also signs in again after reactivation.
+- Behaviour changes to know about: after a password change, logout or suspension nothing of the old login works any more (before: up to 15 minutes); a reactivated admin must sign in again.
 
-### R-10 · P4 · S3 backup endpoint is not validated
-- `modules/admin/integrations/backup_s3.py` + `core/integrations.py::rclone_env` pass the admin-entered `endpoint` straight to `rclone`, and `POST /backup-s3/test` returns the last 300 characters of rclone's stderr.
-  The OCR base URL goes through the outbound policy (V-021); this one does not. Only an admin can set it, so impact is a compromised or malicious admin probing internal addresses (SSRF-like). Arguments are passed as a list (no shell) and the remote is addressed as `melorins3:`, so there is no command or option injection.
-- Suggested change: apply the same outbound check to the S3 endpoint (allow private addresses only through an explicit setting for self-hosted MinIO). Not done: it can break legitimate MinIO setups, so it needs an owner decision.
+### R-10 · P4 · S3 backup endpoint is not validated (fixed in the second pass)
+- Problem: `modules/admin/integrations/backup_s3.py` + `core/integrations.py::rclone_env` passed the admin-entered `endpoint` straight to `rclone`, and `POST /backup-s3/test` returns the last 300 characters of rclone's stderr.
+  The OCR base URL goes through the outbound policy (V-021); this one did not. Only an admin can set it, so the impact was a compromised or malicious admin probing internal addresses (SSRF-like). Arguments are a list (no shell) and the remote is addressed as `melorins3:`, so there is no command or option injection.
+- Change: new pure policy `domain/backup_endpoint.py` (on top of `domain/netpolicy.py`): https only, no credentials/query/fragment, no internal names (`localhost`, single-label names, `.local`, `.internal`, ...), numeric spellings (`127.1`, `0x7f.1`, decimal) judged, and the name must resolve only to public addresses.
+  It is applied when the config is saved (static check always, DNS check when enabling; a disabled config may name a host that does not resolve yet), before `POST /backup-s3/test` (answers `{"ok": false, "error": ...}` without starting rclone) and before every backup in the worker (a refused endpoint gives a `partial` run: local backup kept, "S3 copy skipped" with the reason, no remote or key handed to the script).
+  Saving a refused endpoint answers 400 `S3_ENDPOINT_FORBIDDEN`.
+- Self-hosted MinIO on a private network or plain http: the operator setting `MELORIN_BACKUP_S3_ALLOW_PRIVATE_ENDPOINT=true` (`Settings.backup_s3_allow_private_endpoint`, `.env.example`, `docs/12`, `docs/01`). It is deliberately **not** a field of the admin form, so a panel account cannot switch on its own access to the internal network.
+- Residual: rclone resolves the name again when it connects, so a DNS answer that changes between our check and its connection (rebinding) is not caught; the per-use check narrows the window to seconds.
+- Tests: `tests/unit/test_backup_endpoint.py` (accepted / refused / resolved / operator switch), `tests/http/test_backup_s3_endpoint_http.py` (save, refuse, nothing stored, re-pointed name at test time, operator switch), `tests/service/test_worker_jobs_db.py::test_backup_job_does_not_send_the_backup_to_an_s3_endpoint_the_outbound_policy_refuses`. With the policy short-circuited 8 of them fail.
+- Behaviour change: an existing config with a private or plain-http endpoint stops working until the operator sets the switch (nothing is released yet, so no installed base is affected).
 
 ### R-12 · P3 · Event Center settings are writable by the `support` role
 - Where: `domain/admin_access.py::PATH_RULES` puts `admin/event-center` into the `customers` area (mirrored in `apps/admin-web/src/app/adminAccess.ts`: «مرکز رویداد» -> `customers`). The matrix in `docs/09` gives `support` read+write on `customers`.
@@ -88,7 +105,7 @@ Priority scale: P0 critical security/data-loss/financial integrity, P1 productio
 - Tests: `test_the_event_center_is_an_operator_screen_support_can_neither_read_nor_redirect_it` and three new rows in the area table (`tests/unit/test_admin_access.py`); a new case in `apps/admin-web/tests/nav-role-matrix.test.js`.
   Behaviour change to be aware of: a support agent who used the Event Center screen now gets 403 / no menu entry.
 
-### R-13 · P3 · Credential changes need no re-authentication (mitigated)
+### R-13 · P3 · Credential changes need no re-authentication (fixed: 2FA first, password in the second pass)
 - Where: `modules/identity/routes/account.py`: `POST /me/password` (`set_password`), `POST /me/2fa/setup` and `/me/2fa/enable`. Their only guard is `CredentialUser`, which refuses an admin account's *customer* session but lets the **admin panel session** through.
 - Effect (before): anyone holding a valid access token of an admin panel session (<= 15 min, kept in memory by the panel) could set a new password without the current one **and** replace the TOTP secret (`/2fa/setup` disabled the old factor), then log in later with credentials they chose.
   That made a short-lived stolen token a permanent account takeover, and `POST /auth/admin/password` (which does require the current password, rechecks the IP allowlist and locks the row) was bypassed by `/me/password`. With R-03 (no revocation) the token could not be killed in the meantime.
@@ -97,13 +114,31 @@ Priority scale: P0 critical security/data-loss/financial integrity, P1 productio
   Effect: a stolen token can no longer swap the authenticator, and every sign-in of an admin still needs the real one, so the takeover is no longer lasting. The shipped store-web dashboard only offers set-up while 2FA is off, so no screen changes.
   API change, additive: optional request body on one endpoint; the OpenAPI snapshot, `schema.d.ts` and `docs/STATUS.md` are regenerated (guards `gen_api_client --check`, `gen_docs --check`, `check_frontend_contracts` pass).
 - Tests: `test_replacing_an_armed_second_factor_needs_a_fresh_current_code`, `test_guessing_the_current_code_to_replace_the_second_factor_is_throttled` (customer), `test_the_admin_panel_session_cannot_swap_the_authenticator_with_the_token_alone` (admin panel session). All three fail without the fix (setup answered 200) and pass with it. The pinned test `test_the_admin_panel_session_can_still_change_its_own_credentials` is untouched and still passes.
-- Residual (documented only): `POST /me/password` still accepts the token alone, because that test pins it and the stricter rule changes `SetPassword` and the store-web dashboard. Effect now: a stolen admin panel token can change the password (an availability problem: another owner resets access with `reset_access`, or the CLI `bootstrap`), but not the second factor, so it cannot be turned into a login. For customers without 2FA a stolen token can still set a password (needs a stolen token; customer accounts without 2FA were always protected by the token alone).
-- Suggested next step: also require the current password in `/me/password` when one exists, and refuse `/me/password` for admin accounts (their path is `/auth/admin/password`); then update that pinned test deliberately.
+- Fix (password half, second pass; the owner confirmed nothing is released, so the API may change): `POST /me/password` now needs proof of who is asking, chosen by the account (`identity/account_linking/reauth.py`, the same helper unlink uses): `current_password` for an account that has a password, or `reauth_code` (the code mailed to its verified e-mail, `POST /identity/reauth/email/start`) for an account that has none yet (Google / Telegram sign-up). Missing or wrong proof gives 401 `REAUTH_REQUIRED`; at most 5 attempts per 15 minutes per account (429); a new password equal to the current one is 400 `PASSWORD_UNCHANGED`; an admin account's password has one door, `POST /auth/admin/password` (`/me/password` answers 403 `ADMIN_PASSWORD_ELSEWHERE` for every admin account).
+  `SetPassword` gains `current_password` and `reauth_code` (breaking for clients that sent the password alone). The store-web profile now asks for the current password, or sends/asks the e-mail code (`apps/store-web/src/Dashboard.tsx`, test `tests/password-reauth.test.jsx`, 3 tests). OpenAPI snapshot, `schema.d.ts` and `docs/STATUS.md` are regenerated.
+- Tests: `test_a_token_alone_cannot_change_an_existing_password`, `test_guessing_the_current_password_to_change_it_is_throttled`, `test_the_first_password_of_a_google_or_telegram_account_needs_an_emailed_code_used_once` (`test_identity_account_http.py`); the existing set-password test now sends `current_password`; the 4 new or changed tests fail against the old route (it answered 200).
+- **Deliberately replaced pinned test:** `test_the_admin_panel_session_can_still_change_its_own_credentials` (it pinned "the panel session sets a new password with the bearer token alone") is replaced by `test_the_admin_panel_session_changes_its_own_password_only_through_the_admin_route` (403 on `/me/password`, `/auth/admin/password` works with the current password, signing in with the new password + a fresh code works). The docstring says so. Together with R-03 a stolen token can no longer re-key an account at all.
 
 ### R-14 · P4 · Coupon creation race answers 500
 - Where: `modules/admin/coupons.py::create_admin_coupon`. The duplicate check (`COUPON_EXISTS`, 409) and the insert are two steps; the unique key `(owner_key, code)` closes the gap but its `IntegrityError` reached the generic handler as `INTERNAL_ERROR` (500).
 - Fix: the commit is wrapped; on `IntegrityError` the session is rolled back and the same 409 `COUPON_EXISTS` is raised (nothing of the new row is read after the rollback, the R-01 lesson).
 - Test: `test_a_lost_race_on_the_same_coupon_code_is_a_409_not_a_500` (blinds the check to play the losing request). Verified to fail without the fix (500) and pass with it.
+
+### R-15 · P3 · store-web refreshed once per failed request (customer logged out under load)
+- Where: `apps/store-web/src/useCoreFetch.ts`. On a 401 each request called `POST /auth/refresh` itself. A refresh rotates the refresh token, so when a page fires several calls after the 15-minute access token expired (the dashboard loads many things at once) the later refreshes present an already-rotated token. `identity.service.rotate_refresh` treats that as theft and revokes the whole login, so the customer is signed out for no reason. (admin-web already shared one refresh; store-web did not.) Found while checking how R-03 interacts with the frontends.
+- Fix: one module-level in-flight refresh (`refreshPair`) that every concurrent 401 awaits; a later 401 starts a new one.
+- Tests: `tests/core-fetch-refresh.test.jsx` (3): three parallel 401s -> exactly one refresh and three 200s; a later 401 refreshes again; a refused refresh hands the 401 back. The first test fails against the old code (3 refreshes) and passes now.
+
+## Breaking changes made in the second pass (the owner said nothing is released and breaking changes are allowed)
+| Change | Who notices |
+|---|---|
+| `POST /me/password` needs `current_password` or `reauth_code`; `SetPassword` schema changed | any client that sent the password alone (store-web updated) |
+| `/me/password` answers 403 `ADMIN_PASSWORD_ELSEWHERE` for admin accounts | admin panel sessions must use `POST /auth/admin/password` |
+| A password change (customer or admin) ends every other login of the account | other devices must sign in again |
+| Logout ends the whole login and its access token immediately; suspension / sign-out-everywhere / unlink / merge end access tokens immediately too | a reactivated admin signs in again; unlink keeps the caller's own login |
+| Access tokens carry `fam` (the login id) | none for clients; tokens issued before this change are not tied to a login |
+| S3 backup endpoint must be https on a public address; private / plain-http MinIO needs `MELORIN_BACKUP_S3_ALLOW_PRIVATE_ENDPOINT=true` | operators of a self-hosted MinIO |
+Two pinned tests were replaced on purpose and say so in their docstrings: `test_the_admin_panel_session_can_still_change_its_own_credentials` (R-13) and the last assertion of `test_suspending_an_admin_kills_the_session_at_once_and_reactivating_restores_it` (R-03). No test was deleted. No migration or schema change.
 
 ## Open items outside the code
 ### X-01 · unconfirmed · Authentication-less MCP connector

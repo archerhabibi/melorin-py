@@ -72,6 +72,20 @@ Caveat: my wrapper script did not capture the exit code of each npm step (it pri
 - Admin flow: wrong password -> 401 `INVALID_CREDENTIALS`; right password without code -> 401 `TOTP_REQUIRED`; password + TOTP -> 200 with tokens; `/api/v1/admin/dashboard` and `/api/v1/admin/stores` -> 200; the same admin route without a token -> 401.
 - Teardown removed only this project's containers, volumes, network and the three `:local` images. Not covered: Caddy in front, TLS, Telegram bots, Prometheus/Alertmanager, backup container, the installer script.
 
+## 2b. Second pass (2026-12-10): R-03, R-10, R-13 (password), R-15
+Head under test: the local commits that sit on top of `8dcb8f0` (series ends with `88322ab` + the generated files + docs). Host: the same disposable 4 GB server, SQLite for the app tests, one heavy job at a time (a first attempt that ran pytest next to two docker builds was killed by the OOM killer; it was not a test failure and was re-run alone).
+
+| Check | Result |
+|---|---|
+| New/changed tests first, then each fix disabled to prove the test is not vacuous | R-03: `test_session_revocation_http.py` 8 passed with the fix, 7 of 8 fail with the check in `auth_session` switched off (the 8th checks the claim only); R-10: 8 tests fail with the policy short-circuited; R-13: the 4 new/changed tests fail against the old `set_password` (answered 200); R-15: the shared-refresh test fails against the old `useCoreFetch` (3 refreshes instead of 1) |
+| `pytest -n 2 -m "not integration"` over all of `tests/` (SQLite) | **3511 passed, 56 skipped** (first full run found 1 failure, `test_suspending_an_admin_kills_the_session_at_once...`, whose old last assertion depended on the R-03 gap; changed on purpose, see `AUDIT_FINDINGS.md`) |
+| `ruff format --check melorin tests alembic`, `ruff check melorin`, `lint-imports`, `mypy --config-file pyproject.toml` (403 files), `compileall` | all exit 0 (an earlier run found one mypy error in my R-10 route; fixed) |
+| `gen_api_client.py --check`, `gen_docs.py --check`, `check_frontend_contracts`, `check_quality_config`, `check_g001_g010`, `check_release_matrix` | all exit 0 after regenerating `openapi.json`, `schema.d.ts` (`openapi-typescript` in `node:22-alpine`) and `docs/STATUS.md` (320 files / 2730 tests) |
+| store-web in `node:22-alpine` (`npm ci`, then lint, typecheck, `format:check`, vitest) | exit 0 for all four; 31 files, 190 tests passed |
+| admin-web (same commands, run on `c271cdb`, before the store-web-only change) | exit 0 for all four; 64 files, 519 tests passed |
+| `alembic upgrade head` / `alembic check` | not re-run: this pass changes no model and no migration (`0001_initial_baseline` untouched); the PostgreSQL lane in GitHub Actions covers it |
+| PostgreSQL lane, integration lane, Playwright E2E | by GitHub Actions only (see the CI table below) |
+
 ## 3. Not run
 | Item | Why |
 |---|---|
