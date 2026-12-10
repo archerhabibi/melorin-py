@@ -222,9 +222,7 @@ async def test_set_password_needs_an_email_and_replaces_the_credential():
         a = await _site_login(c, maker)
         short = await c.post(f"{ME}/password", json={"password": "short", "current_password": PASSWORD}, headers=a["headers"])
         assert short.status_code == 422
-        ok = await c.post(
-            f"{ME}/password", json={"password": "a-brand-new-password-1", "current_password": PASSWORD}, headers=a["headers"]
-        )
+        ok = await c.post(f"{ME}/password", json={"password": "a-brand-new-password-1", "current_password": PASSWORD}, headers=a["headers"])
         assert ok.status_code == 200
         old = await c.post(f"{AUTH}/password/login", json={"email": "user@example.com", "password": PASSWORD})
         new = await c.post(f"{AUTH}/password/login", json={"email": "user@example.com", "password": "a-brand-new-password-1"})

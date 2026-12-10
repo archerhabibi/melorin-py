@@ -23,7 +23,16 @@ function mount(method, onPassword = () => res({ ok: true })) {
     return res({});
   };
   const notify = vi.fn();
-  render(<Profile coreFetch={coreFetch} storeId="s1" account={account} notify={notify} reload={() => {}} onGoogleRelogin={() => {}} />);
+  render(
+    <Profile
+      coreFetch={coreFetch}
+      storeId="s1"
+      account={account}
+      notify={notify}
+      reload={() => {}}
+      onGoogleRelogin={() => {}}
+    />,
+  );
   return { calls, notify };
 }
 
@@ -49,7 +58,9 @@ describe('changing the password needs proof of who is asking (R-13)', () => {
     const { calls } = mount('email_code');
     const code = await screen.findByPlaceholderText('کد ایمیل');
     await userEvent.click(screen.getByRole('button', { name: 'ارسال کد' }));
-    await waitFor(() => expect(calls.some(([m, p]) => m === 'POST' && p === '/api/v1/identity/reauth/email/start')).toBe(true));
+    await waitFor(() =>
+      expect(calls.some(([m, p]) => m === 'POST' && p === '/api/v1/identity/reauth/email/start')).toBe(true),
+    );
     await userEvent.type(code, '123456');
     await userEvent.type(screen.getByPlaceholderText('رمز عبور جدید'), 'a-brand-new-password-1');
     await userEvent.click(screen.getByRole('button', { name: 'تنظیم رمز' }));
