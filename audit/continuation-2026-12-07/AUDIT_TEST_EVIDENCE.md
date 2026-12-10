@@ -44,6 +44,11 @@ Only the two tests affected by the last commit were re-run on my host after it. 
 | `35513bc` (policy test pinned) | **success** | **success** | **success** | **success** |
 | `d4053e1` (adds the R-11 fix and test; docs) | **success** | **success** | **success** | **success** |
 | `593c9a0` (R-12 Event Center area; docs) | **success** | **success** | **success** | **success** |
+| `8dcb8f0` (R-13 2FA re-key; push and pull_request runs) | **success** | **success** | **success** | **success** |
+| `401e92e` (second pass: R-03, R-10, R-13 password, R-15; generated files; docs) | failure | success | **failure** | success |
+| `c64f0fa` (the unlink test double forwards `keep_family`; push and pull_request runs) | **success** | **success** | **success** | **success** |
+
+The one failure on `401e92e` is `tests/postgres/test_identity_password_races_postgres.py::test_unlink_holds_verified_password_lock_until_commit` (see section 2b): a test double with a fixed signature, fixed in `c64f0fa`. Before pushing that fix I ran the same file, the panel-admin PostgreSQL tests and the session, admin-team, identity (account, linking, sign-in) and S3 endpoint HTTP tests against a throw-away PostgreSQL 16 container on my host: 110 passed.
 
 R-14 (coupon creation race) on my host before pushing: coupon HTTP tests (admin ops, patch/funding, store-scoped) 54 passed; the new test fails without the fix (500 `INTERNAL_ERROR`) and passes with it; `ruff check`, `ruff format --check` and mypy clean on the changed file. The CI result of the R-14 commit is shown in the PR checks, not recorded here (a docs-only commit to record it would start another run).
 
