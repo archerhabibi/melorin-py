@@ -14,8 +14,10 @@ import pytest
 from sqlalchemy import select
 
 from _http import PASSWORD, add_user, api_client, totp_now
+from melorin.domain.account_linking import Evidence
 from melorin.core.security import create_access_token, decode_access_token
-from melorin.kernel.models.identity import RefreshToken
+from melorin.kernel.models.identity import Identity, RefreshToken
+from melorin.modules.identity.account_linking import linking
 
 pytestmark = pytest.mark.asyncio
 
@@ -136,3 +138,23 @@ async def test_signing_an_admin_out_everywhere_ends_their_access_tokens_at_once(
         assert r.status_code == 200, r.text
         assert not await _alive(c, pair)  # before: "an access token lives at most a few minutes"
         assert (await c.post(f"{API}/refresh", json={"refresh_token": pair["refresh_token"]})).status_code == 401
+
+
+async def test_unlinking_a_login_method_ends_the_other_logins_but_not_the_one_that_proved_it_was_the_owner():
+    async with api_client() as (c, maker, _):
+        user = await add_user(maker)
+        async with maker() as s:  # two Google logins, so that one of them may be unlinked
+            u = await s.merge(user)
+            await linking.attach_identity(s, u, "google", "g-one", evidence=Evidence.OAUTH_GOOGLE)
+            await linking.attach_identity(s, u, "google", "g-two", evidence=Evidence.OAUTH_GOOGLE)
+            await s.commit()
+            target = (await s.scalars(select(Identity).where(Identity.person_id == u.person_id, Identity.subject == "g-one"))).one()
+        here, elsewhere = await _login(c), await _login(c)
+        r = await c.post(
+            "/api/v1/identity/unlink",
+            json={"identity_id": str(target.id), "current_password": PASSWORD},
+            headers=_h(here["access_token"]),
+        )
+        assert r.status_code == 200 and r.json()["status"] == "revoked", r.text
+        assert await _alive(c, here)  # the owner who just proved themselves is not thrown out ...
+        assert not await _alive(c, elsewhere)  # ... a session that may have come in through the removed method is

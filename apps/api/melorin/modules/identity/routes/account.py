@@ -12,7 +12,7 @@ from melorin.core.deps import AdminUser, CredentialUser, CurrentAuth, Session, m
 from melorin.core.errors import AppError
 from melorin.core.ratelimit import hit
 from melorin.core.security import hash_password, normalize_digits, totp_counter, totp_new_secret, verify_password
-from melorin.modules.identity import google as google_signin, service
+from melorin.modules.identity import google as google_signin, logins, service
 from melorin.modules.identity.account_linking import reauth
 from melorin.kernel.models.identity import User
 from melorin.modules.identity.schemas import (
@@ -184,7 +184,7 @@ async def change_admin_password(body: AdminPasswordChange, admin: AdminUser, aut
     current.password_hash = new_hash
     # R-03: a new password signs every OTHER login out (a stolen session must not survive the very change meant to cut it off);
     # the login that is changing it carries on.
-    await service.revoke_all_sessions(session, current.id, keep_family=auth.claims.family_id)
+    await logins.revoke_all(session, current.id, keep_family=auth.claims.family_id)
     audit.record(session, "admin.password_changed", actor_id=current.id, actor_type="admin", entity_type="user", entity_id=current.id)
     await session.commit()
     return {"ok": True}
@@ -205,7 +205,7 @@ async def set_password(body: SetPassword, user: CredentialUser, auth: CurrentAut
     if body.current_password and body.current_password == body.password:
         raise AppError("PASSWORD_UNCHANGED", "رمز جدید باید با رمز فعلی متفاوت باشد.", 400)
     user.password_hash = await hash_password(body.password)
-    await service.revoke_all_sessions(session, user.id, keep_family=auth.claims.family_id)  # R-03: every other login ends
+    await logins.revoke_all(session, user.id, keep_family=auth.claims.family_id)  # R-03: every other login ends
     audit.record(session, "user.password_set", actor_id=user.id, entity_type="user", entity_id=user.id)
     await session.commit()
     return {"ok": True}

@@ -167,15 +167,6 @@ async def revoke_refresh(session: AsyncSession, raw: str) -> None:
     await session.commit()
 
 
-async def revoke_all_sessions(session: AsyncSession, user_id: uuid.UUID, *, keep_family: uuid.UUID | None = None) -> None:
-    """End every login of the user (refresh tokens AND, through the family claim, the access tokens), except ``keep_family``:
-    the login the person is using right now when they change their own password. The caller commits."""
-    stmt = update(RefreshToken).where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
-    if keep_family is not None:
-        stmt = stmt.where(RefreshToken.family_id != keep_family)
-    await session.execute(stmt.values(revoked_at=utcnow()))
-
-
 # ---------------- identities ----------------
 async def get_or_create_user_for_identity(
     session: AsyncSession, provider: str, subject: str, *, display_name: str | None, data: dict | None, verified: bool = True

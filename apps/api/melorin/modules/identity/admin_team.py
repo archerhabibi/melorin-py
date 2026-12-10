@@ -30,7 +30,7 @@ from melorin.domain import admin_access, password_policy
 from melorin.domain.timeutil import aware
 from melorin.kernel.models.identity import AdminInvite, Identity, User
 from melorin.kernel.models.system import AuditEvent
-from melorin.modules.identity import service
+from melorin.modules.identity import logins
 
 log = logging.getLogger("melorin.admin_team")
 
@@ -166,8 +166,8 @@ async def revoke_invites(session: AsyncSession, user_id: uuid.UUID) -> None:
 
 
 async def revoke_sessions(session: AsyncSession, user_id: uuid.UUID) -> None:
-    """Sign the user out everywhere: every refresh-token family ends, and the access tokens with them (``service.revoke_all_sessions``)."""
-    await service.revoke_all_sessions(session, user_id)
+    """Sign the user out everywhere: every refresh-token family ends, and the access tokens with them (``logins.revoke_all``)."""
+    await logins.revoke_all(session, user_id)
 
 
 async def issue_invite(session: AsyncSession, user: User, *, created_by: uuid.UUID | None) -> tuple[str, dt.datetime]:
