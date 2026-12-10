@@ -12,7 +12,15 @@ from melorin.modules.admin.integrations import backup_s3
 pytestmark = pytest.mark.asyncio
 
 S3 = "/api/v1/admin/integrations/backup-s3"
-GOOD = {"enabled": True, "endpoint": "https://s3.example.com", "region": "", "bucket": "b", "prefix": "melorin", "access_key": "AK", "secret_key": "SK"}
+GOOD = {
+    "enabled": True,
+    "endpoint": "https://s3.example.com",
+    "region": "",
+    "bucket": "b",
+    "prefix": "melorin",
+    "access_key": "AK",
+    "secret_key": "SK",
+}
 
 
 def _code(r) -> str:
@@ -22,7 +30,7 @@ def _code(r) -> str:
 @pytest.fixture
 def dns(monkeypatch):
     """Names resolve to whatever the test says; nothing leaves the process."""
-    table: dict[str, list[str]] = {"s3.example.com": ["203.0.113.7"]}
+    table: dict[str, list[str]] = {"s3.example.com": ["8.8.8.8"]}
 
     async def resolve(host: str) -> list[str]:
         return table.get(host, [])
@@ -53,7 +61,8 @@ async def test_a_public_https_endpoint_is_saved(dns):
 
 
 @pytest.mark.parametrize(
-    "endpoint", ["http://s3.example.com", "https://169.254.169.254", "https://127.0.0.1:9000", "https://minio", "https://user:p@s3.example.com"]
+    "endpoint",
+    ["http://s3.example.com", "https://169.254.169.254", "https://127.0.0.1:9000", "https://minio", "https://user:p@s3.example.com"],
 )
 async def test_an_internal_or_plain_endpoint_is_refused_and_nothing_is_stored(dns, endpoint):
     async with api_client() as (c, maker, _):
@@ -61,7 +70,7 @@ async def test_an_internal_or_plain_endpoint_is_refused_and_nothing_is_stored(dn
         for enabled in (True, False):  # also when it is only being saved, not switched on
             r = await c.put(S3, json={**GOOD, "enabled": enabled, "endpoint": endpoint}, headers=h)
             assert r.status_code == 400 and _code(r) == "S3_ENDPOINT_FORBIDDEN", (enabled, r.text)
-        shown = (await c.get("/api/v1/admin/integrations", headers=h)).json()["s3"]
+        shown = (await c.get("/api/v1/admin/integrations", headers=h)).json()["backup"]["s3"]
         assert shown["endpoint"] == "" and shown["enabled"] is False  # the refused value never reached the settings
 
 

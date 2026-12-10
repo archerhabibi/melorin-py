@@ -97,9 +97,7 @@ async def test_changing_the_password_signs_every_other_login_out_but_not_the_one
     async with api_client() as (c, maker, _):
         await add_user(maker)
         here, elsewhere = await _login(c), await _login(c)
-        r = await c.post(
-            f"{ME}/password", json={"password": NEW_PASSWORD, "current_password": PASSWORD}, headers=_h(here["access_token"])
-        )
+        r = await c.post(f"{ME}/password", json={"password": NEW_PASSWORD, "current_password": PASSWORD}, headers=_h(here["access_token"]))
         assert r.status_code == 200, r.text
         assert await _alive(c, here)  # this device carries on ...
         assert (await c.post(f"{API}/refresh", json={"refresh_token": here["refresh_token"]})).status_code == 200
@@ -113,9 +111,7 @@ async def test_the_admin_password_change_signs_the_other_panel_logins_out():
     async with api_client() as (c, maker, _):
         await add_user(maker, email="root@example.com", admin=True, totp=True)
         panel_a = await c.post(f"{API}/password/login", json={"email": "root@example.com", "password": PASSWORD, "totp_code": totp_now()})
-        panel_b = await c.post(
-            f"{API}/password/login", json={"email": "root@example.com", "password": PASSWORD, "totp_code": totp_now(1)}
-        )
+        panel_b = await c.post(f"{API}/password/login", json={"email": "root@example.com", "password": PASSWORD, "totp_code": totp_now(1)})
         assert panel_a.status_code == 200 and panel_b.status_code == 200, (panel_a.text, panel_b.text)
         a, b = panel_a.json(), panel_b.json()
         assert a["is_admin"] and b["is_admin"] and await _alive(c, a) and await _alive(c, b)
@@ -131,9 +127,7 @@ async def test_signing_an_admin_out_everywhere_ends_their_access_tokens_at_once(
     async with api_client() as (c, maker, _):
         owner = await add_user(maker, email="owner@example.com", admin=True, totp=True)
         target = await add_user(maker, email="second@example.com", admin=True, totp=True)
-        panel = await c.post(
-            f"{API}/password/login", json={"email": "second@example.com", "password": PASSWORD, "totp_code": totp_now()}
-        )
+        panel = await c.post(f"{API}/password/login", json={"email": "second@example.com", "password": PASSWORD, "totp_code": totp_now()})
         assert panel.status_code == 200, panel.text
         pair = panel.json()
         assert await _alive(c, pair)

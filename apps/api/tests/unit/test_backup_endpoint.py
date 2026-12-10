@@ -7,7 +7,7 @@ from melorin.domain import backup_endpoint as be
 
 @pytest.mark.parametrize(
     "url",
-    ["", "   ", "https://s3.example.com", "https://s3.eu-central-1.amazonaws.com/", "https://storage.example.org:9000", "https://203.0.113.7"],
+    ["", "   ", "https://s3.example.com", "https://s3.eu-central-1.amazonaws.com/", "https://storage.example.org:9000", "https://8.8.8.8"],
 )
 def test_public_https_endpoints_and_the_empty_aws_default_are_accepted(url):
     assert be.check(url) == url.strip()
@@ -44,10 +44,10 @@ def test_internal_plain_or_credentialed_endpoints_are_refused(url):
 
 
 def test_a_name_that_resolves_to_a_private_address_is_refused():
-    be.check("https://s3.example.com", resolved_ips=["203.0.113.7"])
+    be.check("https://s3.example.com", resolved_ips=["8.8.8.8"])
     for ip in ("10.0.0.5", "127.0.0.1", "169.254.169.254", "::1"):
         with pytest.raises(be.BackupEndpointError):
-            be.check("https://s3.example.com", resolved_ips=["203.0.113.7", ip])  # ONE bad address is enough
+            be.check("https://s3.example.com", resolved_ips=["8.8.8.8", ip])  # ONE bad address is enough
 
 
 def test_the_operator_switch_allows_a_private_or_plain_http_endpoint_but_still_not_a_broken_one():
