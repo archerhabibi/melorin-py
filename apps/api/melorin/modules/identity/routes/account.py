@@ -158,7 +158,7 @@ async def attach_email(body: EmailCodeVerify, user: CredentialUser, session: Ses
 
 
 @auth.post("/admin/password")
-async def change_admin_password(body: AdminPasswordChange, admin: AdminUser, session: Session):
+async def change_admin_password(body: AdminPasswordChange, admin: AdminUser, auth: CurrentAuth, session: Session):
     verified_hash = admin.password_hash
     if not await verify_password(body.current_password, verified_hash):
         audit.security_event(session, "admin.password_change_failed", admin.id)
@@ -182,13 +182,16 @@ async def change_admin_password(body: AdminPasswordChange, admin: AdminUser, ses
     if broken:
         raise AppError(broken, password_policy.MESSAGES_FA[broken], 422)
     current.password_hash = new_hash
+    # R-03: a new password signs every OTHER login out (a stolen session must not survive the very change meant to cut it off);
+    # the login that is changing it carries on.
+    await service.revoke_all_sessions(session, current.id, keep_family=auth.claims.family_id)
     audit.record(session, "admin.password_changed", actor_id=current.id, actor_type="admin", entity_type="user", entity_id=current.id)
     await session.commit()
     return {"ok": True}
 
 
 @me.post("/password")
-async def set_password(body: SetPassword, user: CredentialUser, session: Session):
+async def set_password(body: SetPassword, user: CredentialUser, auth: CurrentAuth, session: Session):
     if user.is_super_admin:
         # An admin's password has one door: it needs the current password, rechecks the IP allowlist and locks the row.
         raise AppError("ADMIN_PASSWORD_ELSEWHERE", "رمز مدیر فقط از بخش تنظیمات پنل ادمین (تغییر رمز) عوض می‌شود.", 403)
@@ -202,6 +205,7 @@ async def set_password(body: SetPassword, user: CredentialUser, session: Session
     if body.current_password and body.current_password == body.password:
         raise AppError("PASSWORD_UNCHANGED", "رمز جدید باید با رمز فعلی متفاوت باشد.", 400)
     user.password_hash = await hash_password(body.password)
+    await service.revoke_all_sessions(session, user.id, keep_family=auth.claims.family_id)  # R-03: every other login ends
     audit.record(session, "user.password_set", actor_id=user.id, entity_type="user", entity_id=user.id)
     await session.commit()
     return {"ok": True}

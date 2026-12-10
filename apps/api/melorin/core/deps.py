@@ -18,7 +18,7 @@ from melorin.core.db import get_session
 from melorin.core.errors import AppError, Forbidden
 from melorin.core.security import decode_access_token
 from melorin.domain import admin_access
-from melorin.kernel.models.identity import User
+from melorin.kernel.models.identity import RefreshToken, User
 from melorin.kernel.models.stores import Store, StoreMembership
 
 bearer = HTTPBearer(auto_error=False)
@@ -43,6 +43,15 @@ class AuthSession:
         return self.is_admin_session and admin_access.store_context_allowed(self.user.admin_roles, write=write)
 
 
+async def _login_is_alive(session: AsyncSession, family_id: uuid.UUID) -> bool:
+    """A login is a refresh-token family; rotation revokes the old row and inserts the new one in one transaction, so a live
+    login always has exactly one unrevoked row. Logout, reuse detection, sign-out-everywhere and a password change revoke them
+    all: the access token dies with the family instead of living out its 15 minutes (audit R-03)."""
+    return (
+        await session.scalar(select(RefreshToken.id).where(RefreshToken.family_id == family_id, RefreshToken.revoked_at.is_(None)).limit(1))
+    ) is not None
+
+
 async def auth_session(session: Session, creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> AuthSession | None:
     if not creds:
         return None
@@ -58,6 +67,8 @@ async def auth_session(session: Session, creds: HTTPAuthorizationCredentials | N
         raise AppError("UNAUTHORIZED", "نشست نامعتبر یا منقضی است.", 401)
     if claims.is_admin and not user.totp_enabled:  # the second factor was reset/removed: force a fresh login (audit V-07)
         raise AppError("UNAUTHORIZED", "نشست نامعتبر یا منقضی است.", 401)
+    if claims.family_id is not None and not await _login_is_alive(session, claims.family_id):
+        raise AppError("UNAUTHORIZED", "نشست پایان یافته است؛ دوباره وارد شوید.", 401)  # logged out / signed out everywhere (R-03)
     return AuthSession(user=user, claims=claims)
 
 

@@ -75,13 +75,16 @@ async def issue_tokens(
         # ... but only in the platform's own store: a reseller's customers never include the platform owner (domain/admin_access.py).
         raise AppError("ADMIN_USE_PANEL", "حساب مدیر فقط در فروشگاه اصلی به‌عنوان مشتری کار می‌کند.", 403)
     chan.ensure_open_for(user)
-    access, ttl = create_access_token(user.id, chan.is_admin, store_id=chan.store_id, channel=chan.kind)
+    family = family or uuid.uuid4()
+    # The access token names its family, so ending the family (logout, theft, sign-out-everywhere, password change) ends the
+    # access token too, not up to ``jwt_access_ttl_seconds`` later (audit R-03; checked per request in ``core.deps``).
+    access, ttl = create_access_token(user.id, chan.is_admin, store_id=chan.store_id, channel=chan.kind, family=family)
     raw = new_opaque_token()
     session.add(
         RefreshToken(
             user_id=user.id,
             token_hash=token_hash(raw),
-            family_id=family or uuid.uuid4(),
+            family_id=family,
             expires_at=refresh_expiry(),
             user_agent=ua,
             channel=chan.kind,
@@ -155,8 +158,22 @@ async def rotate_refresh(session: AsyncSession, raw: str, request=None) -> Token
 
 
 async def revoke_refresh(session: AsyncSession, raw: str) -> None:
-    await session.execute(update(RefreshToken).where(RefreshToken.token_hash == token_hash(raw)).values(revoked_at=utcnow()))
+    """Log out: end the login the presented refresh token belongs to (its whole family, and with it the access token)."""
+    family = await session.scalar(select(RefreshToken.family_id).where(RefreshToken.token_hash == token_hash(raw)))
+    if family is not None:
+        await session.execute(
+            update(RefreshToken).where(RefreshToken.family_id == family, RefreshToken.revoked_at.is_(None)).values(revoked_at=utcnow())
+        )
     await session.commit()
+
+
+async def revoke_all_sessions(session: AsyncSession, user_id: uuid.UUID, *, keep_family: uuid.UUID | None = None) -> None:
+    """End every login of the user (refresh tokens AND, through the family claim, the access tokens), except ``keep_family``:
+    the login the person is using right now when they change their own password. The caller commits."""
+    stmt = update(RefreshToken).where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+    if keep_family is not None:
+        stmt = stmt.where(RefreshToken.family_id != keep_family)
+    await session.execute(stmt.values(revoked_at=utcnow()))
 
 
 # ---------------- identities ----------------
