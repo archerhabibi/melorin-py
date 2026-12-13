@@ -499,6 +499,247 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-12-11 07:57 UTC - Claude - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): public-operation and admin permission-area review passes - Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_01Seff8JGu8owKErw96T1pzo
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `audit/continuation-2026-12-07/RELEASE_READINESS.md`, `audit/continuation-2026-12-07/REMAINING_TASKS.md`
+- **Ref:** `8872ba4`
+
+### 2026-12-10 21:59 UTC - Claude - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): CI results of the second pass - Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_01Seff8JGu8owKErw96T1pzo
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `audit/continuation-2026-12-07/AUDIT_TEST_EVIDENCE.md`
+- **Ref:** `46e04a3`
+
+### 2026-12-10 21:33 UTC - Claude - tests, other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test: the unlink race double forwards the new keep_family keyword; audit notes - tests/postgres replaces linking.unlink_identity with a pause wrapper of a fixed signature; R-03 gave the function an optional keep_family argument, so the wrapper now forwards **kwargs. Assertions unchanged. Co-Authore…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `apps/api/tests/postgres/test_identity_password_races_postgres.py`, `audit/continuation-2026-12-07/AGENT_HANDOFF.md`, `audit/continuation-2026-12-07/AUDIT_TEST_EVIDENCE.md`, `audit/continuation-2026-12-07/REMAINING_TASKS.md`
+- **Ref:** `c64f0fa`
+
+### 2026-12-10 21:24 UTC - Claude - other, docs, shared  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** chore: regenerate the API snapshot, client types and status; audit docs for the second pass (R-03, R-10, R-13, R-15) - SetPassword gains current_password / reauth_code (openapi.json, schema.d.ts); docs/STATUS.md test count. The audit documents now describe R-03, R-10 and the password half of R-13 a…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (10):** `audit/continuation-2026-12-07/AGENT_HANDOFF.md`, `audit/continuation-2026-12-07/AUDIT_FINDINGS.md`, `audit/continuation-2026-12-07/AUDIT_REPORT.md`, `audit/continuation-2026-12-07/AUDIT_TEST_EVIDENCE.md`, `audit/continuation-2026-12-07/DEVELOPMENT_PROGRESS.md`, `audit/continuation-2026-12-07/RELEASE_READINESS.md`, `audit/continuation-2026-12-07/REMAINING_TASKS.md`, `docs/STATUS.md` (+2 more)
+- **Ref:** `401e92e`
+
+### 2026-12-10 15:34 UTC - Claude - store-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(store-web): requests that fail with 401 together share one token refresh - Every refresh rotates the refresh token, so a second refresh with the same cookie is a 'reused token', which the server treats as theft and answers by ending the whole login. useCoreFetch refreshed once per failed reques…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/store-web/src/useCoreFetch.ts`, `apps/store-web/tests/core-fetch-refresh.test.jsx`
+- **Ref:** `88322ab`
+
+### 2026-12-10 10:17 UTC - Claude - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test: a reactivated admin signs in again (suspension now ends the login for good, R-03) - Deliberate change of one pinned assertion, explained in the test's docstring: the old test expected the suspended admin's old access token to work again after reactivation, which only held because suspension l…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/http/test_admin_team_http.py`
+- **Ref:** `c271cdb`
+
+### 2026-12-10 10:13 UTC - Claude - api  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(backup): type-clean endpoint check in the S3 settings route - Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_01Seff8JGu8owKErw96T1pzo
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/melorin/modules/admin/integrations/backup_s3.py`
+- **Ref:** `0f74e43`
+
+### 2026-12-10 10:13 UTC - Claude - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(auth): unlinking a login method keeps the owner's own login; ending logins moves to a leaf module (R-03) - Access tokens now die with their login, so the unlink route (which already revoked every refresh token of the account) would have thrown the person who just proved they own the account out…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (7):** `apps/api/melorin/modules/identity/account_linking/linking.py`, `apps/api/melorin/modules/identity/account_linking/router.py`, `apps/api/melorin/modules/identity/admin_team.py`, `apps/api/melorin/modules/identity/logins.py`, `apps/api/melorin/modules/identity/routes/account.py`, `apps/api/melorin/modules/identity/service.py`, `apps/api/tests/http/test_session_revocation_http.py`
+- **Ref:** `7192159`
+
+### 2026-12-10 10:11 UTC - Claude - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test: use a public address in the S3 endpoint tests and format them - Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_01Seff8JGu8owKErw96T1pzo
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `apps/api/tests/http/test_backup_s3_endpoint_http.py`, `apps/api/tests/http/test_session_revocation_http.py`, `apps/api/tests/service/test_worker_jobs_db.py`, `apps/api/tests/unit/test_backup_endpoint.py`
+- **Ref:** `a9a5e66`
+
+### 2026-12-10 10:10 UTC - Claude - config, api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(backup): the S3 endpoint passes the outbound policy (R-10) - The endpoint typed into Settings -> Backup is contacted by the server itself (rclone in the API container for the connection test, in the worker for every backup). It now has to be https, free of credentials, a public host name that r…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (11):** `.env.example`, `apps/api/melorin/core/config.py`, `apps/api/melorin/core/integrations.py`, `apps/api/melorin/domain/backup_endpoint.py`, `apps/api/melorin/modules/admin/integrations/backup_s3.py`, `apps/api/melorin/worker/jobs_backup.py`, `apps/api/tests/http/test_backup_s3_endpoint_http.py`, `apps/api/tests/service/test_worker_jobs_db.py` (+3 more)
+- **Ref:** `1e7fcdb`
+
+### 2026-12-10 10:08 UTC - Claude - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(auth): an access token dies with the login it belongs to (R-03) - The access token now names its refresh-token family (claim fam) and core.deps.auth_session refuses it as soon as that family is revoked. Logout, refresh-token theft detection, sign-out-everywhere (admin team) and a password chang…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (7):** `apps/api/melorin/core/channel.py`, `apps/api/melorin/core/deps.py`, `apps/api/melorin/core/security.py`, `apps/api/melorin/modules/identity/admin_team.py`, `apps/api/melorin/modules/identity/routes/account.py`, `apps/api/melorin/modules/identity/service.py`, `apps/api/tests/http/test_session_revocation_http.py`
+- **Ref:** `775bc99`
+
+### 2026-12-10 05:02 UTC - Claude - tests, store-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** style: format the new password tests - Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_01Seff8JGu8owKErw96T1pzo
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/tests/http/test_identity_account_http.py`, `apps/store-web/tests/password-reauth.test.jsx`
+- **Ref:** `2b74ca8`
+
+### 2026-12-10 05:00 UTC - Claude - api, tests, store-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(auth): changing a password needs proof of who is asking (R-13) - POST /me/password replaced the password on the strength of a bearer token alone, so a stolen access token (admin panel sessions included) could set credentials of the attacker's choosing. The project is unreleased, so the route is…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (6):** `apps/api/melorin/modules/identity/routes/account.py`, `apps/api/melorin/modules/identity/schemas.py`, `apps/api/tests/http/test_admin_customer_session_sealed.py`, `apps/api/tests/http/test_identity_account_http.py`, `apps/store-web/src/Dashboard.tsx`, `apps/store-web/tests/password-reauth.test.jsx`
+- **Ref:** `5726015`
+
+### 2026-12-09 21:31 UTC - Claude - api, tests, other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(auth): replacing an armed second factor needs the current code (R-13) - POST /me/2fa/setup replaced the authenticator on the strength of a bearer token alone, including an admin panel session. A stolen 15-minute access token could therefore re-key the second factor and become a lasting takeover…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (14):** `apps/api/melorin/modules/identity/routes/account.py`, `apps/api/melorin/modules/identity/schemas.py`, `apps/api/tests/http/test_admin_customer_session_sealed.py`, `apps/api/tests/http/test_identity_account_http.py`, `audit/continuation-2026-12-07/AGENT_HANDOFF.md`, `audit/continuation-2026-12-07/AUDIT_FINDINGS.md`, `audit/continuation-2026-12-07/AUDIT_REPORT.md`, `audit/continuation-2026-12-07/AUDIT_TEST_EVIDENCE.md` (+6 more)
+- **Ref:** `8dcb8f0`
+
+### 2026-12-09 20:40 UTC - Claude - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): fourth review pass (admin team, Google redirect, auto-merge, worker) - No new defect; two theoretical races noted without action, and the list of unread areas narrowed. Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_01Seff8JGu8o…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `audit/continuation-2026-12-07/AUDIT_FINDINGS.md`, `audit/continuation-2026-12-07/REMAINING_TASKS.md`
+- **Ref:** `fc004a6`
+
+### 2026-12-09 15:15 UTC - Claude - api, tests, other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin): a lost race on a coupon code answers 409, not 500 (R-14) - create_admin_coupon checks for a duplicate and then inserts; two parallel requests can both pass the check and the unique key (owner_key, code) then raised an IntegrityError that surfaced as INTERNAL_ERROR. The commit now maps i…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (7):** `apps/api/melorin/modules/admin/coupons.py`, `apps/api/tests/http/test_admin_ops_http.py`, `audit/continuation-2026-12-07/AGENT_HANDOFF.md`, `audit/continuation-2026-12-07/AUDIT_FINDINGS.md`, `audit/continuation-2026-12-07/AUDIT_REPORT.md`, `audit/continuation-2026-12-07/AUDIT_TEST_EVIDENCE.md`, `audit/continuation-2026-12-07/REMAINING_TASKS.md`
+- **Ref:** `c0afcf9`
+
+### 2026-12-09 10:17 UTC - Claude - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): list the areas read in the third review pass - No new defect; coverage limits narrowed accordingly. Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_01Seff8JGu8owKErw96T1pzo
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `audit/continuation-2026-12-07/AUDIT_FINDINGS.md`
+- **Ref:** `b702fc2`
+
+### 2026-12-09 09:09 UTC - Claude - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): record R-13 (credential changes need no re-authentication) - Documented only: POST /me/password and /me/2fa/setup accept the access token alone, including an admin panel session, and a pinned test asserts that behaviour. The fix changes request schemas, so it is left for an owner decis…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (5):** `audit/continuation-2026-12-07/AGENT_HANDOFF.md`, `audit/continuation-2026-12-07/AUDIT_FINDINGS.md`, `audit/continuation-2026-12-07/AUDIT_REPORT.md`, `audit/continuation-2026-12-07/RELEASE_READINESS.md`, `audit/continuation-2026-12-07/REMAINING_TASKS.md`
+- **Ref:** `e77f4af`
+
+### 2026-12-09 08:43 UTC - Claude - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): R-12 fixed, evidence for 593c9a0 - Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_01Seff8JGu8owKErw96T1pzo
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (6):** `audit/continuation-2026-12-07/AGENT_HANDOFF.md`, `audit/continuation-2026-12-07/AUDIT_FINDINGS.md`, `audit/continuation-2026-12-07/AUDIT_REPORT.md`, `audit/continuation-2026-12-07/AUDIT_TEST_EVIDENCE.md`, `audit/continuation-2026-12-07/RELEASE_READINESS.md`, `audit/continuation-2026-12-07/REMAINING_TASKS.md`
+- **Ref:** `f180a57`
+
+### 2026-12-09 04:09 UTC - Claude - owner and manager keep read+write, support and finance lose access. Mirrored in the admin web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin): the Event Center is an operator screen, not a support one - The Event Center destination receives every admin alert (payments, backups, security). It sat in the customers area, so the support role could repoint or delete it. It now belongs to the infrastructure role map, pinned on both …
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (5):** `apps/admin-web/src/app/adminAccess.ts`, `apps/admin-web/tests/nav-role-matrix.test.js`, `apps/api/melorin/domain/admin_access.py`, `apps/api/tests/unit/test_admin_access.py`, `docs/09-ADMIN-UI-ARCHITECTURE.md`
+- **Ref:** `593c9a0`
+
+### 2026-12-09 04:04 UTC - Claude - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): add R-12 (support role can repoint the admin Event Center) - Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_01Seff8JGu8owKErw96T1pzo
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `audit/continuation-2026-12-07/AUDIT_FINDINGS.md`, `audit/continuation-2026-12-07/AUDIT_REPORT.md`, `audit/continuation-2026-12-07/RELEASE_READINESS.md`, `audit/continuation-2026-12-07/REMAINING_TASKS.md`
+- **Ref:** `2ca0baa`
+
+### 2026-12-09 04:00 UTC - Claude - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): record green CI at d4053e1 - Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_01Seff8JGu8owKErw96T1pzo
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `audit/continuation-2026-12-07/AUDIT_TEST_EVIDENCE.md`
+- **Ref:** `44fff0a`
+
+### 2026-12-09 03:40 UTC - Claude - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): record R-11 (revoked reseller API key could be re-activated) - Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_01Seff8JGu8owKErw96T1pzo
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `audit/continuation-2026-12-07/AGENT_HANDOFF.md`, `audit/continuation-2026-12-07/AUDIT_FINDINGS.md`, `audit/continuation-2026-12-07/AUDIT_REPORT.md`, `audit/continuation-2026-12-07/REMAINING_TASKS.md`
+- **Ref:** `d4053e1`
+
+### 2026-12-09 03:37 UTC - Claude - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(reseller): a revoked API key can no longer be re-activated or disabled - Revocation was final everywhere except set_status: rotate refuses a revoked key and the panel hides every action for it, but POST .../activate flipped it back to active with a stale revoked_at, so a leaked key that was rev…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/melorin/modules/reseller/api_keys.py`, `apps/api/tests/http/test_reseller_routes_http.py`
+- **Ref:** `15e9886`
+
+### 2026-12-09 03:24 UTC - Claude - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): second review pass, add R-10 (S3 backup endpoint not validated) - Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_01Seff8JGu8owKErw96T1pzo
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `audit/continuation-2026-12-07/AGENT_HANDOFF.md`, `audit/continuation-2026-12-07/AUDIT_FINDINGS.md`, `audit/continuation-2026-12-07/AUDIT_REPORT.md`, `audit/continuation-2026-12-07/REMAINING_TASKS.md`
+- **Ref:** `3c08afe`
+
+### 2026-12-08 10:18 UTC - Claude - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): record the green GitHub Actions run on the audit branch - Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_01Seff8JGu8owKErw96T1pzo
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `audit/continuation-2026-12-07/AUDIT_REPORT.md`, `audit/continuation-2026-12-07/AUDIT_TEST_EVIDENCE.md`, `audit/continuation-2026-12-07/RELEASE_READINESS.md`
+- **Ref:** `ce956cd`
+
+### 2026-12-08 10:12 UTC - Claude - other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(audit): pre-release audit findings, evidence, readiness and handoff (2026-12-07/08) - Seven documents under audit/continuation-2026-12-07/: nine findings (R-01..R-09) with status and verification level, the real runtime evidence (CI-equivalent lanes, mypy, guards, frontends, compose smoke), th…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (7):** `audit/continuation-2026-12-07/AGENT_HANDOFF.md`, `audit/continuation-2026-12-07/AUDIT_FINDINGS.md`, `audit/continuation-2026-12-07/AUDIT_REPORT.md`, `audit/continuation-2026-12-07/AUDIT_TEST_EVIDENCE.md`, `audit/continuation-2026-12-07/DEVELOPMENT_PROGRESS.md`, `audit/continuation-2026-12-07/RELEASE_READINESS.md`, `audit/continuation-2026-12-07/REMAINING_TASKS.md`
+- **Ref:** `58ee305`
+
+### 2026-12-08 10:02 UTC - Claude - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test(messaging): pin the new payment_paid_not_credited admin kind in the DM set - The policy test pins the exact set of admin DM kinds. The R-01 notice is the policy's own definition of a DM-worthy event (a customer paid and got nothing), so it joins the set. Co-Authored-By: Claude Sonnet 5.5 <nore…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/unit/test_messaging_policy.py`
+- **Ref:** `35513bc`
+
+### 2026-12-08 04:16 UTC - Claude - api  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(payments): do not roll back the caller's session when flagging a late gateway success - The rollback added with the R-01 flag expired every object the caller still held (MissingGreenlet in the existing late-callback test). mark_succeeded only reads and locks the row before refusing, so nothing …
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/melorin/modules/payments/service.py`
+- **Ref:** `2246edb`
+
+### 2026-12-08 04:14 UTC - Claude - api, tests, docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix: pre-release audit fixes (payments callback, Caddy blocks, admin IP allowlist) - - payments: a provider-verified payment that Melorin had already closed as failed/cancelled is no longer silent. It is still never credited automatically (existing contract kept), but it is now flagged needs_review…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (10):** `apps/api/melorin/core/deps.py`, `apps/api/melorin/domain/messaging_policy.py`, `apps/api/melorin/modules/payments/service.py`, `apps/api/tests/_source.py`, `apps/api/tests/service/test_payments_service_db.py`, `apps/api/tests/unit/test_admin_ip_allowlist.py`, `apps/api/tests/unit/test_source_helper_paths.py`, `docs/12-SECURITY-AUTHORIZATION.md` (+2 more)
+- **Ref:** `10d2f1d`
+
+
 ### 2026-12-03 09:37 UTC - archerhabibi - other  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
