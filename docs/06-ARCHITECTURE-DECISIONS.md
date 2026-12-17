@@ -499,6 +499,247 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-12-17 17:12 UTC - Claude - docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(backup): review PROGRESS.md - F-003 and F-011 fixed, nothing open; web tests now run on the server
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `docs/review/backup-restore-2026-12-14/PROGRESS.md`
+- **Ref:** `de30351`
+
+### 2026-12-17 16:27 UTC - Claude - admin-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(admin-web): the backup download link is valid for about a minute, not a few minutes (F-011)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/admin-web/src/features/backups/BackupsView.tsx`, `apps/admin-web/src/help/content/system.ts`, `apps/admin-web/tests/backups.test.jsx`
+- **Ref:** `3a4a337`
+
+### 2026-12-17 15:29 UTC - Claude - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(backup): two simultaneous 'back up now' requests queue one run (F-003, PostgreSQL advisory lock)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/melorin/modules/admin/backups.py`, `apps/api/tests/postgres/test_backup_run_now_race_postgres.py`
+- **Ref:** `51d8ea6`
+
+### 2026-12-17 15:29 UTC - Claude - api  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** style(backup): ruff format adopt.py (CI format check)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/melorin/backup/adopt.py`
+- **Ref:** `11aa302`
+
+### 2026-12-17 14:51 UTC - Claude - docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(backup): review PROGRESS.md - F-009 and F-010 fixed; only F-003 (owner decision) is open
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `docs/review/backup-restore-2026-12-14/PROGRESS.md`
+- **Ref:** `b3ea8ae`
+
+### 2026-12-17 14:50 UTC - Claude - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(backup): adopt_bundle writes the copy 0600 from its first byte, checks it against the verified sha256 and names it in UTC (F-009, F-010)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/melorin/backup/adopt.py`, `apps/api/tests/unit/test_backup_adopt_copy.py`
+- **Ref:** `964836c`
+
+### 2026-12-17 14:30 UTC - Claude - docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(backup): review PROGRESS.md - adopt.py/manifest.py reviewed, F-008 fixed, F-009/F-010 open (P3)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `docs/review/backup-restore-2026-12-14/PROGRESS.md`
+- **Ref:** `c787449`
+
+### 2026-12-17 14:30 UTC - Claude - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(backup): Manifest.from_json refuses non-integer, negative and boolean numbers instead of raising OverflowError on Infinity (F-008)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/melorin/backup/manifest.py`, `apps/api/tests/unit/test_backup_manifest_numbers.py`
+- **Ref:** `9075fa9`
+
+### 2026-12-17 13:30 UTC - Claude - docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(backup): PROGRESS.md - everything up to 34fa2d6b is pushed
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `docs/review/backup-restore-2026-12-14/PROGRESS.md`
+- **Ref:** `c6fc29e`
+
+### 2026-12-17 12:55 UTC - Claude - docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(backup): review PROGRESS.md - static review complete, live failure experiments (SIGKILL, full disk, concurrent restore), F-004..F-007 fixed, F-003 open
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `docs/review/backup-restore-2026-12-14/PROGRESS.md`
+- **Ref:** `34fa2d6`
+
+### 2026-12-17 12:44 UTC - Claude - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(backup): the restore drill sweeps scratch databases of drills that died (stamped names, older than 24h); F-004
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/melorin/backup/restore.py`, `apps/api/tests/postgres/test_backup_drill_postgres.py`
+- **Ref:** `ecf5ddf`
+
+### 2026-12-17 12:43 UTC - Claude - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(backup): report age/pg_dump 'no space left on device' as disk_full, not encrypt_failed/dump_failed (F-006); catalog.resolve docstring says what it does with a path (F-007)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (3):** `apps/api/melorin/backup/catalog.py`, `apps/api/melorin/backup/create.py`, `apps/api/tests/unit/test_backup_tool_disk_full.py`
+- **Ref:** `6fcd880`
+
+### 2026-12-17 12:37 UTC - Claude - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test(backup): SIGKILL a real create run with the plaintext dump on disk; the next run must sweep it (shim for age, process group kill)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/postgres/test_backup_killed_postgres.py`
+- **Ref:** `b46794e`
+
+### 2026-12-17 12:37 UTC - Claude - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(backup): refuse retention_days/keep_min below 1 - an env value of 0 let prune delete every backup (F-005)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/melorin/backup/config.py`, `apps/api/tests/unit/test_backup_retention_floor.py`
+- **Ref:** `011ccab`
+
+### 2026-12-17 07:39 UTC - Claude - docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(backup): review PROGRESS.md - e2e full green, static review of bundle/restore/create/admin API, F-002 fixed, F-003/F-004 open (P3)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `docs/review/backup-restore-2026-12-14/PROGRESS.md`
+- **Ref:** `f425aa6`
+
+### 2026-12-17 07:36 UTC - Claude - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test(backup): drive the real bundle reader with hostile tar members (links, devices, traversal, foreign layout, setuid modes)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/unit/test_backup_hostile_members.py`
+- **Ref:** `0677cb1`
+
+### 2026-12-17 07:15 UTC - Claude - docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(backup): start review PROGRESS.md (phase 1 done, PG/Redis engine tests green, e2e pending)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `docs/review/backup-restore-2026-12-14/PROGRESS.md`
+- **Ref:** `d0ce15e`
+
+### 2026-12-17 07:15 UTC - Claude - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test(backup): run cli.main in a thread in the stdin-import test (asyncio.run cannot nest in the test's loop)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/postgres/test_backup_hardening_postgres.py`
+- **Ref:** `aca5c32`
+
+### 2026-12-17 04:45 UTC - Melorin Reviewer - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(backup): remove what a killed backup left (plaintext dump, half bundle) as soon as the create lock is taken; import takes that lock
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `apps/api/melorin/backup/adopt.py`, `apps/api/melorin/backup/catalog.py`, `apps/api/melorin/backup/cli.py`, `apps/api/tests/unit/test_backup_interrupted.py`
+- **Ref:** `832239a`
+
+### 2026-12-17 03:53 UTC - Melorin Reviewer - docs, scripts  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test(backup): e2e covers a bundle signed by an unknown key and a restore on a new server with its own keys - The new-server step now gives the new server its own age and signing keys and restores the old bundle with the operator's old identity. Afterwards the undo point it made opens with the NEW i…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `docs/18-OPERATIONS-DEPLOYMENT-DR.md`, `scripts/e2e_backup_restore.sh`
+- **Ref:** `894884d`
+
+### 2026-12-17 02:09 UTC - Claude - api  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** refactor(backup): drop an unreachable check in the bundle reader (the member loop already refuses it)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/melorin/backup/bundle.py`
+- **Ref:** `9488e86`
+
+### 2026-12-17 02:04 UTC - Claude - docs, other, scripts  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(backup): update and deploy make the signing key too, and repair the directory docker leaves in its place - - `melorin update` sets the key up before its pre-update backup; deploy.sh before it starts the new services - a `compose run` without the key file leaves an empty directory at the mount s…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (5):** `docs/18-OPERATIONS-DEPLOYMENT-DR.md`, `melorin.sh`, `scripts/deploy.sh`, `scripts/lib/backup_keys.sh`, `scripts/test_backup_cli.sh`
+- **Ref:** `b6e72da`
+
+### 2026-12-16 20:28 UTC - Claude - tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** test(backup): stable ids for the signing-key cases (a random RSA key in the id broke xdist collection)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/api/tests/unit/test_backup_signing.py`
+- **Ref:** `852b0bb`
+
+### 2026-12-16 20:27 UTC - Claude - admin-web, store-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(web): vite 7.3.8, semver 6.3.2, minimatch 11.0.10 (new advisories made npm audit fail CI)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `apps/admin-web/package-lock.json`, `apps/admin-web/package.json`, `apps/store-web/package-lock.json`, `apps/store-web/package.json`
+- **Ref:** `271e997`
+
+### 2026-12-16 20:27 UTC - Claude - ci-deploy, admin-web, docs  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** docs(backup): bundles are signed (D10); what the operator's copy of the identity must contain
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `.github/workflows/restore-drill.yml`, `apps/admin-web/src/help/content/system.ts`, `docs/18-OPERATIONS-DEPLOYMENT-DR.md`, `docs/designs/backup-restore-v1.md`
+- **Ref:** `9cd1127`
+
+### 2026-12-16 20:24 UTC - Claude - api, tests, other  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(backup): the signing key is readable by the backup container, survives rotation, and can be printed - - the key was root:root 0600 while the container runs as uid 10001 with every capability dropped: every backup would have failed - one shared bk_ensure_signing_key for install, the shell test a…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (10):** `apps/api/melorin/backup/bundle.py`, `apps/api/melorin/backup/signing.py`, `apps/api/tests/unit/test_backup_manifest_bundle.py`, `apps/api/tests/unit/test_backup_signing.py`, `melorin.sh`, `scripts/e2e_backup_restore.sh`, `scripts/install_server.sh`, `scripts/lib/backup_cli.sh` (+2 more)
+- **Ref:** `4bbe715`
+
+### 2026-12-16 20:24 UTC - Claude - config, api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(backup): sign every bundle with Ed25519 so a restore refuses forged backups (D10) - age gives confidentiality only: the public recipient travels with the off-site copies, so whoever holds it could build a bundle whose pg_restore runs arbitrary SQL as the database superuser. The manifest is now…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (16):** `.env.example`, `apps/api/melorin/backup/adopt.py`, `apps/api/melorin/backup/bundle.py`, `apps/api/melorin/backup/cli.py`, `apps/api/melorin/backup/config.py`, `apps/api/melorin/backup/create.py`, `apps/api/melorin/backup/manifest.py`, `apps/api/melorin/backup/restore.py` (+8 more)
+- **Ref:** `08bd89c`
+
+### 2026-12-16 20:10 UTC - Claude - scripts  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(restore): exit 5 message also covers an unconfirmed rollback (PostgreSQL could not be asked)
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `scripts/lib/backup_cli.sh`
+- **Ref:** `af04b1b`
+
+### 2026-12-16 19:55 UTC - Claude - api, tests  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(restore): an unanswerable first rename keeps the pending-restore state instead of deleting it - When the live->pre-restore rename ran but its answer was lost AND the probe could not reach PostgreSQL either, the failure handler took the "not renamed" path, unlinked the state file and re-raised t…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/melorin/backup/restore.py`, `apps/api/tests/postgres/test_restore_rename_answer_lost_postgres.py`
+- **Ref:** `448413a`
+
+### 2026-12-16 11:27 UTC - Claude (review) - docs, other, scripts  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(ops): deploy and service start/restart wait out a restore - A deploy (CI's auto-deploy included) or `melorin restart` from another session could migrate or start the writers in the middle of a restore's database swap. They now take the same host lock as restore and update (var/.restore.lock); d…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (4):** `docs/18-OPERATIONS-DEPLOYMENT-DR.md`, `melorin.sh`, `scripts/deploy.sh`, `scripts/test_deploy.sh`
+- **Ref:** `e917a3d`
+
+
 ### 2026-12-11 07:57 UTC - Claude - other  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
