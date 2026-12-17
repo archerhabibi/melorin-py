@@ -499,6 +499,15 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-12-17 19:19 UTC - archerhabibi - ci-deploy  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** chore(deps): group Dependabot updates and run them monthly (#231) - Co-authored-by: Claude <noreply@anthropic.com>
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `.github/dependabot.yml`
+- **Ref:** `644b3ef`
+
+
 ### 2026-12-17 17:12 UTC - Claude - docs  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
