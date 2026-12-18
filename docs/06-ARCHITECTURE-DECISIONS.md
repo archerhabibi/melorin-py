@@ -499,6 +499,15 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-12-18 04:18 UTC - dependabot[bot] - ci-deploy  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** chore(deps): bump actions/checkout from 4.4.0 to 7.0.1 (#151) - Bumps [actions/checkout](https://github.com/actions/checkout) from 4.4.0 to 7.0.1. - [Release notes](https://github.com/actions/checkout/releases) - [Changelog](https://github.com/actions/checkout/blob/main/CHANGELOG.md) - [Commits](ht…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (7):** `.github/workflows/changelog.yml`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `.github/workflows/image-scan.yml`, `.github/workflows/pin-images.yml`, `.github/workflows/release.yml`, `.github/workflows/restore-drill.yml`
+- **Ref:** `e2223fe`
+
+
 ### 2026-12-17 19:19 UTC - archerhabibi - ci-deploy  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
