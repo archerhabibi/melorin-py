@@ -499,6 +499,15 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-12-18 04:21 UTC - dependabot[bot] - store-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** chore(deps-dev): bump @testing-library/jest-dom in /apps/store-web (#250) - Bumps [@testing-library/jest-dom](https://github.com/testing-library/jest-dom) from 7.0.1 to 8.0.0. - [Release notes](https://github.com/testing-library/jest-dom/releases) - [Changelog](https://github.com/testing-library/je…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/store-web/package-lock.json`, `apps/store-web/package.json`
+- **Ref:** `778f993`
+
+
 ### 2026-12-18 04:20 UTC - dependabot[bot] - bot  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
