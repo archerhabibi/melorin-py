@@ -499,6 +499,15 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-12-18 05:19 UTC - dependabot[bot] - admin-web, store-web  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** chore(deps): bump the npm-minor-patch group across 2 directories with 10 updates (#244) - Dev-tool minor/patch bumps in admin-web and store-web (tailwindcss, prettier, typescript-eslint, vitest, user-event, eslint-config-prettier, globals, fake-indexeddb, vazirmatn) plus the matching Prettier refor…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (14):** `apps/admin-web/package-lock.json`, `apps/admin-web/package.json`, `apps/admin-web/src/features/catalog/ProductImage.tsx`, `apps/admin-web/src/features/panels/UpstreamBotFields.tsx`, `apps/admin-web/src/features/settings/ChannelJoinView.tsx`, `apps/admin-web/src/features/settings/GoogleLoginSettings.tsx`, `apps/admin-web/src/features/settings/TelegramLoginParts.tsx`, `apps/admin-web/src/features/settings/channelJoin.ts` (+6 more)
+- **Ref:** `e4bfee4`
+
+
 ### 2026-12-18 04:21 UTC - dependabot[bot] - store-web  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
