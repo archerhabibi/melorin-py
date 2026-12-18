@@ -499,6 +499,15 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-12-18 23:43 UTC - archerhabibi - admin-web, db, api  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** feat(admin): edit every payment gateway; fix(tickets): a closed ticket is final (#257) - * fix(tickets): a closed ticket is final - no re-open, reply or rename from the API Closed is now a terminal state, enforced in the backend (domain/ticket_state.py + tickets.service.set_status / ensure_accepts_…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (41):** `apps/admin-web/src/features/payments/GatewayCards.tsx`, `apps/admin-web/src/features/payments/GatewaysTab.tsx`, `apps/admin-web/src/features/payments/PaymentParts.tsx`, `apps/admin-web/src/features/tickets/TicketComposer.tsx`, `apps/admin-web/src/features/tickets/TicketConversation.tsx`, `apps/admin-web/src/help/content/communication.ts`, `apps/admin-web/src/help/content/glossary.ts`, `apps/admin-web/src/help/content/sales.ts` (+33 more)
+- **Ref:** `cdbec51`
+
+
 ### 2026-12-18 05:19 UTC - dependabot[bot] - admin-web, store-web  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
