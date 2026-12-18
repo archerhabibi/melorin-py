@@ -499,6 +499,15 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-12-18 04:20 UTC - dependabot[bot] - bot  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** chore(deps): bump python in /apps/telegram-reseller (#243) - Bumps python from `935c3c5` to `44cf179`. --- updated-dependencies: - dependency-name: python dependency-version: 3.12-slim-bookworm dependency-type: direct:production ... Signed-off-by: dependabot[bot] <support@github.com> Co-authored-by…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `apps/telegram-reseller/Dockerfile`
+- **Ref:** `1c9f76e`
+
+
 ### 2026-12-18 04:19 UTC - dependabot[bot] - infra  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
