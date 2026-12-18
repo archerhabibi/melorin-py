@@ -502,6 +502,15 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 ### 2026-12-18 04:18 UTC - dependabot[bot] - ci-deploy  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
+- **Action:** chore(deps): bump actions/upload-artifact from 4.6.2 to 7.0.2 (#152) - Bumps [actions/upload-artifact](https://github.com/actions/upload-artifact) from 4.6.2 to 7.0.2. - [Release notes](https://github.com/actions/upload-artifact/releases) - [Commits](https://github.com/actions/upload-artifact/compa…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (1):** `.github/workflows/ci.yml`
+- **Ref:** `621fdd9`
+
+
+### 2026-12-18 04:18 UTC - dependabot[bot] - ci-deploy  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
 - **Action:** chore(deps): bump actions/checkout from 4.4.0 to 7.0.1 (#151) - Bumps [actions/checkout](https://github.com/actions/checkout) from 4.4.0 to 7.0.1. - [Release notes](https://github.com/actions/checkout/releases) - [Changelog](https://github.com/actions/checkout/blob/main/CHANGELOG.md) - [Commits](ht…
 - **After:** _not provided by the author_ (see CI/Actions result for this commit)
 - **Files (7):** `.github/workflows/changelog.yml`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `.github/workflows/image-scan.yml`, `.github/workflows/pin-images.yml`, `.github/workflows/release.yml`, `.github/workflows/restore-drill.yml`
