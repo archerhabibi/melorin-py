@@ -499,6 +499,15 @@ Never write secrets (tokens, passwords, keys, `.env` values) in this file.
 
 <!-- AUTO-ENTRIES-BELOW (newest first) -->
 
+### 2026-12-19 00:53 UTC - archerhabibi - tests, infra  _(auto)_
+- **Before:** _not provided by the author_
+- **Problem:** _not provided by the author_
+- **Action:** fix(compose): run redis as non-root user so restarts no longer crash-loop (#258) - With cap_drop ALL the stock redis entrypoint (root-only chown pass) cannot traverse the 0700 appendonlydir that Redis creates, so every restart after the first failed with 'find: ./appendonlydir: Permission denied' a…
+- **After:** _not provided by the author_ (see CI/Actions result for this commit)
+- **Files (2):** `apps/api/tests/contracts/test_container_hardening_contract.py`, `docker-compose.yml`
+- **Ref:** `f35d14e`
+
+
 ### 2026-12-18 23:43 UTC - archerhabibi - admin-web, db, api  _(auto)_
 - **Before:** _not provided by the author_
 - **Problem:** _not provided by the author_
