@@ -190,3 +190,11 @@ virtualenv در `/opt/melorin-venv`، متغیرها در `/root/melorin-work/te
   قابل تمدید نبود. اکنون `422 DESTINATION_REQUIRED` است و چیزی ساخته نمی‌شود.
 - **اثر بر داده:** ندارد.
 - **تست:** manual_assign، mediator و pasarguard admin: 45 passed. ruff، mypy، lint-imports، `check_*`، `gen_* --check` سبز.
+
+## Phase 8/9 — آزمون کانال‌ها و تمرین migration (2026-12-26)
+
+- **تغییر:** تست انتخاب مقصد برای ربات نمایندگی (هستهٔ خرید مشترک)؛ قالب‌بندی `PanelSection.tsx` (CI را رد می‌کرد).
+- **تمرین migration:** کلون backup دیتابیس نصب (۸۵ جدول، شمارش برابر با اصلی) در PostgreSQL تستی: ارتقا `0006 → 0009`، برگشت
+  تا `0005` و ارتقای دوباره بدون خطا؛ هیچ ردیفی کم نشد. تنها مقصد موجود `legacy` (Target خالی) است و فروخته نمی‌شود.
+- **تست:** PostgreSQL (integration + concurrency): 129 passed، 3 skipped. admin-web: lint، typecheck، 610 test و build؛
+  store-web: lint، typecheck، format، test و build؛ api-client سبز. telegram bundles: 12 passed.
