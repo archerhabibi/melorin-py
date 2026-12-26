@@ -64,6 +64,25 @@ async def test_payment_holds_the_place_and_the_next_buyer_is_refused_before_any_
         assert await held_counts(s, [destination.id]) == {destination.id: 1}
 
 
+async def test_a_payment_that_fails_leaves_no_place_held():
+    async with open_session() as s:
+        store, product, bundle, destination = await _world(s)
+        (poor, _), (rich, _) = await _buyer(s, store, funds=1), await _buyer(s, store)
+        order = await _order(s, store, poor, product, bundle)
+        await s.commit()
+        with pytest.raises(AppError) as exc:
+            await orders.pay_with_wallet(s, order, store)
+        assert exc.value.status == 402
+        await s.rollback()  # what a request does with a refused payment
+        for row in (store, product, bundle, destination, rich):
+            await s.refresh(row)
+        assert await _holds(s) == []
+
+        again = await _order(s, store, rich, product, bundle)
+        await orders.pay_with_wallet(s, again, store)
+        assert again.status == "paid" and again.destination_id == destination.id
+
+
 async def test_one_destination_in_two_bundles_has_one_capacity():
     async with open_session() as s:
         store, product, bundle, destination = await _world(s)
