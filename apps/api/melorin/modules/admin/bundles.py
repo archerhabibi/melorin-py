@@ -99,9 +99,7 @@ async def _require_sellable_setup(session, bundle: Bundle) -> None:
     )
     members = await bundle_candidates(session, bundle.id)
     if listed is None or not any(c.member_enabled and not c.identity_missing and not c.remote_missing for c in members):
-        raise AppError(
-            "BUNDLE_NOT_READY", "برای فعال‌کردن بسته، دست‌کم یک محصول و یک مقصد فروش معتبر در آن لازم است.", 409
-        )
+        raise AppError("BUNDLE_NOT_READY", "برای فعال‌کردن بسته، دست‌کم یک محصول و یک مقصد فروش معتبر در آن لازم است.", 409)
 
 
 @router.get("/bundles")
