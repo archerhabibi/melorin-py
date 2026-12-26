@@ -183,3 +183,10 @@ virtualenv در `/opt/melorin-venv`، متغیرها در `/root/melorin-work/te
 - **اثر بر داده:** ندارد.
 - **تست:** کل unit/service/contracts/http/adapters: 4081 passed، 65 skipped و ۳ شکست از همین تغییر (ترتیب قاعده و دادهٔ
   تست بدون مقصد)؛ پس از اصلاح، فایل‌های تمدید و جداسازی فروشگاه 40 passed. بررسی‌های static سبز.
+
+## Phase 6 — اختصاص دستی بدون مقصد رد می‌شود (2026-12-26)
+
+- **خطای اصلاح‌شده:** `manual_assign` وقتی پنل چند مقصد فعال (یا هیچ) داشت و مدیر مقصدی نداده بود، اکانت بی‌مقصد می‌ساخت که
+  قابل تمدید نبود. اکنون `422 DESTINATION_REQUIRED` است و چیزی ساخته نمی‌شود.
+- **اثر بر داده:** ندارد.
+- **تست:** manual_assign، mediator و pasarguard admin: 45 passed. ruff، mypy، lint-imports، `check_*`، `gen_* --check` سبز.

@@ -54,7 +54,7 @@ class Assigned:
     expected_owner: str | None
 
 
-async def _destination_for(session: AsyncSession, panel_id: uuid.UUID, destination_id: uuid.UUID | None) -> uuid.UUID | None:
+async def _destination_for(session: AsyncSession, panel_id: uuid.UUID, destination_id: uuid.UUID | None) -> uuid.UUID:
     """The destination the account is counted on. Explicit id must belong to the panel; otherwise the panel's only enabled one."""
     if destination_id is not None:
         destination = await session.get(Destination, destination_id)
@@ -64,7 +64,9 @@ async def _destination_for(session: AsyncSession, panel_id: uuid.UUID, destinati
     rows = (
         await session.scalars(select(Destination.id).where(Destination.panel_id == panel_id, Destination.is_enabled.is_(True)).limit(2))
     ).all()
-    return rows[0] if len(rows) == 1 else None  # several destinations: the admin did not pick one, so none is guessed
+    if len(rows) != 1:  # none is guessed, and an account without a destination could never be renewed
+        raise AppError("DESTINATION_REQUIRED", "مقصد فروش این کاربر را مشخص کنید؛ پنل او یک مقصد فعالِ یگانه ندارد.", 422)
+    return rows[0]
 
 
 async def assign_orphan(
@@ -184,7 +186,7 @@ async def assign_orphan(
             "manual": True,
             "orphan_id": str(orphan.id),
             "panel_id": str(panel.id),
-            "destination_id": str(destination) if destination else None,
+            "destination_id": str(destination),
             "assigned_at": now.isoformat(),
         },
     )
