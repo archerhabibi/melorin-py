@@ -56,6 +56,11 @@ describe('destinations tab', () => {
     expect(r.getByText(/در هیچ بسته‌ای نیست/)).toBeTruthy();
   });
 
+  it('shows paid places that are still waiting for their account', () => {
+    show([destination('d1', 'آلمان', { capacity_info: { used: 15, reserved: 1 } })]);
+    expect(row('آلمان').getByText('۱۵ از ۵۰۰ (۱ رزرو در انتظار ساخت)')).toBeTruthy();
+  });
+
   it('filters by sale state and sends the switch and edit actions for that destination', async () => {
     const user = userEvent.setup();
     const blocked = destination('d2', 'هلند', { is_enabled: false });

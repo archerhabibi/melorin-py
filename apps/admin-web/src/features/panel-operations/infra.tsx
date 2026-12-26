@@ -103,13 +103,16 @@ export function serverState(s: Json, panel: Json) {
   if (s.target_type === 'legacy' && NEEDS_TARGET.includes(panel.kind))
     return { key: 'no_target', tone: 'bd', label: 'گروه/اینباند مشخص ندارد', ok: false };
   if (s.sellable === false) return { key: 'blocked', tone: 'bd', label: 'روی پنل قابل فروش نیست', ok: false };
-  if (s.capacity && s.active_accounts >= s.capacity) return { key: 'full', tone: 'bd', label: 'ظرفیت پر', ok: false };
+  if (s.capacity && used(s) >= s.capacity) return { key: 'full', tone: 'bd', label: 'ظرفیت پر', ok: false };
   // Anything else the server knows (usage unknown, removed on the panel, …) with the same words checkout uses.
   if (s.sale_blocker) return { key: 'blocked', tone: 'wn', label: s.sale_blocker, ok: false };
   return { key: 'ready', tone: 'ok', label: 'آماده فروش', ok: true };
 }
-export const free = (s: Json) => Math.max(0, (s.capacity || 0) - (s.active_accounts || 0));
-export const usage = (s: Json) => (s.capacity ? s.active_accounts / s.capacity : 0);
+/** Places taken, as checkout counts them (own accounts or the panel's count, plus paid places not yet created). */
+export const used = (s: Json): number => s.capacity_info?.used ?? s.active_accounts ?? 0;
+/** An unknown fill is never free room. */
+export const free = (s: Json) => (s.capacity_info?.usage_unknown ? 0 : Math.max(0, (s.capacity || 0) - used(s)));
+export const usage = (s: Json) => (s.capacity ? used(s) / s.capacity : 0);
 
 /* ---------- derived index ---------- */
 const sumOf = (list: Json, f: (x: Json) => number) => list.reduce((a: number, x: Json) => a + f(x), 0);
@@ -156,7 +159,7 @@ export function buildIndex(panels: Json, servers: Json, groups: Json, products: 
       n: l.length,
       enabled: l.filter((s: Json) => s.is_enabled).length,
       capacity: sumOf(l, (s) => s.capacity || 0),
-      active: sumOf(l, (s) => s.active_accounts || 0),
+      active: sumOf(l, used),
     };
   };
   /** A destination shared by several bundles is shown under each of them; its capacity is still one and the same. */
@@ -167,7 +170,7 @@ export function buildIndex(panels: Json, servers: Json, groups: Json, products: 
       servers: l.length,
       live: live.length,
       capacity: sumOf(l, (s) => s.capacity || 0),
-      active: sumOf(l, (s) => s.active_accounts || 0),
+      active: sumOf(l, used),
       free: sumOf(live, free),
     };
   };

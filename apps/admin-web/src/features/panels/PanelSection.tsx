@@ -3,7 +3,7 @@ import { describeTarget, lacksNames, storedListing, ago as lastAssigned } from '
 import { usePanelTargets } from './TargetPicker.tsx';
 import type { Api } from './panelPreview.ts';
 import { Badge, dt } from '../../shared/ui.tsx';
-import { Dot, HLABEL, RelChip, health, serverState, usage } from '../panel-operations/infra.tsx';
+import { Dot, HLABEL, RelChip, health, serverState, usage, used } from '../panel-operations/infra.tsx';
 import { Ring, CopyButton, Switch, DeleteButton, capTone, num, tint } from '../../shared/kit.tsx';
 import {
   AlertTriangle,
@@ -281,7 +281,7 @@ export function PanelSection({
                 <span
                   key={sv.id}
                   className="spec"
-                  title={`${st.label} · ${num(sv.active_accounts)} از ${num(sv.capacity)}`}
+                  title={`${st.label} · ${num(used(sv))} از ${num(sv.capacity)}`}
                 >
                   <span
                     className="h-2 w-2 rounded-full"
@@ -289,7 +289,7 @@ export function PanelSection({
                   />
                   {sv.name}
                   <span className="num font-normal text-[var(--mu)]">
-                    {num(sv.active_accounts)}/{num(sv.capacity)}
+                    {num(used(sv))}/{num(sv.capacity)}
                   </span>
                 </span>
               );

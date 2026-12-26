@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pencil, Search, ServerCog } from 'lucide-react';
 import { Empty, Switch, num, tint } from '../../shared/kit.tsx';
 import { describeTarget, storedListing } from './targets.ts';
-import { serverState } from '../panel-operations/infra.tsx';
+import { serverState, used } from '../panel-operations/infra.tsx';
 import type { Json } from '../../shared/types.ts';
 
 const VIEWS = [
@@ -17,7 +17,8 @@ const VIEWS = [
 function fill(d: Json) {
   const info = d.capacity_info || {};
   if (info.usage_unknown) return `نامعلوم از ${num(d.capacity)}`;
-  return `${num(info.used ?? d.active_accounts)} از ${num(d.capacity)}`;
+  const reserved = info.reserved ? ` (${num(info.reserved)} رزرو در انتظار ساخت)` : '';
+  return `${num(used(d))} از ${num(d.capacity)}${reserved}`;
 }
 
 export function DestinationsView({
