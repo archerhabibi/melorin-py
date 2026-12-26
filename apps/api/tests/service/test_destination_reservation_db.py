@@ -13,6 +13,7 @@ from melorin.modules.admin.orders import attach_account
 from melorin.modules.admin.schemas import AttachExistingAccount
 from melorin.modules.catalog import allocation
 from melorin.modules.orders import service as orders
+from melorin.modules.panel_integrations.adapters.base import ErrorKind, PanelError
 from melorin.modules.panel_integrations.capacity import active_counts, held_counts, unseen_counts
 from melorin.modules.wallet import service as wallet
 
@@ -81,6 +82,27 @@ async def test_a_payment_that_fails_leaves_no_place_held():
         again = await _order(s, store, rich, product, bundle)
         await orders.pay_with_wallet(s, again, store)
         assert again.status == "paid" and again.destination_id == destination.id
+
+
+async def test_the_worker_gets_the_reserved_destination_and_never_another():
+    async with open_session() as s:
+        store, product, bundle, destination = await _world(s, capacity=5)
+        other = await add_destination(s, bundle.id, capacity=5, sort=1)
+        user, _ = await _buyer(s, store)
+        order = await _order(s, store, user, product, bundle)
+        await orders.pay_with_wallet(s, order, store)
+        reserved, spare = order.destination_id, other if order.destination_id == destination.id else destination
+        row = await s.get(Destination, reserved)
+
+        row.capacity = 0  # lowered after the sale: the paid place stays where it is
+        got, _panel, _bundle = await allocation.resolve_allocation(s, order, product)
+        assert got.id == reserved
+
+        row.is_enabled = False  # cannot be used now: wait (and in the end refund), never move silently
+        with pytest.raises(PanelError) as exc:
+            await allocation.resolve_allocation(s, order, product)
+        assert exc.value.kind == ErrorKind.TRANSIENT
+        assert order.destination_id == reserved != spare.id and await _holds(s) == [(order.id, reserved, "held")]
 
 
 async def test_one_destination_in_two_bundles_has_one_capacity():
