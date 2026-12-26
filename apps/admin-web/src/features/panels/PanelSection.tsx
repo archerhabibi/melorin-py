@@ -278,11 +278,7 @@ export function PanelSection({
             servers.map((sv: Json) => {
               const st = serverState(sv, p);
               return (
-                <span
-                  key={sv.id}
-                  className="spec"
-                  title={`${st.label} · ${num(used(sv))} از ${num(sv.capacity)}`}
-                >
+                <span key={sv.id} className="spec" title={`${st.label} · ${num(used(sv))} از ${num(sv.capacity)}`}>
                   <span
                     className="h-2 w-2 rounded-full"
                     style={{ background: `var(--${st.ok ? capTone(usage(sv)) : st.tone})` }}
