@@ -348,3 +348,25 @@ async def test_group_used_as_a_default_cannot_become_manual(session):
     with pytest.raises(AppError) as e:
         await update_bundle(group.id, UpdateBundle(selection_mode="manual"), _Admin(), session)
     assert e.value.code == "DEFAULT_GROUP_IN_USE"
+
+
+async def test_a_bundle_is_switched_on_only_with_a_package_and_a_real_destination(session):
+    group, made = await make_group(session, enabled=False, destinations=(("S1", "P1", {}),))
+    group_id, destination_id = group.id, made["S1"].id
+    await session.commit()  # the refused calls below are rolled back, as the request session would
+    with pytest.raises(AppError) as e:  # nothing to sell yet
+        await update_bundle(group_id, UpdateBundle(is_enabled=True), _Admin(), session)
+    assert (e.value.code, e.value.status) == ("BUNDLE_NOT_READY", 409)
+    await session.rollback()
+    await sell(session, make_product(None), await session.get(Bundle, group_id))
+    (await session.get(Destination, destination_id)).remote_state = "missing"  # the panel no longer has the group
+    await session.commit()
+    with pytest.raises(AppError) as e:
+        await update_bundle(group_id, UpdateBundle(is_enabled=True), _Admin(), session)
+    assert e.value.code == "BUNDLE_NOT_READY"
+    await session.rollback()
+    assert (await session.get(Bundle, group_id)).is_enabled is False
+    (await session.get(Destination, destination_id)).remote_state = "present"
+    await session.commit()
+    out = await update_bundle(group_id, UpdateBundle(is_enabled=True), _Admin(), session)
+    assert out["is_enabled"] is True

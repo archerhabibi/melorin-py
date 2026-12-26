@@ -12,6 +12,7 @@ from melorin.kernel.models.orders import Order
 from melorin.kernel.models.stores import Store
 from melorin.modules.reseller.linking import link_bundle_to_resellers
 from melorin.modules.catalog import allocation
+from melorin.modules.catalog.allocation.eligibility import bundle_candidates
 from melorin.kernel.models.vpn import Destination
 from melorin.kernel.models.bundles import Bundle, BundleDestination, BundleProduct, StoreBundle
 from melorin.modules.admin.schemas import (
@@ -89,6 +90,20 @@ async def _require_destinations(session, destination_ids: list[uuid.UUID]) -> No
         raise NotFound("مقصد")
 
 
+async def _require_sellable_setup(session, bundle: Bundle) -> None:
+    """Turning a bundle on needs a listed package and a destination that names a real panel object. A destination that is
+    only unhealthy or full today does not block: it is simply not offered until it recovers."""
+    await session.flush()
+    listed = await session.scalar(
+        select(BundleProduct.id).where(BundleProduct.bundle_id == bundle.id, BundleProduct.is_listed.is_(True)).limit(1)
+    )
+    members = await bundle_candidates(session, bundle.id)
+    if listed is None or not any(c.member_enabled and not c.identity_missing and not c.remote_missing for c in members):
+        raise AppError(
+            "BUNDLE_NOT_READY", "برای فعال‌کردن بسته، دست‌کم یک محصول و یک مقصد فروش معتبر در آن لازم است.", 409
+        )
+
+
 @router.get("/bundles")
 async def list_bundles(_: AdminUser, session: Session):
     bundles = (await session.scalars(select(Bundle).order_by(Bundle.created_at.desc()))).all()
@@ -140,6 +155,7 @@ async def update_bundle(bundle_id: uuid.UUID, body: UpdateBundle, admin: AdminUs
             "این بسته پیش‌فرض یک یا چند محصول است و نمی‌تواند دستی شود؛ ابتدا بسته پیش‌فرض آن محصولات را تغییر دهید.",
             409,
         )
+    turning_on = body.is_enabled is True and not b.is_enabled
     # Explicit null is meaningful only for sales_limit (= unlimited); other fields ignore null.
     for k, v in body.model_dump(exclude_unset=True, exclude={"destination_ids", "destination_labels"}).items():
         if v is not None or k == "sales_limit":
@@ -163,6 +179,8 @@ async def update_bundle(bundle_id: uuid.UUID, body: UpdateBundle, admin: AdminUs
         for m in await _members(session, b.id):
             if m.destination_id in body.destination_labels:
                 m.label = (body.destination_labels[m.destination_id] or "").strip() or None
+    if turning_on:
+        await _require_sellable_setup(session, b)
     await link_bundle_to_resellers(session, b)  # turning "reseller sales" on opens the bundle for every reseller store
     audit.record(session, "bundle.updated", actor_id=admin.id, actor_type="admin", entity_type="bundle", entity_id=b.id)
     await session.commit()
