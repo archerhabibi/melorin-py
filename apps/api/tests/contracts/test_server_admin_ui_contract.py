@@ -28,11 +28,11 @@ def test_servers_live_inside_their_panel_screen():
     """A server is only a capacity slot of one panel: no separate Servers screen, one merged page."""
     assert not SRC.joinpath("ServersView.tsx").exists()
     panels = _ui("PanelsView.tsx") + _ui("PanelsOverlays.tsx")  # overlays split out of PanelsView
-    assert "ServerForm" in panels and "ServerImport" in panels
+    assert "ServerForm" in panels and "TargetWizard" in panels
     extra = _ui("AdminExtra.tsx")
-    assert '"پنل‌ها و سرورها": PanelsView' in extra and "ServersView" not in extra
+    assert '"پنل‌ها و مقصدهای فروش": PanelsView' in extra and "ServersView" not in extra
     app = _ui("adminNav.ts")  # menu groups live in adminNav.ts since the App.tsx split
-    assert '["پنل‌ها و سرورها", PanelTop, "panels"]' in app and '"servers"' not in app
+    assert '["پنل‌ها و مقصدهای فروش", PanelTop, "panels"]' in app and '"servers"' not in app
     # menu regroup: the panel screen leads the infrastructure group; bundles and products are catalog entries next to marketing
     infra_group = app[app.index('"زیرساخت و عملیات پنل"') : app.index('"سیستم و امنیت"')]
     assert '"panels"' in infra_group and '"bundles"' not in infra_group

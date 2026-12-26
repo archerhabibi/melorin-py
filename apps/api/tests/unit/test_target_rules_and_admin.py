@@ -144,9 +144,7 @@ async def test_a_valid_target_is_stored_normalised(session, no_panel_listing):
 async def test_a_new_destination_names_exactly_one_panel_object(session, no_panel_listing, kind, target, code):
     p = await _panel(session, kind=kind)
     with pytest.raises(AppError) as exc:
-        await admin_panels.create_destination(
-            CreateDestination(name="DE-1", panel_id=p.id, capacity=50, target=target), ADMIN, session
-        )
+        await admin_panels.create_destination(CreateDestination(name="DE-1", panel_id=p.id, capacity=50, target=target), ADMIN, session)
     assert (exc.value.status, exc.value.code) == (422, code)
     assert (await session.scalars(select(Destination))).all() == []
 
@@ -190,9 +188,7 @@ async def test_a_legacy_destination_covers_a_group_without_owning_it(session, mo
         [
             Destination(name="inherits", panel_id=p.id, capacity=10),
             Destination(name="several", panel_id=p.id, capacity=10, target={"group_ids": [3, 4]}),
-            Destination(
-                name="own", panel_id=p.id, capacity=10, target={"group_ids": [3]}, target_type="group", remote_target_id="3"
-            ),
+            Destination(name="own", panel_id=p.id, capacity=10, target={"group_ids": [3]}, target_type="group", remote_target_id="3"),
         ]
     )
     await session.commit()
@@ -214,9 +210,7 @@ async def test_a_legacy_destination_covers_a_group_without_owning_it(session, mo
 
 async def test_panel_targets_endpoint_marks_groups_already_used_and_reports_an_unreachable_panel(session, monkeypatch):
     p = await _panel(session)
-    session.add(
-        Destination(name="S", panel_id=p.id, capacity=10, target={"group_ids": [2]}, target_type="group", remote_target_id="2")
-    )
+    session.add(Destination(name="S", panel_id=p.id, capacity=10, target={"group_ids": [2]}, target_type="group", remote_target_id="2"))
     await session.commit()
 
     async def listing(_panel):

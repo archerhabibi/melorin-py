@@ -4,11 +4,12 @@ import { typedClient } from '../../api/api.ts';
 import { confirmDialog } from '../../shared/ui.tsx';
 import { clearParam, health, useHashParams, useInfra } from '../panel-operations/infra.tsx';
 import { InfraChain } from '../panel-operations/InfraChain.tsx';
-import { Empty, ErrorBar, Paginator, errText, num, removeEntity, useAlive } from '../../shared/kit.tsx';
+import { Empty, ErrorBar, Paginator, Segmented, errText, num, removeEntity, useAlive } from '../../shared/kit.tsx';
 import { AlertTriangle, Plus, Server } from 'lucide-react';
 import { capacityOf, countPanels, filterPanels, sortPanels } from './panelsList.ts';
 import { PanelSection } from './PanelSection.tsx';
 import { PanelsToolbar } from './PanelsToolbar.tsx';
+import { DestinationsView } from './DestinationsView.tsx';
 import type { Json, Toast } from '../../shared/types.ts';
 import { PanelsOverlays } from './PanelsOverlays.tsx';
 import { needsTarget } from './targets.ts';
@@ -235,7 +236,7 @@ export default function PanelsView({ api, toast }: { api?: Json; toast: Toast })
         `«${s.name}» غیرفعال شود؟ برای ساخت اکانت جدید انتخاب نمی‌شود؛ اکانت‌های موجود حذف نمی‌شوند.`,
         {
           help: { slug: 'panels', anchor: 'server-drawer' },
-          title: 'غیرفعال‌سازی سرور',
+          title: 'غیرفعال‌سازی مقصد',
           danger: true,
           ok: 'غیرفعال کن',
         },
@@ -272,7 +273,7 @@ export default function PanelsView({ api, toast }: { api?: Json; toast: Toast })
       title: 'حذف پنل',
       help: { slug: 'panels', anchor: 'delete-panel' },
       done: `«${p.name}» حذف شد`,
-      message: `«${p.name}» برای همیشه حذف شود؟${n ? ` ${num(n)} سرور آن هم حذف می‌شود و` : ''} از بسته‌ها خارج می‌شود. پنل واقعی (سنایی/پاسارگارد) دست‌نخورده می‌ماند. اگر روی این پنل اکانت ساخته شده باشد حذف انجام نمی‌شود و باید آن را غیرفعال کنید.`,
+      message: `«${p.name}» برای همیشه حذف شود؟${n ? ` ${num(n)} مقصد آن هم حذف می‌شود و` : ''} از بسته‌ها خارج می‌شود. پنل واقعی (سنایی/پاسارگارد) دست‌نخورده می‌ماند. اگر روی این پنل اکانت ساخته شده باشد حذف انجام نمی‌شود و باید آن را غیرفعال کنید.`,
     });
     if (alive.current)
       setBusy((x) => {
@@ -290,10 +291,10 @@ export default function PanelsView({ api, toast }: { api?: Json; toast: Toast })
     setSrvBusy((x) => new Set(x).add(s.id));
     const ok = await removeEntity(infra.call, `/api/v1/admin/destinations/${s.id}`, {
       toast,
-      title: 'حذف سرور',
+      title: 'حذف مقصد',
       help: { slug: 'panels', anchor: 'server-drawer' },
       done: `«${s.name}» حذف شد`,
-      message: `«${s.name}» برای همیشه حذف شود؟ اگر روی این سرور اکانت ساخته شده باشد حذف انجام نمی‌شود و باید آن را غیرفعال کنید.`,
+      message: `«${s.name}» برای همیشه حذف شود؟ اگر روی این مقصد اکانت ساخته شده باشد حذف انجام نمی‌شود و باید آن را غیرفعال کنید.`,
     });
     if (alive.current)
       setSrvBusy((x) => {
@@ -307,6 +308,9 @@ export default function PanelsView({ api, toast }: { api?: Json; toast: Toast })
     }
   };
 
+  // Two views of one screen: the technical connections, and the places accounts are sold on.
+  const view = params.get('view') === 'destinations' ? 'destinations' : 'panels';
+  const setView = (next: string) => replaceHash(next === 'destinations' ? '#/panels?view=destinations' : '#/panels');
   const counts = useMemo(() => countPanels(rows || []), [rows]);
   const cap = useMemo(() => capacityOf(allServers, idx), [allServers, idx]);
   const group: Json = groupF ? idx.groupById.get(groupF) : null;
@@ -345,29 +349,40 @@ export default function PanelsView({ api, toast }: { api?: Json; toast: Toast })
   return (
     <div className="space-y-5">
       <InfraChain current="panels" infra={infra} />
-      <PanelsToolbar
-        counts={counts}
-        cap={cap}
-        filter={filter}
-        setFilter={setFilter}
-        q={q}
-        setQ={setQ}
-        groups={infra.groups.rows || []}
-        groupF={groupF}
-        setGroupF={setGroupF}
-        sort={sort}
-        setSort={setSort}
-        dense={dense}
-        setDense={setDense}
-        bulk={bulk}
-        checkAll={checkAll}
-        onAdd={() => setDrawer('add')}
-        hasScope={!!hasScope}
-        only={only}
-        group={group}
-        productObj={productObj}
-        clearScope={clearScope}
+      <Segmented
+        label="نمای صفحه"
+        value={view}
+        onChange={setView}
+        options={[
+          ['panels', 'پنل‌های متصل'],
+          ['destinations', 'مقصدهای فروش'],
+        ]}
       />
+      {view === 'panels' && (
+        <PanelsToolbar
+          counts={counts}
+          cap={cap}
+          filter={filter}
+          setFilter={setFilter}
+          q={q}
+          setQ={setQ}
+          groups={infra.groups.rows || []}
+          groupF={groupF}
+          setGroupF={setGroupF}
+          sort={sort}
+          setSort={setSort}
+          dense={dense}
+          setDense={setDense}
+          bulk={bulk}
+          checkAll={checkAll}
+          onAdd={() => setDrawer('add')}
+          hasScope={!!hasScope}
+          only={only}
+          group={group}
+          productObj={productObj}
+          clearScope={clearScope}
+        />
+      )}
 
       {failed && (
         <ErrorBar onRetry={infra.reload}>
@@ -382,6 +397,16 @@ export default function PanelsView({ api, toast }: { api?: Json; toast: Toast })
             <div key={i} className="card skel h-56" />
           ))}
         </div>
+      ) : view === 'destinations' ? (
+        <DestinationsView
+          rows={allServers}
+          panelById={idx.panelById}
+          bundlesOf={idx.groupsByDestination}
+          busy={srvBusy}
+          onEdit={(d: Json) => setSrvDrawer({ panelId: d.panel_id, serverId: d.id })}
+          onToggle={srvToggle}
+          onPanels={() => setView('panels')}
+        />
       ) : !filtered.length ? (
         <Empty
           Icon={Server}
@@ -389,7 +414,7 @@ export default function PanelsView({ api, toast }: { api?: Json; toast: Toast })
           text={
             counts.all
               ? 'جستجو یا فیلتر را تغییر دهید.'
-              : 'برای فروش اکانت، ابتدا یک پنل سنایی یا پاسارگارد به Core وصل کنید؛ ظرفیت (سرور) آن هم در همان مرحله تعریف می‌شود.'
+              : 'برای فروش اکانت، ابتدا یک پنل سنایی یا پاسارگارد به Core وصل کنید؛ سپس گروه‌ها یا اینباندهای قابل فروش آن را به‌عنوان مقصد ثبت کنید.'
           }
         >
           {!counts.all && (

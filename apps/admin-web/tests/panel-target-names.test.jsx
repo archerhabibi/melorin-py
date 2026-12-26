@@ -69,7 +69,7 @@ describe('server cards of a PasarGuard panel', () => {
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         ),
     );
-  const badge = () => plain(screen.getByTitle(/مقصد اتصال این سرور/).textContent);
+  const badge = () => plain(screen.getByTitle(/ساخت اکانت روی:/).textContent);
 
   it('says which names are missing', () => {
     const known = storedListing({ group_names: { 2: 'VIP1' } });

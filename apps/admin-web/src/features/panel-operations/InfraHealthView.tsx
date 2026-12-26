@@ -174,7 +174,7 @@ export default function InfraHealthView({ api, toast }: { api?: Json; toast: Toa
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
             { label: 'پنل', val: pRows.length, color: 'bg-blue-50  text-blue-700' },
-            { label: 'سرور', val: sRows.length, color: 'bg-indigo-50 text-indigo-700' },
+            { label: 'مقصد', val: sRows.length, color: 'bg-indigo-50 text-indigo-700' },
             { label: 'بسته', val: gRows.length, color: 'bg-purple-50 text-purple-700' },
             { label: 'محصول', val: prRows.length, color: 'bg-teal-50   text-teal-700' },
           ].map((c) => (
@@ -222,15 +222,15 @@ export default function InfraHealthView({ api, toast }: { api?: Json; toast: Toa
             )}
           </IssueSection>
 
-          <IssueSection title="پنل‌های بدون سرور" items={noServerPanels} color="orange">
+          <IssueSection title="پنل‌های بدون مقصد" items={noServerPanels} color="orange">
             {(p: Json) => (
               <span>
-                {p.name} — <span className="text-xs">هیچ سروری تعریف نشده</span>
+                {p.name} — <span className="text-xs">هیچ مقصدی ثبت نشده</span>
               </span>
             )}
           </IssueSection>
 
-          <IssueSection title="سرورهای غیرفعال" items={disabledServers} color="gray">
+          <IssueSection title="مقصدهای غیرفعال" items={disabledServers} color="gray">
             {(s: Json) => (
               <span>
                 {s.name}{' '}
@@ -241,7 +241,7 @@ export default function InfraHealthView({ api, toast }: { api?: Json; toast: Toa
             )}
           </IssueSection>
 
-          <IssueSection title="سرورهای یتیم (پنل حذف‌شده)" items={orphanServers} color="red">
+          <IssueSection title="مقصدهای یتیم (پنل حذف‌شده)" items={orphanServers} color="red">
             {(s: Json) => <span>{s.name}</span>}
           </IssueSection>
 

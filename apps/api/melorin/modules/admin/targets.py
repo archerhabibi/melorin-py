@@ -49,9 +49,7 @@ def require_single_target(panel: Panel, target: dict | None) -> None:
     if target is None:
         raise AppError("TARGET_REQUIRED", "برای این پنل باید یک گروه، تمپلیت یا اینباند مشخص انتخاب شود.", 422)
     if identity_of(panel.kind, target)[1] is None:
-        raise AppError(
-            "TARGET_NOT_SINGLE", "هر مقصد دقیقاً یک گروه، تمپلیت یا اینباند است؛ برای هر مورد یک مقصد جدا بسازید.", 422
-        )
+        raise AppError("TARGET_NOT_SINGLE", "هر مقصد دقیقاً یک گروه، تمپلیت یا اینباند است؛ برای هر مورد یک مقصد جدا بسازید.", 422)
 
 
 def listing_warnings(panel: Panel, target: dict | None, listing: dict | None) -> list[str]:

@@ -13,15 +13,15 @@ export function nextStep(infra: Json) {
     idx = infra.idx;
   if (!panels.length)
     return {
-      text: 'هنوز پنلی وصل نشده. اولین پنل را اضافه کنید؛ سرور (ظرفیت) همان‌جا ساخته می‌شود.',
+      text: 'هنوز پنلی وصل نشده. اولین پنل را اضافه کنید؛ سپس مقصدهای فروش آن را ثبت کنید.',
       cta: 'افزودن پنل',
       href: infraHref('panels', { add: 1 }),
     };
   const noServer = panels.find((p: Json) => p.is_enabled && !(idx.serversByPanel.get(p.id) || []).length);
   if (noServer)
     return {
-      text: `پنل «${noServer.name}» سرور ندارد؛ تا ظرفیت تعریف نشود اکانتی روی آن ساخته نمی‌شود.`,
-      cta: 'افزودن سرور',
+      text: `پنل «${noServer.name}» مقصد فروشی ندارد؛ تا مقصد ثبت نشود اکانتی روی آن ساخته نمی‌شود.`,
+      cta: 'افزودن مقصد',
       href: infraHref('panels', { id: noServer.id, add: 'server' }),
     };
   const sick = panels.find((p: Json) => p.is_enabled && health(p) !== 'healthy');
@@ -61,7 +61,7 @@ export function issuesOf(infra: Json) {
       bad: panels.filter((p: Json) => p.is_enabled && health(p) !== 'healthy').length,
       badText: 'ناسالم/بررسی‌نشده',
       empty: panels.filter((p: Json) => !(idx.serversByPanel.get(p.id) || []).length).length + full,
-      emptyText: 'بدون سرور یا ظرفیت پر',
+      emptyText: 'بدون مقصد یا ظرفیت پر',
     },
     groups: {
       n: groups.length,

@@ -63,7 +63,7 @@ function ServerRow({
               {s.name}
             </b>
             {!s.allow_test && (
-              <span className="badge b-mu" title="اکانت تست روی این سرور ساخته نمی‌شود">
+              <span className="badge b-mu" title="اکانت تست روی این مقصد ساخته نمی‌شود">
                 بدون تست
               </span>
             )}
@@ -78,7 +78,7 @@ function ServerRow({
             <span className={`badge b-${st.tone}`}>{st.label}</span>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[var(--mu)]">
-            <span className="badge b-in" title={`مقصد اتصال این سرور: ${describeTarget(target, names)}`}>
+            <span className="badge b-in" title={`ساخت اکانت روی: ${describeTarget(target, names)}`}>
               {describeTarget(target, names, 3)}
             </span>
             <span title="آخرین فروش جدید که به این مقصد رسید">آخرین تخصیص: {lastAssigned(s.last_assigned_at)}</span>
@@ -213,7 +213,7 @@ export function PanelSection({
                 <b className="num block text-sm text-[var(--tx)]">
                   {num(stat.active)} <span className="font-normal text-[var(--mu)]">/ {num(stat.capacity)}</span>
                 </b>
-                {num(stat.n)} سرور
+                {num(stat.n)} مقصد
               </div>
             </div>
           )}
@@ -295,7 +295,7 @@ export function PanelSection({
               );
             })
           ) : (
-            <span className="text-xs font-bold text-[var(--wn)]">بدون سرور</span>
+            <span className="text-xs font-bold text-[var(--wn)]">بدون مقصد</span>
           )}
         </div>
       ) : (
@@ -330,7 +330,7 @@ export function PanelSection({
                 <span className="flex items-center gap-2 text-[var(--wn)]">
                   <AlertTriangle size={15} />
                   {filtered
-                    ? 'سروری با این فیلتر روی این پنل نیست'
+                    ? 'مقصدی با این فیلتر روی این پنل نیست'
                     : 'این پنل هنوز مقصد ندارد؛ تا ظرفیت تعریف نشود اکانتی روی آن ساخته نمی‌شود.'}
                 </span>
                 {!filtered && (

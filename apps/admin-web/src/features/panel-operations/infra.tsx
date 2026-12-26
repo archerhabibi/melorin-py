@@ -11,7 +11,7 @@ export const CHAIN = [
   {
     key: 'panels',
     slug: 'panels',
-    title: 'پنل‌ها و سرورها',
+    title: 'پنل‌ها و مقصدهای فروش',
     one: 'پنل',
     Icon: PanelTop,
     tone: 'in',
@@ -94,7 +94,7 @@ export function Dot({ s, ping }: { s?: Json; ping?: Json }) {
 const NEEDS_TARGET = ['pasarguard', 'sanaei'];
 /** Why a destination can / cannot receive a NEW account right now (mirrors ``allocation.eligibility.reject_reason``). */
 export function serverState(s: Json, panel: Json) {
-  if (!s.is_enabled) return { key: 'off', tone: 'mu', label: 'سرور غیرفعال', ok: false };
+  if (!s.is_enabled) return { key: 'off', tone: 'mu', label: 'مقصد غیرفعال', ok: false };
   if (!panel) return { key: 'nopanel', tone: 'bd', label: 'پنل حذف‌شده', ok: false };
   if (!panel.is_enabled) return { key: 'panel_off', tone: 'wn', label: 'پنل غیرفعال', ok: false };
   const h = health(panel);
@@ -104,6 +104,8 @@ export function serverState(s: Json, panel: Json) {
     return { key: 'no_target', tone: 'bd', label: 'گروه/اینباند مشخص ندارد', ok: false };
   if (s.sellable === false) return { key: 'blocked', tone: 'bd', label: 'روی پنل قابل فروش نیست', ok: false };
   if (s.capacity && s.active_accounts >= s.capacity) return { key: 'full', tone: 'bd', label: 'ظرفیت پر', ok: false };
+  // Anything else the server knows (usage unknown, removed on the panel, …) with the same words checkout uses.
+  if (s.sale_blocker) return { key: 'blocked', tone: 'wn', label: s.sale_blocker, ok: false };
   return { key: 'ready', tone: 'ok', label: 'آماده فروش', ok: true };
 }
 export const free = (s: Json) => Math.max(0, (s.capacity || 0) - (s.active_accounts || 0));

@@ -362,9 +362,9 @@ export function ServerForm({
         {adv && (
           <div className="mt-3 space-y-4">
             {canMove && (
-              <Section title="انتقال به پنل دیگر" hint="فقط تا وقتی سرور هیچ اکانتی ندارد ممکن است.">
+              <Section title="انتقال به پنل دیگر" hint="فقط تا وقتی مقصد هیچ اکانتی ندارد ممکن است.">
                 <select
-                  aria-label="پنل سرور"
+                  aria-label="پنل مقصد"
                   className="inp"
                   value={f.panel_id}
                   onChange={(e) => setF((x) => ({ ...x, panel_id: e.target.value, target: null }))}
@@ -401,7 +401,7 @@ export function ServerForm({
         {panel && panel.health_status !== 'healthy' && (
           <Warn>
             پنل «{panel.name}» {panel.is_enabled ? 'سالم نیست یا هنوز بررسی نشده' : 'غیرفعال است'}؛ تا آن موقع روی این
-            سرور اکانت جدید ساخته نمی‌شود.
+            مقصد اکانت جدید ساخته نمی‌شود.
           </Warn>
         )}
       </div>
