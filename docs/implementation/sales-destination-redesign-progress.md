@@ -198,3 +198,11 @@ virtualenv در `/opt/melorin-venv`، متغیرها در `/root/melorin-work/te
   تا `0005` و ارتقای دوباره بدون خطا؛ هیچ ردیفی کم نشد. تنها مقصد موجود `legacy` (Target خالی) است و فروخته نمی‌شود.
 - **تست:** PostgreSQL (integration + concurrency): 129 passed، 3 skipped. admin-web: lint، typecheck، 610 test و build؛
   store-web: lint، typecheck، format، test و build؛ api-client سبز. telegram bundles: 12 passed.
+
+## Phase 5 — پیش‌نمایش مسیر خرید در فرم بسته (2026-12-26)
+
+- **تغییر:** `SalesPath.tsx` در فرم بسته، مراحل خرید مشتری را از روی همان فرم نشان می‌دهد؛ عضویت خاموش، سقف فروش مقصد در
+  بسته و سقف خود بسته مانند checkout حساب می‌شوند. راهنمای «نام دلخواه» اصلاح شد: طبق کد هسته اختیاری است، نه اجباری.
+- **تست پذیرش:** پرداخت ناموفق هیچ جایی را رزرو نگه نمی‌دارد (سناریوی ۱۲).
+- **اثر بر داده:** ندارد.
+- **تست:** admin-web: typecheck، lint، prettier، 618 test و build سبز؛ تست رزرو: 8 passed.

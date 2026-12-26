@@ -5,6 +5,7 @@ import { Drawer, Field, NumInput, Section, Segmented, Toggle, DeleteButton, num,
 import { Dot, Warn, free, health as hs, infraHref, memberIds, serverState } from '../../panel-operations/infra.tsx';
 import { focusOnMount } from '../../../shared/useDialog.ts';
 import { MODES } from './BundleParts.tsx';
+import { SalesPath } from './SalesPath.tsx';
 import type { CallFn, Json, Rec, Toast } from '../../../shared/types.ts';
 import { BundlePackages } from './BundlePackages';
 import { ResellerPrices } from './ResellerPrices';
@@ -311,6 +312,17 @@ export function GroupDrawer({
         )}
       </Section>
 
+      <SalesPath
+        selectionMode={f.selection_mode}
+        namingMode={f.naming_mode}
+        enabled={f.is_enabled}
+        destinationIds={f.destination_ids}
+        labels={f.destination_labels as Record<string, string>}
+        members={group?.destinations}
+        soldOut={f.sales_limit !== '' && (group?.sold_count || 0) >= Number(f.sales_limit)}
+        isReady={(id) => !!byId[id] && stateOf(byId[id]).ok}
+      />
+
       {edit ? (
         <BundlePackages
           group={group}
@@ -382,7 +394,7 @@ export function GroupDrawer({
               <Field
                 hint={
                   f.naming_mode === 'custom'
-                    ? 'مشتری هنگام خرید نام کاربری را وارد می‌کند (اجباری، حداقل ۳ نویسه)'
+                    ? 'مشتری می‌تواند نام کاربری بدهد (اختیاری، حداقل ۳ نویسه)؛ اگر ندهد خودکار ساخته می‌شود'
                     : 'نام کاربری به‌صورت خودکار ساخته می‌شود'
                 }
               >
